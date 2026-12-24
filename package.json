@@ -1,0 +1,1 @@
+{"description":"Editor de Sites — Sites para Psicólogos. Programa web próprio (PWA), sem IA no uso. Estado JSON é a fonte da verdade; o HTML dos sites é gerado.","name":"editor-de-sites","private":true,"scripts":{"backup":"node scripts/backup.mjs","gerar":"node scripts/gerar-site.mjs","servir":"node scripts/servir.mjs"},"type":"module","version":"1.0.0"}

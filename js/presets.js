@@ -1,0 +1,120 @@
+// Presets dos 8 modelos — valores REAIS extraídos das variáveis CSS e das
+// fontes dos arquivos em ../modelo/modelo-1..8-*.html (2026-12-24).
+// Cada modelo é um preset de 7 parâmetros sobre a mesma espinha:
+// papel, tinta, suave, linha, destaque (+ cartão), par tipográfico, forma.
+// Mudar estrutura NÃO é parâmetro de modelo (ver Inventário §2 e §5).
+
+export const MODELOS = [
+  {
+    id: 1, nome: 'Editorial',
+    papel: '#faf7f2', tinta: '#1c1a17', suave: '#5c564d', linha: '#e4ddd2',
+    destaque: '#b4552d', cartao: '#f4eee1',
+    fonteTitulo: '"Bricolage Grotesque", sans-serif',
+    fonteTexto: '"DM Sans", sans-serif',
+    fontesUrl: 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap',
+    cantos: 'curvado',          // raio dos cartões
+    fotoHero: 'arco',           // 999px 999px raio raio
+    demo: 'Marina Duarte'
+  },
+  {
+    id: 2, nome: 'Escuro e contido',
+    papel: '#101012', tinta: '#ece9e2', suave: '#a49e92', linha: '#26262b',
+    destaque: '#c9a35f', cartao: '#17171a',
+    fonteTitulo: '"Fraunces", serif',
+    fonteTexto: '"Inter", sans-serif',
+    fontesUrl: 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;700&display=swap',
+    cantos: 'reto',
+    fotoHero: 'reta',
+    demo: 'Rafael Nogueira'
+  },
+  {
+    id: 3, nome: 'Claro e acolhedor',
+    papel: '#fdf6ec', tinta: '#3d3428', suave: '#7a6c58', linha: '#eee0cb',
+    destaque: '#7d9b76', cartao: '#ffffff',
+    fonteTitulo: '"Quicksand", sans-serif',
+    fonteTexto: '"Nunito Sans", sans-serif',
+    fontesUrl: 'https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap',
+    cantos: 'curvado',
+    fotoHero: 'circular',
+    demo: 'Beatriz Lemos'
+  },
+  {
+    id: 4, nome: 'Clássico e sóbrio',
+    papel: '#f7f5f0', tinta: '#23252d', suave: '#5d6068', linha: '#ddd8ce',
+    destaque: '#31456b', cartao: '#ffffff',
+    fonteTitulo: '"Playfair Display", serif',
+    fonteTexto: '"Source Sans 3", sans-serif',
+    fontesUrl: 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap',
+    cantos: 'reto',
+    fotoHero: 'reta',
+    demo: 'Eduardo Salles'
+  },
+  {
+    id: 5, nome: 'Orgânico e fluido',
+    papel: '#f6f1e7', tinta: '#14342f', suave: '#5f7268', linha: '#e2d8c2',
+    destaque: '#0f766e', cartao: '#efe7d2',
+    fonteTitulo: '"Sora", sans-serif',
+    fonteTexto: '"Manrope", sans-serif',
+    fontesUrl: 'https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Manrope:wght@400;500;700;800&display=swap',
+    cantos: 'curvado',
+    fotoHero: 'arredondada',
+    demo: 'Helena Prado'
+  },
+  {
+    id: 6, nome: 'Urbano e direto',
+    papel: '#f7f6f2', tinta: '#16181d', suave: '#5a5e66', linha: '#e1dfd6',
+    destaque: '#0047ab', cartao: '#efeee7',
+    fonteTitulo: '"Libre Franklin", sans-serif',
+    fonteTexto: '"Work Sans", sans-serif',
+    fontesUrl: 'https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@500;600;700;800&family=Work+Sans:wght@400;500;600;700&display=swap',
+    cantos: 'reto',
+    fotoHero: 'reta',
+    demo: 'Tomás Ribeiro'
+  },
+  {
+    id: 7, nome: 'Essencial',
+    papel: '#ffffff', tinta: '#111111', suave: '#6d6d6d', linha: '#e7e7e7',
+    destaque: '#111111', cartao: '#fafafa',
+    fonteTitulo: '"Inter", sans-serif',
+    fonteTexto: '"Inter", sans-serif',
+    fontesUrl: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap',
+    cantos: 'curvado',
+    fotoHero: 'arco',
+    demo: 'Alice Ferraz'
+  },
+  {
+    id: 8, nome: 'Neutro',
+    papel: '#f5f5f5', tinta: '#2b2f33', suave: '#6e747a', linha: '#e0e0e0',
+    destaque: '#3a3f45', cartao: '#ffffff',
+    fonteTitulo: '"Archivo", sans-serif',
+    fonteTexto: '"Archivo", sans-serif',
+    fontesUrl: 'https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap',
+    cantos: 'reto',
+    fotoHero: 'reta',
+    demo: 'Pedro Vasques'
+  }
+];
+
+export function modeloPorId(id) {
+  return MODELOS.find(m => m.id === Number(id)) || MODELOS[0];
+}
+
+// Formas da foto do hero → border-radius (a forma é do modelo; Seus ajustes pode trocar)
+export const FORMAS_FOTO = {
+  arco: '999px 999px var(--raio) var(--raio)',
+  circular: '50%',
+  reta: '0',
+  arredondada: 'var(--raio)'
+};
+
+// Degraus fechados de design (Inventário §1.10)
+export const ESCALA_FONTE = [0.92, 1, 1.08, 1.16];       // índice 0..3
+export const RESPIROS = [0.82, 1, 1.16, 1.32];           // índice 0..3
+export const CLIMAS = {
+  compacto:   { respiros: 0, escalaFonte: 1 },
+  equilibrado:{ respiros: 1, escalaFonte: 1 },
+  amplo:      { respiros: 3, escalaFonte: 2 },
+  sereno:     { respiros: 2, escalaFonte: 1 }
+};
+export const ALTURAS_FOTO = { baixa: '4/4.6', padrao: '4/4', alta: '4/3.4' };
+export const PUBLICOS = ['crianças', 'adolescentes', 'jovens', 'adultos', 'casais', 'público LGBT'];

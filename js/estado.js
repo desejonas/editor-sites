@@ -1,0 +1,169 @@
+// Estado do site — a FONTE DA VERDADE (Inventário, Arquitetura).
+// O HTML publicado é sempre GERADO deste JSON pelo gerador (js/gerador.js);
+// nunca se edita o HTML gerado na mão. Selo de versão: versaoEstado.
+// Cobertura: parte comum dos modelos de cliente (≈67 controles, Inventário §1)
+// + os 7 parâmetros de preset de cada modelo (§2).
+
+export const VERSAO_ESTADO = 1;
+
+export function fotoVazia() {
+  return { src: '', foco: { x: 50, y: 20 }, focoMobile: null, zoom: 1, pb: false };
+}
+
+export function estadoNovo(modeloId = 1) {
+  return {
+    versaoEstado: VERSAO_ESTADO,
+    id: 'site-' + Date.now().toString(36),
+    modelo: modeloId,
+    ficha: {
+      nomeCompleto: '', nomeProfissional: '', crp: '', genero: 'a',
+      whatsapp: '', email: '', modalidade: 'ambos',
+      cidade: '', endereco: '', dominio: '', pacote: 'so-pagina'
+    },
+    abertura: {
+      rotulo: '', titulo: '', abordagem: '', publicos: ['adultos'],
+      valor: '', duracao: 50, pacotes: '',
+      botaoHero: 'Fale comigo'
+    },
+    paraQuem: {
+      intro: '',
+      cartoes: [
+        { frase: '', titulo: '', texto: '' },
+        { frase: '', titulo: '', texto: '' },
+        { frase: '', titulo: '', texto: '' }
+      ],
+      disposicao: 'grade'
+    },
+    citacao: { frase: '', autoria: '', tamanho: 1 },
+    comoFunciona: {
+      passos: [
+        { titulo: '', texto: '' },
+        { titulo: '', texto: '' },
+        { titulo: '', texto: '' }
+      ],
+      botaoMeio: 'Tirar uma dúvida pelo WhatsApp'
+    },
+    espaco: { titulo: 'O espaço', texto: '', enderecoLinha: '' },
+    sobre: { titulo: 'Sobre', texto: '' },
+    faq: [],
+    convite: { titulo: 'Um convite à conversa', texto: '', botaoFinal: 'Agendar uma primeira conversa' },
+    fotos: {
+      hero: fotoVazia(), sobre: fotoVazia(),
+      espaco1: fotoVazia(), espaco2: fotoVazia(), og: fotoVazia()
+    },
+    design: {
+      destaque: null,                 // null = o do preset
+      escalaFonte: 1,                 // índice em ESCALA_FONTE
+      respiros: 1,                    // índice em RESPIROS
+      clima: 'equilibrado',
+      ordem: ['para-quem', 'citacao', 'como-funciona', 'espaco', 'sobre', 'faq'],
+      animacao: true,
+      duracaoAnimacao: null,          // só Seus ajustes (ms livres); null = padrão do kit
+      alturaFoto: 'padrao',
+      citacaoTamanho: 1,              // multiplicador do tamanho da citação
+      precoDestaque: true,
+      // Seus ajustes (valores livres; null/vazio = preset)
+      livre: {
+        papel: '', tinta: '', suave: '', linha: '', destaque: '', cartao: '',
+        parTipografico: null,         // id de outro modelo = empresta o par dele
+        cantos: null,                 // 'curvado' | 'reto'
+        formaFoto: null,              // 'arco' | 'circular' | 'reta' | 'arredondada'
+        alcance: 'site'               // 'site' | 'modelo' | 'todos' (alcance pretendido)
+      }
+    },
+    aparelho: {                       // só 4 famílias aceitam valor por aparelho
+      mobile: { escalaFonte: null, respiros: null, alturaFoto: null }
+    },
+    publicacao: {
+      tituloAba: '', descricao: '', endereco: '',
+      adsId: '', adsRotulo: '', credito: true
+    },
+    aprovacao: { status: 'aguardando', codigo: '' },   // aguardando | aprovado | alteracoes
+    saude: { dominioConectado: false, https: false, ultimaPublicacao: null },
+    criadoEm: new Date().toISOString(),
+    atualizadoEm: new Date().toISOString()
+  };
+}
+
+// ——— Estado de demonstração: Beatriz Lemos (personagem FICTÍCIA do modelo 3).
+// Serve para abrir o editor pela primeira vez e para o teste do gerador.
+export function estadoDemoBeatriz() {
+  const e = estadoNovo(3);
+  e.id = 'demo-beatriz-lemos';
+  e.ficha = {
+    nomeCompleto: 'Beatriz Lemos', nomeProfissional: '', crp: '02/00000', genero: 'a',
+    whatsapp: '5500000000000', email: 'contato@exemplo.com.br', modalidade: 'ambos',
+    cidade: 'Recife', endereco: 'Boa Viagem, Recife', dominio: 'beatrizlemos.com.br',
+    pacote: 'pagina-ads'
+  };
+  e.abertura = {
+    rotulo: 'Psicoterapia em Recife · On-line e presencial',
+    titulo: 'Um espaço para cuidar de você, no seu tempo.',
+    abordagem: 'Psicoterapia com orientação psicanalítica.',
+    publicos: ['adultos'],
+    valor: '180', duracao: 50,
+    pacotes: 'Pacotes de 5 e 10 sessões com condições especiais.',
+    botaoHero: 'Conversar no WhatsApp'
+  };
+  e.paraQuem = {
+    intro: 'Atendimento para adultos que buscam um lugar de escuta, sem pressa e sem fórmulas prontas.',
+    cartoes: [
+      { frase: 'Nem tudo precisa ser resolvido hoje.', titulo: 'Ansiedade e angústia', texto: 'Crises de ansiedade, insônia, uma inquietação que não se explica. O trabalho busca escutar o que o sintoma está tentando dizer.' },
+      { frase: 'O que se repete quer ser escutado.', titulo: 'Repetições e impasses', texto: 'Relações que seguem o mesmo roteiro, escolhas que voltam ao mesmo ponto. Na análise, a repetição é uma mensagem — não um defeito.' },
+      { frase: 'Perder também é um trabalho.', titulo: 'Luto e mudanças', texto: 'Fins de relacionamento, perdas, mudanças de fase de vida. Travessias que pedem um espaço de elaboração.' }
+    ],
+    disposicao: 'grade'
+  };
+  e.citacao = { frase: 'Escutar é dar tempo\nao que ainda não tem palavras.', autoria: 'Beatriz Lemos', tamanho: 1 };
+  e.comoFunciona = {
+    passos: [
+      { titulo: 'A primeira conversa', texto: 'Uma conversa sobre o que te traz: o que você procura e o que espera do processo. Combinamos horários, frequência e os detalhes práticos.' },
+      { titulo: 'As sessões', texto: 'Sessões de 50 minutos, em geral uma vez por semana — a frequência é combinada caso a caso. Você fala livremente, no seu tempo.' },
+      { titulo: 'Sigilo profissional', texto: 'Tudo o que é dito em sessão é protegido pelo sigilo profissional, conforme o Código de Ética do Psicólogo.' }
+    ],
+    botaoMeio: 'Tirar uma dúvida pelo WhatsApp'
+  };
+  e.espaco = {
+    titulo: 'O espaço',
+    texto: 'O atendimento presencial acontece em um consultório em Boa Viagem, no Recife. Uma sala pensada para a escuta: silenciosa, reservada e com luz baixa.',
+    enderecoLinha: 'Boa Viagem — Recife, PE.'
+  };
+  e.sobre = {
+    titulo: 'Sobre Beatriz Lemos',
+    texto: 'Sou psicóloga clínica e trabalho com a escuta psicanalítica. Minha prática se constrói na formação continuada, na análise pessoal e na supervisão.\n\nAtendo adultos, presencialmente no Recife e on-line para todo o Brasil.'
+  };
+  e.faq = [
+    { p: 'Qual é o valor da sessão?', r: 'R$ 180, com pagamento por Pix ou transferência.', r2: 'O valor é o mesmo para o atendimento presencial e o on-line.' },
+    { p: 'Você atende por convênio?', r: 'Não. As sessões são particulares.', r2: 'Se o seu plano trabalha com reembolso fora da rede, vale consultar as condições com a operadora.' },
+    { p: 'As sessões podem ser on-line?', r: 'Sim, por videochamada, com a mesma duração e o mesmo sigilo do presencial.', r2: 'Você só precisa de um lugar reservado e de uma conexão estável.' }
+  ];
+  e.convite = {
+    titulo: 'Um convite à conversa',
+    texto: 'Se alguma coisa do que você leu aqui tocou no que você está vivendo, talvez seja um bom momento para uma primeira conversa — sem pressa e sem compromisso.',
+    botaoFinal: 'Agendar uma primeira conversa'
+  };
+  e.publicacao = {
+    tituloAba: 'Psicoterapia On-line e Presencial | Beatriz Lemos',
+    descricao: 'Psicoterapia com orientação psicanalítica para adultos, presencial em Recife e on-line. Sessões de 50 minutos.',
+    endereco: 'beatrizlemos.com.br', adsId: '', adsRotulo: '', credito: true
+  };
+  e.aprovacao.codigo = 'beatrizlemos';
+  return e;
+}
+
+export function nomeExibicao(estado) {
+  return estado.ficha.nomeProfissional || estado.ficha.nomeCompleto || 'Novo site';
+}
+
+// Validação do checklist pré-publicar (Inventário §1.11)
+export function checklistPublicacao(estado, previaMobileConferida) {
+  const f = estado.ficha;
+  return [
+    { id: 'nome-crp', rotulo: 'Nome completo e CRP preenchidos', ok: !!(f.nomeCompleto && f.crp) },
+    { id: 'whatsapp', rotulo: 'WhatsApp válido (só dígitos, com DDI)', ok: /^\d{12,13}$/.test(String(f.whatsapp || '').replace(/\D/g, '')) },
+    { id: 'dominio', rotulo: 'Domínio/endereço de publicação definido', ok: !!(f.dominio || estado.publicacao.endereco) },
+    { id: 'titulo', rotulo: 'Título da aba definido', ok: !!estado.publicacao.tituloAba },
+    { id: 'og', rotulo: 'Imagem de compartilhamento definida', ok: !!estado.fotos.og.src },
+    { id: 'mobile', rotulo: 'Prévia mobile conferida', ok: !!previaMobileConferida }
+  ];
+}

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#17171a">
+<title>Editor de Sites — Sites para Psicólogos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+
+<!-- ══════════ PAINEL (lista de sites) ══════════ -->
+<div id="view-painel">
+  <header class="topo-painel">
+    <div>
+      <p class="sobretitulo">Editor — Sites para Psicólogos</p>
+      <h1>Editor de Sites</h1>
+      <p class="sub">Seus sites de cliente, num programa só — edita e publica sem depender de IA.</p>
+    </div>
+    <div class="topo-acoes">
+      <button class="btn-laranja" id="btn-novo-site">+ Novo site</button>
+      <button class="btn-neutro" id="btn-config">Configurações</button>
+    </div>
+  </header>
+
+  <div class="faixa-precisa" id="faixa-precisa" hidden>
+    <strong>Precisa de você</strong>
+    <span id="faixa-texto"></span>
+  </div>
+
+  <h2 class="titulo-secao">Sites</h2>
+  <div id="lista-sites" class="lista-sites"></div>
+
+  <p class="rodape-painel" id="modo-intermediario"></p>
+</div>
+
+<!-- ══════════ EDITOR ══════════ -->
+<div id="view-editor" hidden>
+  <header class="barra">
+    <button class="btn-barra" id="btn-voltar">← Painel</button>
+    <div class="barra-site">
+      <span class="ponto-saude" id="ponto-saude" title="Saúde da página"></span>
+      <div>
+        <strong id="barra-nome">Site</strong>
+        <small id="barra-endereco"></small>
+      </div>
+      <span class="selo-rascunho" id="selo-rascunho" hidden></span>
+    </div>
+    <div class="barra-centro">
+      <div class="segmentado" id="seg-aparelho" role="group" aria-label="Aparelho da prévia">
+        <button data-ap="desktop" class="ativo" title="Desktop">🖥</button>
+        <button data-ap="tablet" title="Tablet">▣</button>
+        <button data-ap="mobile" title="Mobile">📱</button>
+      </div>
+      <span class="zoom-rotulo" id="zoom-rotulo">100%</span>
+    </div>
+    <div class="barra-acoes">
+      <span class="salvamento" id="salvamento">Rascunho salvo</span>
+      <button class="btn-icone" id="btn-desfazer" title="Desfazer (Ctrl+Z)">↩</button>
+      <button class="btn-icone" id="btn-refazer" title="Refazer (Ctrl+Shift+Z)">↪</button>
+      <button class="btn-neutro" id="btn-visualizacao">Visualização</button>
+      <button class="btn-laranja" id="btn-publicar">Publicar</button>
+    </div>
+  </header>
+
+  <div class="editor-corpo">
+    <!-- Trilho esquerdo: seções -->
+    <nav class="trilho" id="trilho-secoes" aria-label="Seções da página"></nav>
+
+    <!-- Canvas -->
+    <main class="canvas-wrap" id="canvas-wrap">
+      <div class="canvas-moldura" id="canvas-moldura">
+        <iframe id="canvas" title="Prévia do site"></iframe>
+      </div>
+    </main>
+
+    <!-- Painel direito em abas -->
+    <aside class="painel" id="painel">
+      <div class="painel-abas" role="tablist">
+        <button data-aba="conteudo" class="ativo">Conteúdo</button>
+        <button data-aba="design">Design</button>
+        <button data-aba="ajustes">Seus ajustes</button>
+      </div>
+      <div class="painel-trilha" id="painel-trilha"></div>
+      <div class="painel-corpo" id="painel-corpo"></div>
+    </aside>
+  </div>
+
+  <!-- Barra inferior (mobile) -->
+  <nav class="nav-inferior">
+    <button data-nav="secoes">Seções</button>
+    <button data-nav="propriedades">Propriedades</button>
+    <button data-nav="publicar" class="destaque-nav">Publicar</button>
+  </nav>
+</div>
+
+<!-- ══════════ ENQUADRAMENTO (foto) ══════════ -->
+<div id="crop" hidden>
+  <div class="crop-caixa">
+    <header>
+      <strong id="crop-titulo">Enquadrar foto</strong>
+      <span class="crop-dica">Arraste para mover · deslizante ou pinça para o zoom</span>
+    </header>
+    <div class="crop-palco" id="crop-palco">
+      <img id="crop-img" alt="" draggable="false">
+      <div class="crop-grade"></div>
+    </div>
+    <div class="crop-controles">
+      <label>Zoom <input type="range" id="crop-zoom" min="1" max="3" step="0.01" value="1"></label>
+      <label class="crop-pb"><input type="checkbox" id="crop-pb"> P&B</label>
+      <span class="crop-aparelho">
+        <button id="crop-ap-desktop" class="ativo">Desktop</button>
+        <button id="crop-ap-mobile">Mobile</button>
+      </span>
+    </div>
+    <footer>
+      <button class="btn-neutro" id="crop-cancelar">Cancelar</button>
+      <button class="btn-laranja" id="crop-aplicar">Aplicar</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ══════════ MODAL genérico ══════════ -->
+<div id="modal" hidden>
+  <div class="modal-caixa">
+    <header><strong id="modal-titulo"></strong><button class="btn-icone" id="modal-fechar">✕</button></header>
+    <div class="modal-corpo" id="modal-corpo"></div>
+    <footer id="modal-rodape"></footer>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+</script>
+</body>
+</html>
