@@ -22,7 +22,7 @@
 // modo local, libera a trava do aparelho. Exige HTTPS (contexto seguro)
 // — sem o cadeado, a opção nem aparece.
 (function () {
-  var HASH_FIXO = ''; // código de ativação do modo local (hash, não a senha)
+  var HASH_FIXO = '273f78982a4cc04157f49929281d63b0'; // ativado pelo Jonas em 2026-12-24 // código de ativação do modo local (hash, não a senha)
 
   var CFG = 'editor-sites:config';
   var SES = 'studio_sessao';

@@ -130,7 +130,8 @@ small.dica{display:block; color:var(--suave); font-size:.78rem; margin-top:.3rem
 .modal-corpo{overflow-y:auto; line-height:1.55}
 .modal-corpo .check{display:flex; gap:.6rem; align-items:flex-start; padding:.45rem 0; border-bottom:1px solid var(--linha)}
 .modal-corpo .check:last-child{border-bottom:0}
-#modal-rodape{display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem}
+#modal-rodape{display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem; flex-wrap:wrap}
+#modal-rodape .btn-laranja, #modal-rodape .btn-neutro{white-space:nowrap}
 #toast{position:fixed; left:50%; bottom:1.4rem; transform:translateX(-50%); background:var(--superficie2); border:1px solid var(--destaque); color:var(--texto); padding:.65rem 1.1rem; border-radius:999px; z-index:90; font-size:.9rem; box-shadow:0 10px 30px rgba(0,0,0,.45)}
 
 /* ——— Mobile: painéis viram folhas inferiores ——— */
