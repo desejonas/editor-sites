@@ -50,6 +50,33 @@ publicar baixa os arquivos). Com ele: publicação real e sincronização.
 > O token do GitHub e a chave de IA moram **só** nas Propriedades do
 > Script — nunca no código do editor, nunca no navegador, nunca em chat.
 
+### 2.1 Login do Studio (senha única, qualquer aparelho)
+
+Com o intermediário implantado, a entrada do Studio vira login de
+verdade — usuário único, sem criação de conta:
+
+1. Nas **Propriedades do Script**, além de `SEGREDO` e `GITHUB_TOKEN`,
+   definir `EMAIL_DONO` (o e-mail do Jonas — destino do link de
+   redefinição; ele nunca aparece no editor nem nas respostas).
+2. Abrir a URL `/exec` no navegador: a página de configuração pede o
+   `SEGREDO` e a senha nova (mínimo 6 caracteres). Definida a senha, a
+   página trava para sempre — troca de senha, só pela redefinição.
+3. No Studio, a tela de entrada passa a pedir essa senha em qualquer
+   aparelho; entrar cria uma **sessão de 30 dias** naquele aparelho.
+4. **Esqueci a senha**: o intermediário gera um código de uso único
+   (30 min) e envia o link `studio.jonasaraujo.com/#redefinir=…` para o
+   `EMAIL_DONO` via MailApp. O link abre o Studio direto na tela de
+   nova senha; ao redefinir, todas as sessões caem. Fluxo inteiro sem
+   a Tilda e sem mexer em código.
+5. **Face ID / Touch ID**: atalho por aparelho, ativado nas
+   Configurações do Studio depois de entrar com a senha. A biometria
+   só destrava a sessão guardada naquele aparelho — nunca substitui a
+   senha — e exige o endereço em HTTPS (contexto seguro).
+
+Enquanto o intermediário não é implantado, vale a trava local por
+aparelho (a senha criada no primeiro uso de cada aparelho, com troca
+nas Configurações e código de ativação para fixá-la no programa).
+
 ## 3. Fluxo de uso (por site)
 
 1. **Novo site** no Painel (ou importar um `estado.json` em

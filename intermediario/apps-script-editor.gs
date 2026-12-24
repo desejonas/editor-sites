@@ -170,14 +170,9 @@ function pedirRedefinicao() {
     var token = Utilities.getUuid() + Utilities.getUuid();
     p.setProperty('REDEFINIR', JSON.stringify({ h: sha256hex(token), exp: Date.now() + 30 * 60 * 1000 }));
     MailApp.sendEmail(email, 'Redefinir a senha do Studio',
-      'Alguém (provavelmente você) pediu para redefinir a senha do Studio.
-
-' +
-      'Abra este link em até 30 minutos e defina a nova senha:
-' +
-      'https://studio.jonasaraujo.com/#redefinir=' + token + '
-
-' +
+      'Alguém (provavelmente você) pediu para redefinir a senha do Studio.\n\n' +
+      'Abra este link em até 30 minutos e defina a nova senha:\n' +
+      'https://studio.jonasaraujo.com/#redefinir=' + token + '\n\n' +
       'O link vale uma única vez. Se não foi você, ignore este e-mail: a senha atual continua valendo.');
   }
   return { ok: true };
