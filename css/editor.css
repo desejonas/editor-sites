@@ -160,3 +160,9 @@ body.bloqueado #view-painel, body.bloqueado #view-editor{visibility:hidden}
 .gate-lembrar{display:flex; gap:.45rem; align-items:center; font-size:.85rem; color:var(--suave)}
 .gate-btn{margin-top:.25rem}
 .gate-erro{color:#ff9d7a; font-size:.85rem}
+
+/* Gestos na tela de enquadramento: sem zoom de dois toques e sem a página
+   rolar pros lados — o gesto é só da foto (correção pedida pelo Jonas) */
+#crop{touch-action:none; overscroll-behavior:none}
+.crop-palco img{touch-action:none; -webkit-user-select:none; user-select:none; -webkit-user-drag:none}
+body{touch-action:manipulation; overflow-x:clip}
