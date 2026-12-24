@@ -52,6 +52,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   const f = estado.ficha;
   const nome = f.nomeProfissional || f.nomeCompleto;
   const profissao = f.genero === 'o' ? 'Psicólogo clínico' : 'Psicóloga clínica';
+  const tituloAba = estado.publicacao.tituloAba || `${f.genero === 'o' ? 'Psicólogo' : 'Psicóloga'} | ${nome}`;
   const temEspaco = f.modalidade !== 'online';
   const ed = campo => editor ? ` data-ed="${campo}"` : '';
 
@@ -143,10 +144,10 @@ export function gerarSiteHTML(estado, opcoes = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="${papel}">
-<title>${esc(estado.publicacao.tituloAba || nome)}</title>
+<title>${esc(tituloAba)}</title>
 <meta name="description" content="${esc(estado.publicacao.descricao)}">
 ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.og.src)}">` : ''}
-<meta property="og:title" content="${esc(estado.publicacao.tituloAba || nome)}">
+<meta property="og:title" content="${esc(tituloAba)}">
 <meta property="og:description" content="${esc(estado.publicacao.descricao)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

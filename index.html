@@ -6,11 +6,28 @@
 <meta name="theme-color" content="#17171a">
 <title>Studio — Sites para Psicólogos</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="favicon.svg">
 <link rel="stylesheet" href="css/editor.css">
 </head>
-<body>
+<body class="bloqueado">
+
+
+<!-- ══════════ TELA DE SENHA ══════════ -->
+<div id="gate" role="dialog" aria-label="Entrada do Studio">
+  <div class="gate-caixa">
+    <p class="sobretitulo">Área restrita</p>
+    <h1>Studio</h1>
+    <p class="gate-texto" id="gate-texto">Digite a senha para entrar.</p>
+    <form id="gate-form" autocomplete="off">
+      <input type="password" id="gate-senha" placeholder="Senha" autocomplete="current-password" aria-label="Senha">
+      <input type="password" id="gate-senha2" placeholder="Repita a senha" autocomplete="new-password" aria-label="Repita a senha" hidden>
+      <label class="gate-lembrar"><input type="checkbox" id="gate-lembrar" checked> Lembrar neste aparelho</label>
+      <button class="btn-laranja gate-btn" type="submit" id="gate-btn">Entrar</button>
+      <p class="gate-erro" id="gate-erro" hidden></p>
+    </form>
+  </div>
+</div>
 
 <!-- ══════════ PAINEL (lista de sites) ══════════ -->
 <div id="view-painel">
@@ -23,6 +40,7 @@
     <div class="topo-acoes">
       <button class="btn-laranja" id="btn-novo-site">+ Novo site</button>
       <button class="btn-neutro" id="btn-config">Configurações</button>
+      <button class="btn-neutro" id="btn-bloquear">Bloquear</button>
     </div>
   </header>
 
@@ -134,6 +152,7 @@
 
 <div id="toast" hidden></div>
 
+<script src="js/gate.js"></script>
 <script type="module" src="js/app.js"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

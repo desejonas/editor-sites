@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#e8e2d6"/><stop offset="1" stop-color="#cfc4ae"/>
+</linearGradient></defs>
+<rect width="1200" height="630" fill="url(#g)"/>
+<circle cx="600" cy="239" r="192" fill="#8a7a5f"/>
+<ellipse cx="600" cy="617" rx="360" ry="189" fill="#8a7a5f"/>
+<text x="600" y="612" font-family="sans-serif" font-size="33" fill="#5c5344" text-anchor="middle" letter-spacing="3">FOTO DE EXEMPLO</text>
+</svg>

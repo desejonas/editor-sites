@@ -143,7 +143,7 @@ export function estadoDemoBeatriz() {
     botaoFinal: 'Agendar uma primeira conversa'
   };
   e.publicacao = {
-    tituloAba: 'Psicoterapia On-line e Presencial | Beatriz Lemos',
+    tituloAba: '',
     descricao: 'Psicoterapia com orientação psicanalítica para adultos, presencial em Recife e on-line. Sessões de 50 minutos.',
     endereco: 'beatrizlemos.com.br', adsId: '', adsRotulo: '', credito: true
   };
@@ -162,7 +162,7 @@ export function checklistPublicacao(estado, previaMobileConferida) {
     { id: 'nome-crp', rotulo: 'Nome completo e CRP preenchidos', ok: !!(f.nomeCompleto && f.crp) },
     { id: 'whatsapp', rotulo: 'WhatsApp válido (só dígitos, com DDI)', ok: /^\d{12,13}$/.test(String(f.whatsapp || '').replace(/\D/g, '')) },
     { id: 'dominio', rotulo: 'Domínio/endereço de publicação definido', ok: !!(f.dominio || estado.publicacao.endereco) },
-    { id: 'titulo', rotulo: 'Título da aba definido', ok: !!estado.publicacao.tituloAba },
+    { id: 'titulo', rotulo: 'Título da aba (padrão: Psicóloga | Nome)', ok: !!(estado.publicacao.tituloAba || estado.ficha.nomeProfissional || estado.ficha.nomeCompleto) },
     { id: 'og', rotulo: 'Imagem de compartilhamento definida', ok: !!estado.fotos.og.src },
     { id: 'mobile', rotulo: 'Prévia mobile conferida', ok: !!previaMobileConferida }
   ];

@@ -144,3 +144,16 @@ small.dica{display:block; color:var(--suave); font-size:.78rem; margin-top:.3rem
   .salvamento{display:none}
   .canvas-wrap{padding:.6rem}
 }
+
+/* ——— Tela de senha ——— */
+body.bloqueado{overflow:hidden}
+body.bloqueado #view-painel, body.bloqueado #view-editor{visibility:hidden}
+#gate{position:fixed; inset:0; z-index:300; background:var(--fundo); display:flex; align-items:center; justify-content:center; padding:1rem}
+.gate-caixa{width:min(92vw,340px)}
+.gate-caixa h1{margin:.15rem 0 .35rem}
+.gate-texto{color:var(--suave); margin-bottom:1rem}
+#gate-form{display:flex; flex-direction:column; gap:.6rem}
+#gate-form input[type="password"]{background:var(--superficie); border:1px solid var(--linha); border-radius:10px; padding:.7rem .8rem; color:var(--texto); font-size:1rem; width:100%}
+.gate-lembrar{display:flex; gap:.45rem; align-items:center; font-size:.85rem; color:var(--suave)}
+.gate-btn{margin-top:.25rem}
+.gate-erro{color:#ff9d7a; font-size:.85rem}

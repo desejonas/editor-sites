@@ -312,7 +312,7 @@ function htmlConteudo() {
       `<label class="campo"><span>Crédito "Site criado por Sites para Psicólogos"</span><select data-campo="publicacao.credito"><option value="true" ${e.publicacao.credito ? 'selected' : ''}>Ligado</option><option value="false" ${!e.publicacao.credito ? 'selected' : ''}>Desligado (a pedido da cliente)</option></select></label>
        <small class="dica">Nome, CRP, endereço e contato do rodapé vêm automáticos da ficha.</small>`);
     case 'publicacao': return grupo('Publicação e bastidores',
-      campo('publicacao.tituloAba', 'Título da aba do navegador') +
+      campo('publicacao.tituloAba', 'Título da aba (vazio = padrão “Psicóloga | Nome”)') +
       campo('publicacao.descricao', 'Descrição (meta)', 'textarea') +
       fotoCampo('og', 'Imagem de compartilhamento (1:1)') +
       campo('publicacao.endereco', 'Endereço de publicação') +
