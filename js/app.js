@@ -101,9 +101,9 @@ function renderPainel() {
     faixa.hidden = false;
     $('#faixa-texto').textContent = pendentes.join(' · ');
   } else faixa.hidden = true;
-  $('#modo-intermediario').textContent = intermediarioConfigurado()
+  $('#modo-intermediario').textContent = 'Studio v9 · ' + (intermediarioConfigurado()
     ? 'Intermediário conectado: publicação e sincronização ativas.'
-    : 'Modo local: rascunhos neste aparelho; publicar gera os arquivos para envio. Configure o intermediário em Configurações para publicar direto.';
+    : 'Modo local: rascunhos neste aparelho; publicar gera os arquivos para envio. Configure o intermediário em Configurações para publicar direto.');
 }
 
 function baixarJSON(obj, nome) {

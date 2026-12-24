@@ -169,3 +169,14 @@ body.bloqueado #view-painel, body.bloqueado #view-editor{visibility:hidden}
 body{touch-action:manipulation; overflow-x:clip}
 
 .gate-link{display:block; margin:.7rem auto 0; background:none; border:0; color:var(--destaque); font:inherit; font-size:.92rem; cursor:pointer; padding:.4rem}
+
+/* Nada sai do quadro (prints do Jonas, 2026-12-24): linhas de botões
+   quebram em vez de empurrar a tela; a página nunca rola pros lados. */
+html{overflow-x:clip}
+.topo-acoes{flex-wrap:wrap}
+.cartao-site .acoes{flex-wrap:wrap}
+.btn-laranja, .btn-neutro, .btn-fantasma{white-space:nowrap}
+.lista-sites{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+#toast{max-width:calc(100vw - 2rem); text-align:center}
+.modal-caixa{min-width:0}
+.topo-painel > div{min-width:0}

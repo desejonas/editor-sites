@@ -22,6 +22,11 @@
 // modo local, libera a trava do aparelho. Exige HTTPS (contexto seguro)
 // — sem o cadeado, a opção nem aparece.
 (function () {
+  // A cada abertura, pedir ao navegador que confira se há versão nova
+  // do programa (sem isto, o iPhone segura a casca velha por dias).
+  if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+    navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
+  }
   var HASH_FIXO = '273f78982a4cc04157f49929281d63b0'; // ativado pelo Jonas em 2026-12-24 // código de ativação do modo local (hash, não a senha)
 
   var CFG = 'editor-sites:config';

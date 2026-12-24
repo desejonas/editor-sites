@@ -1,7 +1,7 @@
 /* Service worker do Studio — cacheia a casca do programa para
    abrir instalado (PWA) e funcionar com conexão fraca. Os RASCUNHOS moram
    no localStorage; o service worker só cuida dos arquivos do programa. */
-const CACHE = 'editor-sites-v8';
+const CACHE = 'editor-sites-v9';
 const CASCA = [
   './', './index.html', './manifest.webmanifest', './favicon.svg',
   './css/editor.css',
@@ -17,15 +17,17 @@ self.addEventListener('activate', e => {
     Promise.all(chaves.filter(k => k !== CACHE).map(k => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
+// Rede PRIMEIRO: a versão nova do programa chega na abertura seguinte
+// (a estratégia anterior, cache primeiro, deixava o aparelho preso na
+// versão velha por várias aberturas — defeito visto pelo Jonas em
+// 2026-12-24). O cache só entra quando a rede falha (modo offline).
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    caches.match(e.request).then(hit =>
-      hit || fetch(e.request).then(resp => {
-        const copia = resp.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copia));
-        return resp;
-      }).catch(() => hit)
-    )
+    fetch(e.request).then(resp => {
+      const copia = resp.clone();
+      caches.open(CACHE).then(c => c.put(e.request, copia));
+      return resp;
+    }).catch(() => caches.match(e.request))
   );
 });
