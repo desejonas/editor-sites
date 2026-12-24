@@ -50,6 +50,8 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   const alturaFoto = ALTURAS_FOTO[d.alturaFoto] || ALTURAS_FOTO.padrao;
   const alturaFotoM = mob.alturaFoto ? (ALTURAS_FOTO[mob.alturaFoto] || alturaFoto) : alturaFoto;
   const f = estado.ficha;
+  const precoFator = d.precoFator != null ? d.precoFator : (d.precoDestaque === false ? 0.85 : 1);
+  const citFator = d.citacaoTamanho != null ? d.citacaoTamanho : (estado.citacao.tamanho || 1);
   const nome = f.nomeProfissional || f.nomeCompleto;
   const profissao = f.genero === 'o' ? 'Psicólogo clínico' : 'Psicóloga clínica';
   const tituloAba = estado.publicacao.tituloAba || `${f.genero === 'o' ? 'Psicólogo' : 'Psicóloga'} | ${nome}`;
@@ -73,7 +75,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   </section>`,
     'citacao': () => estado.citacao.frase ? `
   <section id="citacao">
-    <blockquote class="citacao revelar" style="--cit:${d.citacaoTamanho || 1}">
+    <blockquote class="citacao revelar" style="--cit:${citFator}">
       <p${ed('citacao.frase')}>${nl2br(estado.citacao.frase)}</p>
       ${estado.citacao.autoria ? `<cite${ed('citacao.autoria')}>— ${esc(estado.citacao.autoria)}</cite>` : ''}
     </blockquote>
@@ -173,7 +175,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
   .foto-ph{display:flex; align-items:center; justify-content:center; background:var(--cartao); color:var(--suave)}
   .foto-ph svg{width:56%; height:auto}
   .preco-linha{margin-top:1.4rem; display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; align-items:center}
-  .preco-valor{font-family:${par.fonteTitulo}; font-weight:800; font-size:calc(1.45rem * ${d.precoDestaque ? 1 : 0.8}); line-height:1}
+  .preco-valor{font-family:${par.fonteTitulo}; font-weight:800; font-size:calc(1.45rem * ${precoFator}); line-height:1}
   .preco-valor small{font-weight:600; font-size:.95rem; color:var(--suave)}
   .preco-dur{color:var(--suave); font-size:.95rem}
   .pacotes{width:100%; color:var(--suave); font-size:.95rem}
@@ -187,7 +189,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
   .grade{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1.1rem}
   .grade-lista{grid-template-columns:1fr}
   .grade-1{grid-template-columns:1fr}
-  .cartao{background:var(--cartao); border:${M.id === 7 ? '1px solid var(--linha)' : 'none'}; border-radius:var(--raio); padding:1.6rem}
+  .cartao{background:var(--cartao); border:${M.id === 7 ? '1px solid var(--linha)' : 'none'}; border-radius:var(--raio); padding:calc(1.6rem * var(--resp))}
   .cartao h3{font-size:1.15rem; margin-bottom:.45rem}
   .cartao p{font-size:.96rem; color:var(--suave)}
   .cartao .frase{font-family:${par.fonteTitulo}; font-weight:600; color:var(--destaque); margin-bottom:.5rem}
@@ -202,7 +204,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
   .citacao p{font-family:${par.fonteTitulo}; font-size:calc(clamp(1.9rem,4.6vw,3.2rem) * var(--cit,1)); font-weight:600; line-height:1.22}
   .citacao cite{display:block; margin-top:1rem; font-style:normal; color:var(--suave)}
   .faq-item{border-bottom:1px solid var(--linha); padding:1rem 0}
-  .faq-q{all:unset; box-sizing:border-box; cursor:pointer; display:flex; justify-content:space-between; align-items:baseline; gap:1rem; width:100%; font-weight:700; font-family:${par.fonteTitulo}; font-size:1.05rem; padding:1.05rem 1rem; border-radius:14px; transition:background .3s, color .25s}
+  .faq-q{all:unset; box-sizing:border-box; cursor:pointer; display:flex; justify-content:space-between; align-items:baseline; gap:1rem; width:100%; font-weight:700; font-family:${par.fonteTitulo}; font-size:calc(1.05rem * var(--fonte)); padding:1.05rem 1rem; border-radius:14px; transition:background .3s, color .25s}
   .faq-item:hover .faq-q, .faq-item.aberto .faq-q{background:var(--destaque); color:var(--papel)}
   .faq-icone{color:var(--destaque); font-weight:400; transition:transform .35s}
   .faq-item.aberto .faq-icone{transform:rotate(45deg); color:var(--papel)}
@@ -230,6 +232,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
     .hero{padding:2.2rem 0}
     .hero-grade{display:flex; flex-direction:column; gap:1.05rem; align-items:stretch}
     .hero-grade>.foto-hero{order:2; width:100%}
+    .hero .quem{order:3}.hero .publicos{order:4}.hero .para{order:5}.hero .preco-linha{order:6}
     .colunas{grid-template-columns:1fr; gap:1.4rem}
     .colunas .foto-lado{aspect-ratio:4/3.4}
     .espaco-fotos{grid-template-columns:1fr}

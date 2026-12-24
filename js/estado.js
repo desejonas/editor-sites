@@ -34,7 +34,7 @@ export function estadoNovo(modeloId = 1) {
       ],
       disposicao: 'grade'
     },
-    citacao: { frase: '', autoria: '', tamanho: 1 },
+    citacao: { frase: '', autoria: '' },
     comoFunciona: {
       passos: [
         { titulo: '', texto: '' },
@@ -61,7 +61,8 @@ export function estadoNovo(modeloId = 1) {
       duracaoAnimacao: null,          // só Seus ajustes (ms livres); null = padrão do kit
       alturaFoto: 'padrao',
       citacaoTamanho: 1,              // multiplicador do tamanho da citação
-      precoDestaque: true,
+      precoDestaque: true,            // legado (substituído por precoFator)
+      precoFator: 1,                  // 0.85 discreto · 1 normal · 1.25 destaque (item 23 do /ajustes)
       // Seus ajustes (valores livres; null/vazio = preset)
       livre: {
         papel: '', tinta: '', suave: '', linha: '', destaque: '', cartao: '',
@@ -114,7 +115,7 @@ export function estadoDemoBeatriz() {
     ],
     disposicao: 'grade'
   };
-  e.citacao = { frase: 'Escutar é dar tempo\nao que ainda não tem palavras.', autoria: 'Beatriz Lemos', tamanho: 1 };
+  e.citacao = { frase: 'Escutar é dar tempo\nao que ainda não tem palavras.', autoria: 'Beatriz Lemos' };
   e.comoFunciona = {
     passos: [
       { titulo: 'A primeira conversa', texto: 'Uma conversa sobre o que te traz: o que você procura e o que espera do processo. Combinamos horários, frequência e os detalhes práticos.' },

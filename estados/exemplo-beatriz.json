@@ -50,8 +50,7 @@
   },
   "citacao": {
     "frase": "Escutar é dar tempo\nao que ainda não tem palavras.",
-    "autoria": "Beatriz Lemos",
-    "tamanho": 1
+    "autoria": "Beatriz Lemos"
   },
   "comoFunciona": {
     "passos": [
@@ -182,7 +181,8 @@
       "cantos": null,
       "formaFoto": null,
       "alcance": "site"
-    }
+    },
+    "precoFator": 1
   },
   "aparelho": {
     "mobile": {

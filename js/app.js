@@ -291,7 +291,7 @@ function htmlConteudo() {
       campo('paraQuem.disposicao', 'Disposição dos cartões', 'select', { valores: [['grade', 'Grade'], ['lista', 'Lista']] }));
     case 'citacao': return grupo('Citação',
       campo('citacao.frase', 'Frase', 'textarea') + campo('citacao.autoria', 'Autoria') +
-      `<label class="campo"><span>Tamanho da citação</span><input type="range" min="0.8" max="1.3" step="0.05" data-campo="citacao.tamanho" value="${e.citacao.tamanho || 1}"></label>`);
+      `<label class="campo"><span>Tamanho da citação</span><input type="range" min="0.8" max="1.3" step="0.05" data-campo="design.citacaoTamanho" value="${e.design.citacaoTamanho || 1}"></label>`);
     case 'como-funciona': return grupo('Como funciona',
       e.comoFunciona.passos.map((p, i) => `<div class="faq-item-ed"><div class="topo"><strong>Passo ${i + 1}</strong></div>${campo(`comoFunciona.passos.${i}.titulo`, 'Título')}${campo(`comoFunciona.passos.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
       campo('comoFunciona.botaoMeio', 'Texto do botão intermediário'));
@@ -339,7 +339,8 @@ function htmlDesign() {
       `<div class="linha"><span class="rotulo">Escala de fonte</span>${seg('design.escalaFonte', ['Menor', 'Padrão', 'Maior', 'Máxima'], d.escalaFonte)}</div>` +
       `<div class="linha"><span class="rotulo">Respiros</span>${seg('design.respiros', ['Justo', 'Padrão', 'Solto', 'Amplo'], d.respiros)}</div>` +
       campo('design.clima', 'Clima geral', 'select', { valores: [['compacto', 'Compacto'], ['equilibrado', 'Equilibrado'], ['amplo', 'Amplo'], ['sereno', 'Sereno']] }) +
-      campo('design.alturaFoto', 'Altura da foto principal', 'select', { valores: [['baixa', 'Baixa'], ['padrao', 'Padrão'], ['alta', 'Alta']] }), true) +
+      campo('design.alturaFoto', 'Altura da foto principal', 'select', { valores: [['baixa', 'Baixa'], ['padrao', 'Padrão'], ['alta', 'Alta']] }) +
+      campo('design.precoFator', 'Destaque do preço na abertura', 'select', { valores: [['0.85', 'Discreto'], ['1', 'Normal'], ['1.25', 'Mais destaque']] }), true) +
     grupo('Estrutura',
       `<span style="font-size:.8rem;color:var(--suave)">Ordem das seções (Abertura e Convite são fixos nas pontas)</span>` +
       d.ordem.map((id, i) => `<div class="linha"><span class="rotulo">${({ 'para-quem': 'Para quem é', citacao: 'Citação', 'como-funciona': 'Como funciona', espaco: 'O espaço', sobre: 'Sobre', faq: 'Perguntas' })[id]}</span><span><button class="btn-neutro mini" data-ordem="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-ordem="descer" data-i="${i}">↓</button></span></div>`).join('') +
@@ -380,7 +381,7 @@ function ligarEventosPainel() {
       let v = el.value;
       if (el.dataset.campo.endsWith('.credito') || el.dataset.campo.endsWith('dominioConectado') || el.dataset.campo.endsWith('.https')) v = v === 'true';
       if (el.type === 'number' || el.dataset.campo === 'design.duracaoAnimacao') v = v === '' ? null : Number(v);
-      if (el.dataset.campo === 'citacao.tamanho') v = Number(v);
+      if (el.dataset.campo === 'design.citacaoTamanho' || el.dataset.campo === 'design.precoFator') v = Number(v);
       if ((el.dataset.campo === 'aparelho.mobile.escalaFonte' || el.dataset.campo === 'aparelho.mobile.respiros')) v = v === '' ? null : Number(v);
       if (el.dataset.campo === 'aparelho.mobile.alturaFoto') v = v === '' ? null : v;
       if (el.dataset.campo === 'design.livre.parTipografico') v = v === '' ? null : Number(v);
