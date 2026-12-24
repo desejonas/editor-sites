@@ -243,6 +243,12 @@ function publicar(d) {
       description: 'Site de cliente — Sites para Psicólogos (gerado pelo Editor de Sites)'
     });
     Utilities.sleep(1500);
+    // Tenta ligar o GitHub Pages sozinho; se a API recusar, a ativação
+    // manual segue documentada no RUNBOOK (não bloqueia a publicação).
+    try {
+      gh('post', '/repos/' + ORG + '/' + d.repo + '/pages',
+         { source: { branch: 'main', path: '/' } });
+    } catch (e2) { /* Pages fica para ativação manual */ }
   }
   var agora = new Date().toISOString();
   commitArquivo(d.repo, 'estado.json', JSON.stringify(d.estado, null, 2),
