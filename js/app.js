@@ -649,9 +649,30 @@ $('#btn-config').addEventListener('click', () => {
     <label class="campo"><span>URL da web app</span><input type="text" id="cfg-url" value="${cfg.url || ''}" placeholder="https://script.google.com/macros/s/…/exec"></label>
     <label class="campo"><span>Segredo compartilhado</span><input type="password" id="cfg-segredo" value="${cfg.segredo || ''}"></label>
     <small class="dica">Sem URL, o editor roda em modo local. A implantação do intermediário está no RUNBOOK do editor (passo do Jonas: colar o código, definir as Propriedades do Script e publicar a web app).</small>
-    <p style="margin:1.1rem 0 .5rem"><strong>Importar estado</strong></p>
+        <p style="margin:1.1rem 0 .5rem"><strong>Senha do Studio</strong></p>
+    <label class="campo"><span>Código de ativação — envie à Tilda para fixar a senha única</span><input type="text" id="cfg-codigo" readonly value="${window.StudioSenha ? StudioSenha.codigoAtivacao() : ''}"></label>
+    <small class="dica">${window.StudioSenha && StudioSenha.ativado() ? 'Senha única ativa: nenhum aparelho novo oferece criar senha.' : 'Enquanto a senha única não é ativada, cada aparelho novo oferece criar a própria senha (que só vale nele). Com o código fixado no programa, essa oferta some de vez.'}</small>
+    <label class="campo"><span>Senha atual</span><input type="password" id="cfg-senha-atual"></label>
+    <label class="campo"><span>Nova senha</span><input type="password" id="cfg-senha-nova"></label>
+    <label class="campo"><span>Repita a nova senha</span><input type="password" id="cfg-senha-nova2"></label>
+    <small class="dica">Trocar a senha vale na hora neste aparelho e gera um código de ativação novo. Nos outros aparelhos, a troca passa a valer quando o código novo for fixado.</small>
+<p style="margin:1.1rem 0 .5rem"><strong>Importar estado</strong></p>
     <label class="campo"><span>Arquivo estado.json de um site</span><input type="file" id="cfg-importar" accept="application/json"></label>`,
-    [{ rotulo: 'Fechar' }, {
+    [{ rotulo: 'Fechar' }, { rotulo: 'Copiar código', manterAberto: true, acao: () => {
+        const i = $('#cfg-codigo'); i.select();
+        try { if (navigator.clipboard) navigator.clipboard.writeText(i.value); } catch (e) {}
+        toast('Código de ativação pronto: cole aqui no chat para a Tilda fixar.');
+      } }, {
+        rotulo: 'Trocar a senha', manterAberto: true, acao: () => {
+          const nova = $('#cfg-senha-nova').value;
+          if (nova !== $('#cfg-senha-nova2').value) { toast('A nova senha e a repetição não conferem.'); return; }
+          const r = StudioSenha.trocar($('#cfg-senha-atual').value, nova);
+          if (r.erro) { toast(r.erro); return; }
+          $('#cfg-codigo').value = r.codigo;
+          $('#cfg-senha-atual').value = ''; $('#cfg-senha-nova').value = ''; $('#cfg-senha-nova2').value = '';
+          toast('Senha trocada neste aparelho. O código de ativação foi atualizado.');
+        }
+      }, {
       rotulo: 'Salvar configurações', primario: true, acao: () => {
         salvarConfig({ url: $('#cfg-url').value.trim(), segredo: $('#cfg-segredo').value });
         const arq = $('#cfg-importar').files[0];
