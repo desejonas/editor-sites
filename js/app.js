@@ -656,6 +656,14 @@ $('#btn-config').addEventListener('click', () => {
     <label class="campo"><span>Nova senha</span><input type="password" id="cfg-senha-nova"></label>
     <label class="campo"><span>Repita a nova senha</span><input type="password" id="cfg-senha-nova2"></label>
     <small class="dica">Trocar a senha vale na hora neste aparelho e gera um código de ativação novo. Nos outros aparelhos, a troca passa a valer quando o código novo for fixado.</small>
+    <p style="margin:1.1rem 0 .5rem"><strong>Face ID / Touch ID neste aparelho</strong></p>
+    <small class="dica" id="cfg-bio-estado">Verificando disponibilidade…</small>
+    <div style="display:flex; gap:.6rem; margin-top:.6rem">
+      <button type="button" class="btn-fantasma" id="cfg-bio-ativar">Ativar neste aparelho</button>
+      <button type="button" class="btn-fantasma" id="cfg-bio-desativar">Desativar</button>
+    </div>
+    <small class="dica">Atalho deste aparelho: a biometria destrava a entrada sem digitar a senha. A senha continua existindo (é ela que vale em aparelho novo e na redefinição por e-mail). A opção precisa do endereço em HTTPS para funcionar.</small>
+
 <p style="margin:1.1rem 0 .5rem"><strong>Importar estado</strong></p>
     <label class="campo"><span>Arquivo estado.json de um site</span><input type="file" id="cfg-importar" accept="application/json"></label>`,
     [{ rotulo: 'Fechar' }, { rotulo: 'Copiar código', manterAberto: true, acao: () => {
@@ -683,6 +691,25 @@ $('#btn-config').addEventListener('click', () => {
             renderPainel(); toast('Estado importado: ' + nomeExibicao(e));
           });
         } else renderPainel();
+  // Face ID / Touch ID — fiação dos botões da seção (desbloqueio local)
+  const bioEstado = document.getElementById('cfg-bio-estado');
+  if (bioEstado && window.StudioBio) {
+    StudioBio.disponivel().then(function (d) {
+      bioEstado.textContent = !d
+        ? 'Indisponível aqui por enquanto: precisa do endereço em HTTPS e de Face ID/Touch ID ativo no aparelho.'
+        : (StudioBio.ativado() ? 'Ativado neste aparelho.' : 'Disponível, mas não ativado neste aparelho.');
+    });
+    document.getElementById('cfg-bio-ativar').addEventListener('click', async () => {
+      const r = await StudioBio.ativar();
+      if (r.ok) { bioEstado.textContent = 'Ativado neste aparelho.'; toast('Face ID / Touch ID ativado neste aparelho.'); }
+      else toast(r.erro || 'Não foi possível ativar.');
+    });
+    document.getElementById('cfg-bio-desativar').addEventListener('click', () => {
+      StudioBio.desativar();
+      bioEstado.textContent = 'Não ativado neste aparelho.';
+      toast('Face ID / Touch ID desativado neste aparelho.');
+    });
+  }
       }
     }]);
 });

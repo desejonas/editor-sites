@@ -15,6 +15,24 @@
  *                     adaptação à API configurada e devolve o texto.
  *                     Nunca publica, nunca muda layout.
  *
+ * LOGIN DO STUDIO (usuário único: o Jonas, em qualquer aparelho):
+ *   tipo 'login'             → confere a senha (hash SHA-256 com sal,
+ *                              guardado nas Propriedades) e devolve uma
+ *                              sessão de 30 dias. Sem opção de criar
+ *                              conta: a senha nasce na página de
+ *                              configuração (doGet), protegida pelo
+ *                              SEGREDO, e trava depois de definida.
+ *   tipo 'pedir_redefinicao' → gera um código de uso único (30 min) e
+ *                              envia o link de redefinição para o
+ *                              EMAIL_DONO via MailApp. Responde sempre
+ *                              o mesmo, exista ou não o pedido.
+ *   tipo 'redefinir'         → com o código válido, troca a senha e
+ *                              encerra todas as sessões.
+ *   tipo 'sair'              → encerra a sessão enviada.
+ * As operações protegidas aceitam o SEGREDO ou uma sessão válida.
+ * Face ID/Touch ID é desbloqueio local do aparelho (no editor), nunca
+ * substitui esta senha.
+ *
  * IMPLANTAÇÃO (passo do Jonas — ver RUNBOOK do editor):
  *   1. Criar um projeto em script.google.com e colar este arquivo.
  *   2. Configurações do projeto → Propriedades do script:
@@ -24,8 +42,13 @@
  *        IA_PROVEDOR    = 'anthropic' | 'openai' | 'gemini' (opcional)
  *        IA_CHAVE       = chave de API do provedor (opcional)
  *        IA_MODELO      = modelo pequeno/barato (opcional)
+ *        EMAIL_DONO     = e-mail do Jonas (destino do link de
+ *                         redefinição de senha; nunca sai daqui)
  *   3. Implantar → Web app → executar como "Eu", acesso "Qualquer pessoa".
  *   4. Colar a URL /exec e o SEGREDO nas Configurações do editor.
+ *   5. Definir a senha do Studio: abrir a URL /exec no navegador,
+ *      digitar o SEGREDO e a senha nova. A página trava para sempre
+ *      depois da primeira definição (troca = redefinição por e-mail).
  */
 
 var ORG = 'clientes-jonasaraujo';
@@ -37,9 +60,14 @@ function doPost(e) {
   lock.tryLock(20000);
   try {
     var d = JSON.parse(e.postData.contents);
-    if (!d.segredo || d.segredo !== props().getProperty('SEGREDO')) {
-      return saida({ ok: false, erro: 'Segredo inválido.' });
-    }
+    // Tipos do login: não pedem segredo (a senha/código É a credencial).
+    if (d.tipo === 'login') return saida(login(d));
+    if (d.tipo === 'pedir_redefinicao') return saida(pedirRedefinicao());
+    if (d.tipo === 'redefinir') return saida(redefinir(d));
+    if (d.tipo === 'definir_senha') return saida(definirSenha(d));
+    if (d.tipo === 'sair') return saida(sair(d));
+    var autorizado = (d.segredo && d.segredo === props().getProperty('SEGREDO')) || sessaoValida(d.sessao);
+    if (!autorizado) return saida({ ok: false, erro: 'Não autorizado: faça login no Studio.' });
     if (d.tipo === 'publicar') return saida(publicar(d));
     if (d.tipo === 'estado') return saida(lerEstado(d));
     if (d.tipo === 'adaptar') return saida(adaptar(d));
@@ -49,6 +77,124 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// Página de configuração inicial: enquanto não há senha definida,
+// abrir a URL /exec mostra o formulário (protegido pelo SEGREDO).
+// Depois da primeira definição, mostra só "já configurado".
+function doGet(e) {
+  var tem = !!props().getProperty('SENHA_HASH');
+  var titulo = 'Studio — configuração da senha';
+  var corpo = tem
+    ? '<p>A senha do Studio já está definida. Para trocá-la, use o “Esqueci a senha” na tela de entrada do Studio: o link vai para o e-mail do dono.</p>'
+    : '<p>Defina a senha do Studio. Ela vale em qualquer aparelho e é a única forma de entrar (não há criação de conta).</p>' +
+      '<label>Segredo (o mesmo das Propriedades do Script)<br><input type="password" id="chave" style="width:100%"></label><br><br>' +
+      '<label>Nova senha (mínimo 6 caracteres)<br><input type="password" id="s1" style="width:100%"></label><br><br>' +
+      '<label>Repita a senha<br><input type="password" id="s2" style="width:100%"></label><br><br>' +
+      '<button onclick="enviar()">Definir a senha</button><p id="msg"></p>' +
+      '<script>function enviar(){var s1=document.getElementById("s1").value,s2=document.getElementById("s2").value;' +
+      'if(s1!==s2){document.getElementById("msg").textContent="As senhas não conferem.";return;}' +
+      'fetch(location.href.split("?")[0],{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},' +
+      'body:JSON.stringify({tipo:"definir_senha",chave:document.getElementById("chave").value,senha:s1})})' +
+      '.then(function(r){return r.json()}).then(function(j){document.getElementById("msg").textContent=j.ok?"Senha definida. Pode fechar esta página e entrar no Studio.":("Erro: "+j.erro)});}</scr' + 'ipt>';
+  return HtmlService.createHtmlOutput(
+    '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+    titulo + '</title><style>body{font-family:system-ui,sans-serif;background:#16130f;color:#f2ead9;max-width:26rem;margin:3rem auto;padding:0 1rem}input{background:#241f18;border:1px solid #4a4234;border-radius:8px;padding:.6rem;color:#f2ead9}button{background:#d9622b;color:#fff;border:0;border-radius:999px;padding:.7rem 1.4rem;font-weight:600}</style></head><body><h1>' +
+    titulo + '</h1>' + corpo + '</body></html>');
+}
+
+// ————————————————— Login do Studio —————————————————
+function sha256hex(s) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+function sal() {
+  var s = props().getProperty('SAL');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); props().setProperty('SAL', s); }
+  return s;
+}
+function hashSenha(senha) { return sha256hex(sal() + '::' + senha); }
+
+function definirSenha(d) {
+  if (props().getProperty('SENHA_HASH')) return { ok: false, erro: 'A senha já está definida. Use a redefinição por e-mail.' };
+  if (!d.chave || d.chave !== props().getProperty('SEGREDO')) return { ok: false, erro: 'Segredo inválido.' };
+  if (!d.senha || d.senha.length < 6) return { ok: false, erro: 'A senha precisa de pelo menos 6 caracteres.' };
+  props().setProperty('SENHA_HASH', hashSenha(d.senha));
+  return { ok: true };
+}
+
+function login(d) {
+  var p = props();
+  if (!p.getProperty('SENHA_HASH')) return { ok: false, erro: 'Senha ainda não configurada no intermediário.' };
+  var agora = Date.now();
+  var falhas = {};
+  try { falhas = JSON.parse(p.getProperty('FALHAS') || '{}'); } catch (e) {}
+  if (falhas.ate && falhas.ate > agora) return { ok: false, erro: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' };
+  if (!d.senha || hashSenha(d.senha) !== p.getProperty('SENHA_HASH')) {
+    falhas.n = (falhas.n || 0) + 1;
+    if (falhas.n >= 5) { falhas.ate = agora + 5 * 60 * 1000; falhas.n = 0; }
+    p.setProperty('FALHAS', JSON.stringify(falhas));
+    return { ok: false, erro: 'Senha incorreta.' };
+  }
+  p.deleteProperty('FALHAS');
+  var token = Utilities.getUuid() + Utilities.getUuid();
+  var sessoes = lerSessoes();
+  var expira = agora + 30 * 24 * 60 * 60 * 1000;
+  sessoes[token] = expira;
+  gravarSessoes(sessoes);
+  return { ok: true, sessao: token, expira: expira };
+}
+
+function lerSessoes() {
+  var bruto = {};
+  try { bruto = JSON.parse(props().getProperty('SESSOES') || '{}'); } catch (e) {}
+  var agora = Date.now(), limpo = {};
+  Object.keys(bruto).forEach(function (k) { if (bruto[k] > agora) limpo[k] = bruto[k]; });
+  return limpo;
+}
+function gravarSessoes(s) { props().setProperty('SESSOES', JSON.stringify(s)); }
+function sessaoValida(token) {
+  if (!token) return false;
+  var s = lerSessoes();
+  return !!(s[token] && s[token] > Date.now());
+}
+function sair(d) {
+  if (d.sessao) { var s = lerSessoes(); delete s[d.sessao]; gravarSessoes(s); }
+  return { ok: true };
+}
+
+function pedirRedefinicao() {
+  var p = props();
+  var email = p.getProperty('EMAIL_DONO');
+  if (email && p.getProperty('SENHA_HASH')) {
+    var token = Utilities.getUuid() + Utilities.getUuid();
+    p.setProperty('REDEFINIR', JSON.stringify({ h: sha256hex(token), exp: Date.now() + 30 * 60 * 1000 }));
+    MailApp.sendEmail(email, 'Redefinir a senha do Studio',
+      'Alguém (provavelmente você) pediu para redefinir a senha do Studio.
+
+' +
+      'Abra este link em até 30 minutos e defina a nova senha:
+' +
+      'https://studio.jonasaraujo.com/#redefinir=' + token + '
+
+' +
+      'O link vale uma única vez. Se não foi você, ignore este e-mail: a senha atual continua valendo.');
+  }
+  return { ok: true };
+}
+
+function redefinir(d) {
+  var p = props();
+  var reg = null;
+  try { reg = JSON.parse(p.getProperty('REDEFINIR') || 'null'); } catch (e) {}
+  if (!reg || reg.exp < Date.now() || !d.token || sha256hex(d.token) !== reg.h) {
+    return { ok: false, erro: 'Link de redefinição inválido ou expirado. Peça um novo em “Esqueci a senha”.' };
+  }
+  if (!d.novaSenha || d.novaSenha.length < 6) return { ok: false, erro: 'A nova senha precisa de pelo menos 6 caracteres.' };
+  p.setProperty('SENHA_HASH', hashSenha(d.novaSenha));
+  p.deleteProperty('REDEFINIR');
+  gravarSessoes({}); // troca de senha encerra todas as sessões
+  return { ok: true };
 }
 
 function saida(obj) {

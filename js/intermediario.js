@@ -21,13 +21,23 @@ export function intermediarioConfigurado() {
   return !!(lerConfig().url);
 }
 
+// Sessão do login do Studio (gravada pela tela de entrada, gate.js).
+export function lerSessao() {
+  try {
+    const bruto = localStorage.getItem('studio_sessao') || sessionStorage.getItem('studio_sessao');
+    const s = bruto ? JSON.parse(bruto) : null;
+    return s && s.expira > Date.now() ? s : null;
+  } catch (e) { return null; }
+}
+
 async function post(tipo, corpo) {
   const cfg = lerConfig();
   if (!cfg.url) throw new Error('Intermediário não configurado (modo local).');
+  const ses = lerSessao();
   const r = await fetch(cfg.url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita preflight no Apps Script
-    body: JSON.stringify({ tipo, segredo: cfg.segredo || '', ...corpo })
+    body: JSON.stringify({ tipo, segredo: cfg.segredo || '', sessao: ses ? ses.t : '', ...corpo })
   });
   const j = await r.json();
   if (!j.ok) throw new Error(j.erro || 'Erro no intermediário.');

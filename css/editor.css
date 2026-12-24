@@ -166,3 +166,5 @@ body.bloqueado #view-painel, body.bloqueado #view-editor{visibility:hidden}
 #crop{touch-action:none; overscroll-behavior:none}
 .crop-palco img{touch-action:none; -webkit-user-select:none; user-select:none; -webkit-user-drag:none}
 body{touch-action:manipulation; overflow-x:clip}
+
+.gate-link{display:block; margin:.7rem auto 0; background:none; border:0; color:var(--destaque); font:inherit; font-size:.92rem; cursor:pointer; padding:.4rem}
