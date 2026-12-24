@@ -1,4 +1,4 @@
-# RUNBOOK — Editor de Sites
+# RUNBOOK — Studio
 
 Operação do editor: implantação, publicação, backups e manutenção.
 A especificação do que o editor cobre é o

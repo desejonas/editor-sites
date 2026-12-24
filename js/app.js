@@ -1,4 +1,4 @@
-// Editor de Sites — aplicação (Fase 1).
+// Studio — aplicação (Fase 1).
 // Sem IA no uso: tudo aqui é código determinístico sobre o arquivo de
 // estado. A prévia é o HTML gerado pelo mesmo gerador da publicação.
 import { MODELOS, modeloPorId, CLIMAS, PUBLICOS } from './presets.js';

@@ -1,4 +1,4 @@
-# Editor de Sites — Sites para Psicólogos
+# Studio — Sites para Psicólogos
 
 Programa web próprio do Jonas (**fora do Muse, sem IA no uso**), instalável
 como **PWA** no iPhone e no Mac, para criar, editar e publicar os sites de

@@ -136,7 +136,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   }`;
 
   return `<!DOCTYPE html>
-<!-- Gerado pelo Editor de Sites — Sites para Psicólogos · estado v${estado.versaoEstado} · modelo ${M.id} (${esc(M.nome)}) · ${new Date().toISOString()} · NÃO editar à mão: a fonte da verdade é o arquivo de estado. -->
+<!-- Gerado pelo Studio — Sites para Psicólogos · estado v${estado.versaoEstado} · modelo ${M.id} (${esc(M.nome)}) · ${new Date().toISOString()} · NÃO editar à mão: a fonte da verdade é o arquivo de estado. -->
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
