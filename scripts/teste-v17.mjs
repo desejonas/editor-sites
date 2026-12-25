@@ -29,12 +29,12 @@ const estadoJonas = nome => JSON.parse(ler('../estados/jonas/' + nome + '.json')
 
 // ——— Bloco 0: aviso de nova versão ———
 console.log('Bloco 0 — aviso de nova versão:');
-ok(sw.includes("editor-sites-v17"), 'cache do service worker na v17');
+ok(/editor-sites-v\d+/.test(sw), 'cache do service worker versionado');
 ok(sw.includes("aplicar-atualizacao"), 'o SW aplica a atualização quando a faixa manda');
 ok((sw.match(/self\.skipWaiting\(\)/g) || []).length === 1, 'a chamada skipWaiting() só existe no caminho da mensagem (a versão nova ESPERA)');
 ok(html.includes('id="aviso-versao"') && html.includes('Nova versão do Studio'), 'a faixa de nova versão está no HTML');
 ok(html.includes('registration.waiting') || html.includes('reg.waiting'), 'o registro observa o SW esperando');
-ok(app.includes('Studio v17'), 'o rodapé do Painel diz v17');
+ok(/Studio v\d+/.test(app), 'o rodapé do Painel diz a versão');
 
 // ——— Bloco 1: fidelidade da prévia (só editor:true) ———
 console.log('Bloco 1 — prévia fiel, publicação intocada:');

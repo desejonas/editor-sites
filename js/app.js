@@ -4,7 +4,7 @@
 import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GALERIA_MODELO } from './presets.js';
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao, DOCUMENTOS_SERVICO, documentosDoEstado, midiaBancoDoEstado } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
-import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario } from './intermediario.js';
+import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarEstadoPublicadoCandidatos, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario } from './intermediario.js';
 import { tipoDeMidia, nomeDeMidia, coletarMidiasDoSite, coletarMidiasDaPaginaJonas, juntarBanco } from './midia.js';
 import { gerarPaginaJonasHTML } from './gerador-jonas.js';
 import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas } from './estado-jonas.js';
@@ -98,42 +98,60 @@ async function enviarRascunhos() {
   try { await gravarRascunhos(rascunhosDoc); } catch (e) { /* sem rede/implantação antiga: tenta na próxima */ }
 }
 
-// Reconciliação ao abrir o Painel (v17): (1) site de cliente que
-// consta "Não publicado" mas TEM estado no repositório — foi
-// publicado por fora do app (o caso da Beatriz) — ganha o selo
-// certo; (2) rascunhos: o mais novo entre aparelho e intermediário
-// vence, nos dois sentidos. Roda uma vez por abertura do programa,
-// em silêncio, e só repinta se algo mudou.
+// Reconciliação ao abrir o Painel (v17; busca reforçada na v18):
+// (1) site de cliente que consta "Não publicado" mas TEM estado no
+// repositório — foi publicado por fora do app (o caso da Beatriz)
+// — ganha o selo certo; (2) rascunhos: o mais novo entre aparelho
+// e intermediário vence, nos dois sentidos. Roda uma vez por
+// abertura do programa, em silêncio, e só repinta se algo mudou.
+// v18: a busca (1) tenta os REPOS CANDIDATOS do registro (a v17
+// derivava um repo só e errava a Beatriz em silêncio) e, ao achar,
+// VINCULA o repo real ao registro (publicacao.repo) e grava o
+// endereço público real (urlPublicada, o github.io) — o selo de
+// saúde "domínio pendente" continua sendo o que é (o domínio
+// próprio dela não está configurado), mas a SITUAÇÃO é Publicado.
+// E o "feita" só vira verdade quando a passada TERMINA: na v17 a
+// marca subia antes do laço e um erro de rede no meio impedia
+// qualquer nova tentativa na mesma abertura.
 let reconciliacaoFeita = false;
+let reconciliacaoEmCurso = false;
 async function reconciliarComIntermediario() {
-  if (reconciliacaoFeita || !lerSessao()) return;
-  reconciliacaoFeita = true;
+  if (reconciliacaoFeita || reconciliacaoEmCurso || !lerSessao()) return;
+  reconciliacaoEmCurso = true;
   let mudou = false;
-  for (const id of carregarIndice() || []) {
-    const reg = carregarRegistro(id);
-    if (!reg || ehJonas(reg.rascunho) || regArquivado(reg) || reg.publicado) continue;
-    try {
-      const r = await buscarEstadoPublicado(reg.rascunho);
-      if (r && r.estado) { reg.publicado = r.estado; salvarRegistro(id, reg); mudou = true; }
-    } catch (e) { /* sem estado no repositório, ou sem rede: segue */ }
-  }
   try {
-    const r = await buscarRascunhos();
-    const doc = (r && r.documento && typeof r.documento === 'object') ? r.documento : { versao: 1, sites: {} };
-    doc.sites = doc.sites || {};
-    rascunhosDoc = doc;
     for (const id of carregarIndice() || []) {
       const reg = carregarRegistro(id);
-      if (!reg || ehJonas(reg.rascunho)) continue;
-      const remoto = doc.sites[id];
-      if (remoto && remoto.rascunho && (remoto.atualizadoEm || '') > (reg.rascunho.atualizadoEm || '')) {
-        reg.rascunho = remoto.rascunho;
-        salvarRegistro(id, reg);
-        mudou = true;
-      }
+      if (!reg || ehJonas(reg.rascunho) || regArquivado(reg) || reg.publicado) continue;
+      const achado = await buscarEstadoPublicadoCandidatos(reg.rascunho);
+      if (!achado) continue;
+      reg.publicado = achado.estado;
+      reg.rascunho.publicacao = reg.rascunho.publicacao || {};
+      if (!reg.rascunho.publicacao.repo) reg.rascunho.publicacao.repo = achado.repo;
+      reg.urlPublicada = 'https://clientes-jonasaraujo.github.io/' + achado.repo + '/';
+      salvarRegistro(id, reg);
+      mudou = true;
     }
-    await enviarRascunhos();
-  } catch (e) { /* implantação antiga: rascunhos ficam só no aparelho */ }
+    try {
+      const r = await buscarRascunhos();
+      const doc = (r && r.documento && typeof r.documento === 'object') ? r.documento : { versao: 1, sites: {} };
+      doc.sites = doc.sites || {};
+      rascunhosDoc = doc;
+      for (const id of carregarIndice() || []) {
+        const reg = carregarRegistro(id);
+        if (!reg || ehJonas(reg.rascunho)) continue;
+        const remoto = doc.sites[id];
+        if (remoto && remoto.rascunho && (remoto.atualizadoEm || '') > (reg.rascunho.atualizadoEm || '')) {
+          reg.rascunho = remoto.rascunho;
+          salvarRegistro(id, reg);
+          mudou = true;
+        }
+      }
+      await enviarRascunhos();
+    } catch (e) { /* implantação antiga: rascunhos ficam só no aparelho */ }
+    reconciliacaoFeita = true;
+  } catch (e) { /* sem rede: a próxima ida ao Painel tenta de novo */ }
+  reconciliacaoEmCurso = false;
   if (mudou && !atual) renderPainel();
 }
 
@@ -451,6 +469,20 @@ document.addEventListener('keydown', ev => {
 // comportamento divergiam; corrigido na Fase 3.) Excluir de verdade é
 // um ato separado, só a partir dos Arquivados, digitando o nome.
 const regArquivado = reg => !!(reg && reg.arquivado);
+// Endereço público de um registro de cliente (v18): o domínio
+// próprio quando está conectado; sem ele, o endereço REAL da
+// publicação (o github.io) que a reconciliação grava em
+// reg.urlPublicada — é o caso da Beatriz: publicada de verdade,
+// domínio próprio ainda pendente (isso é nota de saúde, não de
+// situação) e o cartão apontava para o domínio que não responde.
+function enderecoPublicoDoRegistro(reg) {
+  const e = reg.rascunho; if (!e || !e.ficha) return '';
+  if (e.saude && e.saude.dominioConectado && e.ficha.dominio) return 'https://' + e.ficha.dominio;
+  if (reg.urlPublicada) return reg.urlPublicada;
+  if (e.ficha.dominio) return 'https://' + e.ficha.dominio;
+  if (e.publicacao && e.publicacao.endereco) return 'https://' + e.publicacao.endereco;
+  return '';
+}
 
 function arquivarRegistro(id) {
   const reg = carregarRegistro(id); if (!reg) return;
@@ -615,6 +647,91 @@ function pintarModelos() {
   }
 }
 
+// ————————————————— v18, Frente 1: blocos do Painel —————————————————
+// TODAS as seções do Painel são acordeão (uma aberta por vez) e
+// TODAS nascem FECHADAS a cada abertura do programa — pedido do
+// Jonas nos prints da v17 ("quero que todos esses blocos tenham
+// abas pra abrir e fechar e já comecem com elas fechadas"). O
+// estado vive nesta variável, só na memória: NÃO persiste entre
+// aberturas (persistir era o comportamento que ele rejeitou).
+let blocoAbertoPainel = null;
+let contasBlocosPainel = { clientes: 0, paginas: 0, modelos: 0, arquivados: 0 };
+const ROTULOS_CONTA_BLOCO = { clientes: 'site(s)', paginas: 'página(s)', modelos: 'modelo(s)', arquivados: 'item(ns)' };
+function pintarBlocosPainel() {
+  document.querySelectorAll('#view-painel [data-bloco]').forEach(sec => {
+    const chave = sec.dataset.bloco;
+    const aberto = blocoAbertoPainel === chave;
+    const cab = sec.querySelector('[data-bloco-cab]');
+    const corpo = sec.querySelector('.bloco-corpo');
+    const conta = sec.querySelector('[data-bloco-conta]');
+    const n = contasBlocosPainel[chave] || 0;
+    if (conta) {
+      const rotulo = ROTULOS_CONTA_BLOCO[chave] || 'item(ns)';
+      const singular = rotulo.replace('(s)', '').replace('(ns)', 'm');
+      conta.textContent = n + ' ' + (n === 1 ? singular : rotulo.replace('(s)', 's').replace('(ns)', 'ns'));
+    }
+    if (cab) {
+      cab.setAttribute('aria-expanded', String(aberto));
+      const seta = cab.querySelector('.grupo-seta');
+      if (seta) seta.textContent = aberto ? '▾' : '▸';
+    }
+    if (corpo) corpo.hidden = !aberto;
+    // O bloco Arquivados (páginas dele) só existe quando tem item —
+    // os sites de cliente arquivados moram no subgrupo próprio,
+    // dentro de Sites de cliente (Frente 2).
+    if (chave === 'arquivados') sec.hidden = n === 0;
+  });
+}
+document.addEventListener('click', e => {
+  const cab = e.target.closest('[data-bloco-cab]');
+  if (!cab) return;
+  const chave = cab.dataset.blocoCab;
+  blocoAbertoPainel = blocoAbertoPainel === chave ? null : chave;
+  pintarBlocosPainel();
+});
+
+// Subgrupos por situação dentro de Sites de cliente (v18, Frente
+// 2): Abertos (em edição, não publicados) · Publicados ·
+// Arquivados — recolhíveis com contagem, no mesmo padrão visual
+// dos grupos de páginas. Publicado tem precedência sobre aberto;
+// arquivado é o estado próprio do registro. O estado fechado dos
+// subgrupos persiste por aparelho (como o dos grupos de páginas);
+// quem nasce fechado por regra são os BLOCOS do Painel.
+const SUBGRUPOS_CLIENTES = [
+  ['abertos', 'Abertos — em edição'],
+  ['publicados', 'Publicados'],
+  ['arquivados', 'Arquivados']
+];
+function subgruposFechados() {
+  try { return JSON.parse(localStorage.getItem('editor-sites:subgrupos-fechados')) || []; } catch (e) { return []; }
+}
+function pintarSubgruposClientes(subgrupos) {
+  const cont = $('#lista-sites'); if (!cont) return;
+  cont.innerHTML = '';
+  const fechados = subgruposFechados();
+  for (const [chave, titulo] of SUBGRUPOS_CLIENTES) {
+    const itens = subgrupos[chave];
+    if (!itens || !itens.length) continue;
+    const aberto = !fechados.includes(chave);
+    const sec = document.createElement('section');
+    sec.className = 'grupo-paginas subgrupo-clientes';
+    sec.innerHTML = `<button type="button" class="grupo-cab" aria-expanded="${aberto}"><span>${titulo}</span><span class="grupo-meta">${itens.length} ${itens.length === 1 ? 'site' : 'sites'} <span class="grupo-seta" aria-hidden="true">${aberto ? '▾' : '▸'}</span></span></button><div class="lista-sites grupo-corpo" ${aberto ? '' : 'hidden'}></div>`;
+    const corpo = sec.querySelector('.grupo-corpo');
+    itens.forEach(c => corpo.appendChild(c));
+    sec.querySelector('.grupo-cab').onclick = () => {
+      const f = subgruposFechados();
+      const i = f.indexOf(chave);
+      if (i >= 0) f.splice(i, 1); else f.push(chave);
+      try { localStorage.setItem('editor-sites:subgrupos-fechados', JSON.stringify(f)); } catch (e) { /* sem persistência, o clique só não fica guardado */ }
+      renderPainel();
+    };
+    cont.appendChild(sec);
+  }
+  if (!cont.children.length) {
+    cont.innerHTML = '<p class="sub">Nenhum site de cliente ainda. Use “+ Novo site” para criar o primeiro rascunho.</p>';
+  }
+}
+
 function renderPainel() {
   $('#view-editor').hidden = true; $('#view-painel').hidden = false;
   const idx = carregarIndice() || [];
@@ -622,7 +739,14 @@ function renderPainel() {
   const listaJ0 = $('#lista-jonas'); if (listaJ0) listaJ0.innerHTML = '';
   const listaArq = $('#lista-arquivados'); if (listaArq) listaArq.innerHTML = '';
   const gruposJonas = { principais: [], fotografia: [], links: [], servico: [], antigos: [] };
-  let arquivados = 0;
+  // Subgrupos por situação (v18, Frente 2) e contagens dos blocos
+  // (v18, Frente 1): arquivados de CLIENTE vão para o subgrupo
+  // Arquivados dentro de Sites de cliente; os das páginas dele vão
+  // para o bloco Arquivados do Painel.
+  const subgrupos = { abertos: [], publicados: [], arquivados: [] };
+  let arquivadosJonas = 0;
+  let totalClientes = 0;
+  let totalPaginas = 0;
   // Pendências agrupadas por página/site (v16): uma entrada por
   // item, com as pendências dele juntas. Antes era uma lista plana
   // e a mesma página se repetia uma vez por pendência na faixa
@@ -636,7 +760,6 @@ function renderPainel() {
     const reg = carregarRegistro(id); if (!reg) return;
     const e = reg.rascunho;
     if (regArquivado(reg)) {
-      arquivados++;
       const ehJ = ehJonas(e);
       const cardA = document.createElement('article');
       cardA.className = 'cartao-site arquivado';
@@ -648,7 +771,7 @@ function renderPainel() {
       </div>
       <div class="acoes">
         <button class="btn-laranja" data-acao="restaurar">Restaurar</button>
-        ${ehJ ? `<a class="btn-neutro link-acao" href="${escHTML(e.pagina.url)}" target="_blank" rel="noopener">Abrir no navegador</a>` : (reg.publicado && (e.ficha.dominio || e.publicacao.endereco) ? `<a class="btn-neutro link-acao" href="https://${escHTML(e.ficha.dominio || e.publicacao.endereco)}" target="_blank" rel="noopener">Abrir no navegador</a>` : '')}
+        ${ehJ ? `<a class="btn-neutro link-acao" href="${escHTML(e.pagina.url)}" target="_blank" rel="noopener">Abrir no navegador</a>` : (reg.publicado && enderecoPublicoDoRegistro(reg) ? `<a class="btn-neutro link-acao" href="${escHTML(enderecoPublicoDoRegistro(reg))}" target="_blank" rel="noopener">Abrir no navegador</a>` : '')}
         ${!ehJ && reg.publicado ? `<button class="btn-neutro perigo" data-acao="apagar-publicado" ${podeApagarRepo() ? '' : 'disabled title="Aguardando a nova versão do intermediário (a que traz o tipo apagar-repo)"'}>Apagar site publicado</button>` : ''}
         <button class="btn-neutro perigo" data-acao="excluir">Excluir deste aparelho…</button>
       </div>
@@ -661,7 +784,12 @@ function renderPainel() {
       const btnApagar = cardA.querySelector('[data-acao="apagar-publicado"]');
       if (btnApagar && podeApagarRepo()) btnApagar.onclick = () => abrirApagarPublicado(id);
       cardA.querySelector('[data-acao="excluir"]').onclick = () => abrirExcluirLocal(id);
-      if (listaArq) listaArq.appendChild(cardA);
+      // Rota do arquivado (v18): cliente → subgrupo Arquivados de
+      // Sites de cliente; página dele → bloco Arquivados do Painel.
+      // Restaurar tira reg.arquivado e o próximo render devolve o
+      // item ao subgrupo certo pela situação dele.
+      if (ehJ) { arquivadosJonas++; if (listaArq) listaArq.appendChild(cardA); }
+      else { totalClientes++; subgrupos.arquivados.push(cardA); }
       return;
     }
     if (ehJonas(e)) {
@@ -698,6 +826,7 @@ function renderPainel() {
       cardJ.querySelector('[data-acao="arquivar"]').onclick = () => arquivarRegistro(id);
       cardJ.querySelector('[data-acao="apagar"]').onclick = () => abrirExcluirLocal(id);
       gruposJonas[grupoDaPagina(e)].push(cardJ);
+      totalPaginas++;
       return;
     }
     // Demonstrações de modelo (seção própria abaixo) não são sites
@@ -722,7 +851,7 @@ function renderPainel() {
       </div>
       <div class="acoes">
         <button class="btn-laranja" data-acao="abrir">Abrir no editor</button>
-        ${(e.ficha.dominio || e.publicacao.endereco) ? `<a class="btn-neutro link-acao" href="https://${escHTML(e.ficha.dominio || e.publicacao.endereco)}" target="_blank" rel="noopener">Abrir no navegador</a>` : ''}
+        ${enderecoPublicoDoRegistro(reg) ? `<a class="btn-neutro link-acao" href="${escHTML(enderecoPublicoDoRegistro(reg))}" target="_blank" rel="noopener">Abrir no navegador</a>` : ''}
         <button class="btn-neutro" data-acao="exportar">Exportar estado</button>
         <button class="btn-neutro" data-acao="arquivar">Arquivar</button>
         <button class="btn-neutro perigo" data-acao="apagar">Apagar…</button>
@@ -736,10 +865,16 @@ function renderPainel() {
       if (!podeApagarRepo()) { toast('Apagar o site publicado espera a nova versão do intermediário (a que traz o tipo apagar-repo) ser publicada por você. Arquivar já funciona — e excluir a cópia deste aparelho também, sem tocar no ar.'); return; }
       abrirApagarPublicado(id);
     };
-    lista.appendChild(card);
+    // Situação manda no subgrupo (v18, Frente 2): publicado tem
+    // precedência sobre aberto.
+    totalClientes++;
+    (publicado ? subgrupos.publicados : subgrupos.abertos).push(card);
   });
+  pintarSubgruposClientes(subgrupos);
   pintarGruposJonas(gruposJonas);
   pintarModelos();
+  contasBlocosPainel = { clientes: totalClientes, paginas: totalPaginas, modelos: MODELOS.length, arquivados: arquivadosJonas };
+  pintarBlocosPainel();
   // Faixa de sessão (v17): visível quando NÃO há sessão neste
   // aparelho — o rodapé em microcópia não bastava (ele não viu no
   // iPhone). Entrar = limpar a sessão guardada e recarregar: o
@@ -759,9 +894,6 @@ function renderPainel() {
     $('#faixa-texto').textContent = [...pendentes.entries()]
       .map(([nome, itens]) => `${nome} — ${frasePendencias(itens)}`).join(' · ');
   } else faixa.hidden = true;
-  const titArq = $('#titulo-arquivados'), subArq = $('#sub-arquivados');
-  if (titArq) titArq.hidden = arquivados === 0;
-  if (subArq) subArq.hidden = arquivados === 0;
   pintarRodapePainel();
   verificarIntermediario();
 }
@@ -776,7 +908,7 @@ let pingEmAndamento = false;
 function pintarRodapePainel() {
   const el = $('#modo-intermediario');
   if (!el) return;
-  let texto = 'Studio v17 · ' + (lerSessao()
+  let texto = 'Studio v18 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -933,11 +1065,27 @@ function garantirAssetsVivos(e) {
     .catch(() => { /* sem rede: a prévia usa os assets do estado */ });
 }
 
+// Rótulos da prévia das páginas dele (v18): o mapa data-ed →
+// "Nome do bloco · onde se edita" que a ponte mostra na etiqueta
+// ao passar o mouse/tocar. Vem das seções REAIS do formato — o
+// nome que o painel usa é o nome que a etiqueta mostra.
+function rotulosPreviaJonas(e) {
+  const mapa = {};
+  for (const s of secoesDaPagina(e)) mapa['secao:' + s.id] = s.nome + ' · Conteúdo';
+  mapa['secao:globais'] = 'Elementos globais · painel: Elementos globais';
+  mapa['bloco:'] = 'Bloco {n} da galeria · Conteúdo';
+  if (e.pagina.formato === 'botoes') {
+    mapa['foto:capa'] = 'Foto de capa · Conteúdo → Perfil';
+    mapa['foto:retrato'] = 'Foto de retrato · Conteúdo → Perfil';
+  }
+  return mapa;
+}
+
 function renderPreview(imediato) {
   clearTimeout(timerPreview);
   const montar = () => {
     const html = ehJonas(estado())
-      ? gerarPaginaJonasHTML(estado(), globais, { editor: true, assetsHTML: assetsVivosPorCaminho[estado().pagina.caminho] || undefined })
+      ? gerarPaginaJonasHTML(estado(), globais, { editor: true, assetsHTML: assetsVivosPorCaminho[estado().pagina.caminho] || undefined, rotulosPrevia: rotulosPreviaJonas(estado()) })
       : gerarSiteHTML(estado(), { editor: true, ajustesModelos: ajustesModelos.modelos });
     const iframe = $('#canvas');
     iframe.srcdoc = html;
@@ -1885,17 +2033,46 @@ function ligarCropGestos() {
   const palco = $('#crop-palco');
   const guiaV = $('#crop-guia-v'), guiaH = $('#crop-guia-h');
   let arrastando = null;
+  // Pinça (v18): a dica da tela prometia "pinça para o zoom" desde
+  // sempre, mas o gesto NÃO existia — só arrasto, roda do mouse e
+  // deslizante (achado da varredura, provado com toque emulado:
+  // dois dedos não mudavam nada). Agora os ponteiros ativos são
+  // rastreados: com dois dedos, a razão entre a distância atual e
+  // a do início da pinça escala o zoom (com o mesmo ímã das
+  // paradas inteiras); com um dedo, vale o arrasto de sempre.
+  const ponteiros = new Map();
+  let pincaBase = null;
   const encerrar = () => {
     arrastando = null;
+    pincaBase = null;
     palco.classList.remove('arrastando');
     guiaV.classList.remove('acesa'); guiaH.classList.remove('acesa');
   };
   palco.onpointerdown = ev => {
-    arrastando = { x: ev.clientX, y: ev.clientY, foco: { ...cropAtual.foco } };
+    ponteiros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     palco.setPointerCapture(ev.pointerId);
     palco.classList.add('arrastando');
+    if (ponteiros.size === 2) {
+      const [a, b] = [...ponteiros.values()];
+      pincaBase = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: cropAtual.zoom };
+      arrastando = null; // a pinça substitui o arrasto
+    } else {
+      arrastando = { x: ev.clientX, y: ev.clientY, foco: { ...cropAtual.foco } };
+    }
   };
   palco.onpointermove = ev => {
+    if (!ponteiros.has(ev.pointerId)) return;
+    ponteiros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pincaBase && ponteiros.size === 2) {
+      const [a, b] = [...ponteiros.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pincaBase.dist > 0) {
+        cropAtual.zoom = imaZoom(Math.min(3, Math.max(1, pincaBase.zoom * dist / pincaBase.dist)));
+        $('#crop-zoom').value = cropAtual.zoom;
+        aplicarCropPreview();
+      }
+      return;
+    }
     if (!arrastando) return;
     const r = palco.getBoundingClientRect();
     const sens = 100 / Math.max(0.15, cropAtual.zoom - 0.6);
@@ -1911,8 +2088,18 @@ function ligarCropGestos() {
     cropAtual.foco.y = Math.min(100, Math.max(0, fy));
     aplicarCropPreview();
   };
-  palco.onpointerup = encerrar;
-  palco.onpointercancel = encerrar;
+  const soltar = ev => {
+    ponteiros.delete(ev.pointerId);
+    if (ponteiros.size < 2) pincaBase = null;
+    if (ponteiros.size === 0) encerrar();
+    else if (ponteiros.size === 1) {
+      // Sobrou um dedo: o arrasto recomeça dele, sem salto.
+      const [p] = [...ponteiros.values()];
+      arrastando = { x: p.x, y: p.y, foco: { ...cropAtual.foco } };
+    }
+  };
+  palco.onpointerup = soltar;
+  palco.onpointercancel = soltar;
   palco.onwheel = ev => {
     ev.preventDefault();
     cropAtual.zoom = imaZoom(Math.min(3, Math.max(1, cropAtual.zoom - Math.sign(ev.deltaY) * 0.08)));
@@ -2538,13 +2725,13 @@ function htmlConteudoJonas() {
          <small class="dica" style="display:block;margin-top:.5rem">Frentes do menu hoje: ${globais.menu.frentes.map(f => escHTML(f.rotulo)).join(' · ')}. Transições: ${globais.transicoes.ativa ? 'ligadas' : 'desligadas'} (${globais.transicoes.duracaoMs} ms).</small>`);
     case 'tunel': {
       const t = c.tunel;
-      return grupo('Túnel — a abertura',
+      return grupo('Abertura — frase e textos do túnel',
         campo('conteudo.tunel.fraseHTML', 'Frase do túnel (aceita <em> para itálico)', 'textarea') +
         campo('conteudo.tunel.fundoFrase', 'Frase do fundo (fim do túnel)') +
         campo('conteudo.tunel.dica', 'Dica de rolagem') +
         campo('conteudo.tunel.local', 'Local (canto da abertura)') +
         `<small class="dica" style="display:block;margin:.5rem 0">${escHTML(t.nota || '')}</small>`) +
-        grupo('Casos do túnel', editorLista('conteudo.tunel.casos', t.casos, (caso, i, cam) =>
+        grupo('Casos — as frentes no túnel', editorLista('conteudo.tunel.casos', t.casos, (caso, i, cam) =>
           campo(`${cam}.num`, 'Número (ex.: 01 / 04)') +
           campo(`${cam}.meta.0`, 'Meta 1 (ano)') + campo(`${cam}.meta.1`, 'Meta 2 (tipo)') + campo(`${cam}.meta.2`, 'Meta 3 (local)') +
           campo(`${cam}.cliente`, 'Título do caso') +
@@ -2555,7 +2742,7 @@ function htmlConteudoJonas() {
           { fabrica: 'caso', rotulo: (caso, i) => 'Caso ' + (i + 1) + (caso.cliente ? ' — ' + escHTML(caso.cliente) : '') }));
     }
     case 'estudio':
-      return grupo('O estúdio (sobre)',
+      return grupo('Estúdio (sobre)',
         campo('conteudo.estudioHTML', 'Seção inteira (HTML preservado)', 'textarea', { dica: 'Esta seção guarda links e marcação próprios do site; é editável como HTML para a migração não perder nada. Mexa com o mesmo cuidado de um texto com links.' }));
     case 'metodo':
       return grupo('Como eu trabalho',
@@ -2581,7 +2768,7 @@ function htmlConteudoJonas() {
           campo(`${cam}.descricaoHTML`, 'Descrição (aceita links em HTML)', 'textarea'),
           { fabrica: 'indice-item', rotulo: (it, i) => (i + 1) + ' — ' + escHTML(it.nome || 'sem nome') }));
     case 'contato':
-      return grupo('Contato',
+      return grupo('Contato e rodapé',
         campo('conteudo.contato.citacaoHTML', 'Citação do contato (HTML da figura)', 'textarea') +
         `<p style="margin:.5rem 0 .25rem"><strong>Fotos flutuantes do céu do contato</strong></p>` +
         editorLista('conteudo.contato.fotosFlutuantes', c.contato.fotosFlutuantes, (f, i, cam) =>
@@ -2589,7 +2776,7 @@ function htmlConteudoJonas() {
           campo(`${cam}.x`, 'Posição horizontal no céu — x (%)', 'numero') + campo(`${cam}.y`, 'Posição vertical no céu — y (%)', 'numero') +
           campo(`${cam}.w`, 'Largura (unidade do céu)', 'numero') + campo(`${cam}.p`, 'Parallax (profundidade, ex.: 0.95)', 'numero'),
           { fabrica: 'foto-flutuante', rotulo: (f, i) => 'Foto ' + (i + 1) }) +
-        `<small class="dica" style="display:block;margin-top:.5rem">O rodapé desta página é o global — edite em Elementos globais.</small>`);
+        `<small class="dica" style="display:block;margin-top:.5rem">O rodapé desta página é o global — edite em Elementos globais. A profundidade do movimento destas fotos (o parallax do céu) se ajusta em Design → Animações.</small>`);
     case 'hero': {
       const h = c.hero;
       return grupo('Abertura da campanha',
@@ -2804,7 +2991,34 @@ function htmlDesignJonas() {
   return grupo('Design das suas páginas',
     `<p>O visual das páginas do jonasaraujo.com mora no CSS do próprio site (pacotes em assets/), não nos modelos de cliente. O que é global e editável aqui são os <strong>elementos globais</strong> e as <strong>transições entre frentes</strong>.</p>
      <p style="margin-top:.75rem"><button class="btn-laranja" data-abrir-globais>Editar elementos globais</button></p>
-     <small class="dica" style="display:block;margin-top:.5rem">Transições: ${globais.transicoes.ativa ? 'ligadas' : 'desligadas'} · ${globais.transicoes.duracaoMs} ms. O parâmetro fica guardado e emitido nas páginas geradas; o efeito de entrada atual mora no CSS de cada página (divergência conhecida da migração, registrada no Inventário).</small>`);
+     <small class="dica" style="display:block;margin-top:.5rem">Transições: ${globais.transicoes.ativa ? 'ligadas' : 'desligadas'} · ${globais.transicoes.duracaoMs} ms. O parâmetro fica guardado e emitido nas páginas geradas; o efeito de entrada atual mora no CSS de cada página (divergência conhecida da migração, registrada no Inventário).</small>`)
+    + grupoAnimacoesJonas();
+}
+// Grupo Animações (v18 — caso nomeado do Jonas: "não consigo saber
+// onde mexo nas animações"). Regra da casa: SÓ entra aqui o que é
+// parâmetro de verdade do estado — controle que não muda a prévia
+// é pior que ausência de controle. O que mora cravado no código do
+// site é dito com todas as letras, com o caminho, para ele saber
+// onde a animação vive e o que este painel NÃO alcança.
+function grupoAnimacoesJonas() {
+  const formato = estado().pagina.formato;
+  if (formato === 'inicio') {
+    const par = estado().conteudo.contato ? estado().conteudo.contato.parallax : null;
+    return grupo('Animações', `
+      <p><strong>O túnel da abertura</strong> (o campo de fotos por onde a página abre) é animado pelo código do próprio site — o módulo <strong>motion/campo.js</strong>, compilado no pacote da página. Velocidade, voo de chegada das fotos e ritmo de nascimento estão <strong>cravados nesse código, sem porta de configuração</strong>: nenhum campo deste painel muda a animação do túnel. Mexer nela é mexer no código do site — ato separado, junto da publicação da página.</p>
+      <label class="campo"><span>Parallax do céu de fotos (Contato) — multiplicador da profundidade</span><input type="number" step="0.05" min="0" max="2" data-campo="conteudo.contato.parallax" value="${par ?? ''}"><small class="dica">Este é parâmetro de verdade: escala a profundidade (o --p) de cada foto flutuante do Contato e a prévia muda na hora. 1 = como está no ar; 0 = fotos paradas; 2 = o dobro do deslocamento. Vazio = como está no ar. A profundidade de cada foto, uma a uma, se edita em Conteúdo → Contato e rodapé.</small></label>
+      <p class="dica" style="margin-top:.5rem">Efeito do sistema do visitante: quem abre a página com “reduzir movimento” ligado no aparelho vê a página já formada, sem a abertura animada. É o sistema de quem visita que decide — não é parâmetro da página.</p>`);
+  }
+  if (formato === 'campanha') {
+    return grupo('Animações', `
+      <p>A entrada escalonada dos blocos desta página (as classes <strong>revelar</strong>) é CSS do próprio site, com os tempos cravados na folha de estilo — <strong>não há parâmetro de animação no estado desta página</strong>, e este painel não finge um. O que se edita da campanha é o conteúdo (Conteúdo) e, com cuidado, o CSS bruto em Bastidores.</p>`);
+  }
+  if (formato === 'preservada' || formato === 'redirecionamento' || formato === 'servico') {
+    return grupo('Animações', `
+      <p>Esta página não tem animação parametrizável no estado — o que se move nela mora no CSS/JS do próprio site. Nada de animação se edita por aqui.</p>`);
+  }
+  return grupo('Animações', `
+    <p>As animações de entrada e de passar o mouse desta página moram no CSS/JS do próprio site (os pacotes em assets/) — <strong>não há parâmetro de animação no estado desta página</strong>. O que o Studio edita aqui é o conteúdo; animação nova ou ajuste de tempo é mexer no código do site, ato separado, junto da publicação da página.</p>`);
 }
 function htmlAjustesJonas() {
   return grupo('Seus ajustes',
@@ -2988,6 +3202,36 @@ document.addEventListener('click', e => {
     $('#trilho-secoes')?.classList.remove('aberto');
     $('#painel')?.classList.remove('aberto');
   }
+});
+// Deslizar a folha para baixo fecha (v18): a alça no topo da folha
+// era só desenho — prometer o gesto sem ele existir é o mesmo
+// defeito da "pinça" do enquadramento. Arrastar a faixa do
+// cabeçalho da folha para baixo acompanha o dedo; passou de 80px,
+// fecha; senão, volta (a transição da folha anima). Só no modo
+// folha (≤900px) e só a partir da faixa — o conteúdo rola normal.
+document.addEventListener('pointerdown', e => {
+  const cab = e.target.closest('.folha-cab');
+  if (!cab || e.target.closest('button')) return;
+  const folha = cab.closest('#painel, #trilho-secoes');
+  if (!folha || !folha.classList.contains('aberto')) return;
+  if (!window.matchMedia('(max-width: 900px)').matches) return;
+  const y0 = e.clientY;
+  let dy = 0;
+  try { cab.setPointerCapture(e.pointerId); } catch (err) { /* ponteiro sem captura disponível: o gesto segue pelos eventos que borbulham */ }
+  const mover = ev => {
+    dy = Math.max(0, ev.clientY - y0);
+    if (dy > 0) folha.style.transform = `translateY(${dy}px)`;
+  };
+  const soltar = () => {
+    cab.removeEventListener('pointermove', mover);
+    cab.removeEventListener('pointerup', soltar);
+    cab.removeEventListener('pointercancel', soltar);
+    folha.style.transform = '';
+    if (dy > 80) folha.classList.remove('aberto');
+  };
+  cab.addEventListener('pointermove', mover);
+  cab.addEventListener('pointerup', soltar);
+  cab.addEventListener('pointercancel', soltar);
 });
 // Entrar (faixa de sessão do Painel, v17): limpa a sessão guardada
 // e recarrega — o portão de entrada (gate.js) assume daí.

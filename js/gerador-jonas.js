@@ -420,20 +420,30 @@ function corpoInicio(e, globais, editor) {
         </div>
         ${cs.botao ? `<a class="pilula pilula--tinta caso__abrir" href="${esc(cs.botao.href)}">${esc(cs.botao.rotulo)}</a>` : ''}
       </article>`).join('\n      ');
-  const metodo = `<section class="metodo" id="metodo" aria-labelledby="metodo-titulo">
+  const metodo = `<section class="metodo" id="metodo" aria-labelledby="metodo-titulo"${ed('metodo')}>
     <div class="metodo__palco">
-      <h2 class="metodo__titulo" id="metodo-titulo">${esc(c.metodo.titulo)}</h2>
+      <h2 class="metodo__titulo" id="metodo-titulo"${ed('metodo')}>${esc(c.metodo.titulo)}</h2>
       <div class="metodo__janela">
         <ol class="metodo__tira"${ed('metodo')}>
           ${c.metodo.quadros.map(q => `<li class="quadro"><a href="${esc(q.href)}" target="_blank" rel="noopener"><img src="${esc(q.foto)}" alt="${esc(q.alt)}" loading="lazy" /></a></li>`).join('\n          ')}
         </ol>
       </div>
-      <ol class="metodo__etapas">
+      <ol class="metodo__etapas"${ed('metodo')}>
         ${c.metodo.etapas.map(et => `<li class="etapa"><span class="etapa__nome">${esc(et.nome)}</span><span class="etapa__frase">${esc(et.frase)}</span></li>`).join('\n        ')}
       </ol>
     </div>
   </section>`;
-  const indice = `${c.indice.cabecalhoHTML}
+  // Os HTML crus preservados (cabeçalho do índice, citação do
+  // contato, seção do estúdio) ganham o marcador data-ed SÓ no modo
+  // editor, por injeção na primeira tag — o publicado segue
+  // byte-idêntico (a conferência de migração prova). Sem o
+  // marcador, esses blocos eram invisíveis para o clique na prévia
+  // (achado do Jonas na v18: "não consigo saber onde mexo nos
+  // blocos").
+  const marcarCru = (html, secao, tag) => editor
+    ? String(html || '').replace('<' + tag, '<' + tag + ' data-ed="secao:' + secao + '"')
+    : html;
+  const indice = `${marcarCru(c.indice.cabecalhoHTML, 'indice', 'section')}
     <ul class="indice__lista"${ed('indice')}>
       ${c.indice.itens.map(it => `<li class="linha" data-cat="${esc(it.cat)}" tabindex="0">
         <span class="linha__ano">${esc(it.ano).replace(/–/g, '–<wbr />')}</span>
@@ -444,24 +454,29 @@ function corpoInicio(e, globais, editor) {
         <span class="linha__desc"><span>${it.descricaoHTML}</span></span>
       </li>`).join('\n      ')}
     </ul>
-    <p class="indice__conta"><span data-conta>${c.indice.conta ? c.indice.conta.visiveis : c.indice.itens.length}</span> de ${c.indice.conta ? c.indice.conta.total : c.indice.itens.length} itens</p>
+    <p class="indice__conta"${ed('indice')}><span data-conta>${c.indice.conta ? c.indice.conta.visiveis : c.indice.itens.length}</span> de ${c.indice.conta ? c.indice.conta.total : c.indice.itens.length} itens</p>
     <figure class="indice__foto" aria-hidden="true"><img alt="" /></figure>
   </section>`;
-  const contato = `<section class="contato" id="contato" aria-labelledby="contato-titulo">
-    <div class="contato__ceu" aria-hidden="true">
-      ${c.contato.fotosFlutuantes.map(f => `<img class="flutua" src="${esc(f.src)}" alt="" loading="lazy" style="--x: ${f.x}%; --y: ${f.y}%; --w: ${f.w}; --p: ${f.p}" />`).join('\n      ')}
+  // Parallax do céu de fotos do Contato (v18, grupo Animações): o
+  // multiplicador do estado escala o --p de cada foto. Sem o campo
+  // (ou = 1), a saída é IDÊNTICA à de hoje — a migração segue
+  // provada; o parâmetro só existe quando ele mexe.
+  const par = (typeof c.contato.parallax === 'number' && c.contato.parallax !== 1) ? c.contato.parallax : null;
+  const contato = `<section class="contato" id="contato" aria-labelledby="contato-titulo"${ed('contato')}>
+    <div class="contato__ceu" aria-hidden="true"${ed('contato')}>
+      ${c.contato.fotosFlutuantes.map(f => `<img class="flutua" src="${esc(f.src)}" alt="" loading="lazy" style="--x: ${f.x}%; --y: ${f.y}%; --w: ${f.w}; --p: ${par === null ? f.p : Math.round(f.p * par * 1000) / 1000}" />`).join('\n      ')}
     </div>
-    ${c.contato.citacaoHTML}
+    ${marcarCru(c.contato.citacaoHTML, 'contato', 'figure')}
     ${rodapeGlobalHTML(globais, e, { idContato: true, editor })}
   </section>`;
-  return `<section class="tunel" id="trajetoria" aria-label="Trabalhos de Jonas Araújo">
-    <canvas class="tunel__cena" aria-hidden="true"></canvas>
+  return `<section class="tunel" id="trajetoria" aria-label="Trabalhos de Jonas Araújo"${ed('tunel')}>
+    <canvas class="tunel__cena" aria-hidden="true"${ed('tunel')}></canvas>
     <div class="tunel__hero">
       <h1 class="tunel__frase"${ed('tunel')}>${t.fraseHTML}</h1>
-      <div class="tunel__marca" aria-hidden="true">${MARCA_SVG}
+      <div class="tunel__marca" aria-hidden="true"${ed('tunel')}>${MARCA_SVG}
 </div>
-      <p class="tunel__dica">${esc(t.dica)}</p>
-      <p class="tunel__local">${esc(t.local)}</p>
+      <p class="tunel__dica"${ed('tunel')}>${esc(t.dica)}</p>
+      <p class="tunel__local"${ed('tunel')}>${esc(t.local)}</p>
     </div>
     <div class="tunel__casos" id="projetos">
       ${casos}
@@ -471,7 +486,7 @@ function corpoInicio(e, globais, editor) {
     </div>
     <div class="tunel__progresso" aria-hidden="true"><i></i></div>
   </section>
-  ${c.estudioHTML}
+  ${marcarCru(c.estudioHTML, 'estudio', 'section')}
   ${metodo}
   ${indice}
   ${contato}`;
@@ -697,7 +712,7 @@ ${headCampanhaHTML(estado, editor)}
     ${c.rodapeLinhasHTML.join('\n    ')}
   </div>
 </footer>
-${scripts}${editor ? ponteEditor() : ''}
+${scripts}${editor ? ponteEditor(opcoes.rotulosPrevia) : ''}
 </body>
 </html>`;
   }
@@ -719,7 +734,7 @@ ${headPadraoHTML(estado, editor, opcoes.assetsHTML)}
   <main${editor && CLASSE_MAIN_PREVIA[formato] ? ` class="${CLASSE_MAIN_PREVIA[formato]}"` : ''}>
   ${corpo}
   </main>
-  ${usaG && formato !== 'inicio' ? rodapeGlobalHTML(globais, estado, { editor }) : ''}${editor ? ponteEditor() : ''}
+  ${usaG && formato !== 'inicio' ? rodapeGlobalHTML(globais, estado, { editor }) : ''}${editor ? ponteEditor(opcoes.rotulosPrevia) : ''}
 </body>
 </html>`;
 }
@@ -752,7 +767,7 @@ function shimURLPrevia() {
 </script>`;
 }
 
-function ponteEditor() {
+function ponteEditor(rotulos) {
   return `<script>
 /* Ponte do editor (só na prévia — NUNCA no publicado): cliques viram mensagens. */
 /* Proporção natural das fotos da galeria (v17): no site no ar, a
@@ -771,15 +786,50 @@ document.querySelectorAll('section.galeria figure.foto-item img, section.galeria
   if(img.complete) edRazaoNatural(img);
   else img.addEventListener('load', function(){ edRazaoNatural(img); });
 });
+/* Etiqueta do bloco (v18 — achado do Jonas: "não consigo saber
+   onde mexo nos blocos"): ao passar o mouse ou tocar, o bloco
+   editável mostra o NOME dele e o grupo do painel onde se edita —
+   o mapa prévia↔painel fica visível, não decorado. Os rótulos vêm
+   do app (secoesDaPagina); sem rótulo conhecido, mostra o próprio
+   marcador. A etiqueta não recebe eventos: o clique continua
+   sendo do bloco. */
+var ED_ROTULOS = ${JSON.stringify(rotulos || {})};
+var edTag = document.createElement('div');
+edTag.className = 'ed-tag';
+edTag.setAttribute('aria-hidden', 'true');
+document.body.appendChild(edTag);
+function edRotuloDe(alvo){
+  var campo = alvo.getAttribute('data-ed');
+  if (ED_ROTULOS[campo]) return ED_ROTULOS[campo];
+  if (campo.indexOf('bloco:') === 0 && ED_ROTULOS['bloco:']) return ED_ROTULOS['bloco:'].replace('{n}', String(parseInt(campo.slice(6), 10) + 1));
+  return campo;
+}
+function edMostrarTag(alvo){
+  var r = alvo.getBoundingClientRect();
+  edTag.textContent = edRotuloDe(alvo);
+  edTag.style.display = 'block';
+  var w = edTag.offsetWidth, h = edTag.offsetHeight;
+  var x = Math.min(Math.max(r.left, 4), Math.max(window.innerWidth - w - 4, 4));
+  var y = r.top - h - 6;
+  if (y < 4) y = r.bottom + 6;
+  edTag.style.left = x + 'px';
+  edTag.style.top = y + 'px';
+}
+function edEsconderTag(){ edTag.style.display = 'none'; }
+document.addEventListener('mouseover', function(e){
+  var alvo = e.target.closest('[data-ed]');
+  if (alvo) edMostrarTag(alvo); else edEsconderTag();
+});
+document.addEventListener('scroll', edEsconderTag, true);
 document.addEventListener('click',function(e){
   var alvo=e.target.closest('[data-ed]');
   document.querySelectorAll('.ed-sel').forEach(function(el){el.classList.remove('ed-sel')});
-  if(alvo){alvo.classList.add('ed-sel');parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');}
+  if(alvo){alvo.classList.add('ed-sel');edMostrarTag(alvo);parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');}
   e.preventDefault();
 },true);
 document.addEventListener('dblclick',function(e){
   var alvo=e.target.closest('[data-ed^="foto:"]');
   if(alvo){parent.postMessage({tipo:'ed-duplo-foto',campo:alvo.getAttribute('data-ed'),vazio:false},'*');e.preventDefault();}
 },true);
-</script><style>[data-ed]{cursor:pointer}[data-ed]:hover{outline:2px dashed #b4552d;outline-offset:2px}.ed-sel{outline:2px solid #b4552d !important;outline-offset:2px}</style>`;
+</script><style>[data-ed]{cursor:pointer}[data-ed]:hover{outline:2px dashed #b4552d;outline-offset:2px}.ed-sel{outline:2px solid #b4552d !important;outline-offset:2px}.ed-tag{position:fixed;z-index:9999;display:none;background:#1c1a17;color:#f5efe6;font:600 12px/1.35 system-ui,-apple-system,sans-serif;padding:5px 9px;border-radius:6px;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:82vw}</style>`;
 }

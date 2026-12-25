@@ -5,7 +5,7 @@
   color-scheme:dark;
   --fundo:#131315; --superficie:#1c1c1f; --superficie2:#232327; --linha:#2e2e33;
   --texto:#f2f0eb; --suave:#a49e92; --destaque:#d9622b; --destaque-texto:#fff;
-  --ok:#5da271; --alerta:#d9a441; --raio:12px;
+  --ok:#5da271; --alerta:#d9a441; --raio:12px; --foco:#e8834f;
 }
 /* Tema CLARO do programa — mesmas variáveis, outra paleta. Vale só
    para a interface: a prévia é um documento gerado à parte e continua
@@ -16,7 +16,7 @@ html[data-tema="claro"]{
   color-scheme:light;
   --fundo:#f3f1ec; --superficie:#fffdf8; --superficie2:#eae7df; --linha:#d9d4c7;
   --texto:#221e17; --suave:#6f6a5c; --destaque:#d9622b; --destaque-texto:#fff;
-  --ok:#3d7a4e; --alerta:#a8741a;
+  --ok:#3d7a4e; --alerta:#a8741a; --foco:#b34a15;
 }
 html[data-tema="claro"] .canvas-wrap{background:#d8d4ca}
 html[data-tema="claro"] .gate-erro{color:#c2452d}
@@ -29,6 +29,12 @@ html[data-tema="claro"] .modal-corpo .pub-bloqueios{color:#c22f27}
 html,body{height:100%}
 body{background:var(--fundo); color:var(--texto); font-family:"DM Sans",system-ui,sans-serif; font-size:15px}
 button{font:inherit; color:inherit; background:none; border:none; cursor:pointer}
+/* Foco de teclado visível no programa inteiro (v18): a única
+   regra de foco que existia (.doced-texto) usava var(--foco),
+   que NENHUM tema definia — a declaração era inválida e o anel
+   não aparecia; todo o resto dependia do padrão do navegador.
+   Agora --foco existe nos dois temas e a regra é uma só. */
+:focus-visible{outline:2px solid var(--foco); outline-offset:2px}
 input,select,textarea{font:inherit; color:var(--texto); background:var(--superficie2); border:1px solid var(--linha); border-radius:8px; padding:.5rem .75rem; width:100%}
 input,select,textarea{font-size:16px}
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select{min-height:44px}
@@ -67,7 +73,15 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .btn-barra{padding:.5rem .75rem; border-radius:8px; background:var(--superficie2); border:1px solid var(--linha); white-space:nowrap; min-height:44px; display:inline-flex; align-items:center}
 
 /* ——— Painel ——— */
-#view-painel{max-width:1060px; margin:0 auto; padding:2.25rem 1.5rem 3rem}
+/* Largura do Painel (v18, item da Frente 1 — print do Jonas: a
+   coluna de 1060px boiava no meio de telas largas, com centenas de
+   px de margem morta de cada lado). Agora o contêiner usa a tela:
+   respiro lateral modesto via clamp (24–40px em telas ≥1440px) e
+   teto só em telas extremas; a grade de cartões ganha colunas com
+   a largura (auto-fill). A MEDIDA DE LEITURA não estica junto:
+   título/tagline/intros seguem com max-width próprio (.sub 520px,
+   rodapé 80ch) — quem alarga é a grade, não o texto corrido. */
+#view-painel{max-width:2560px; margin:0 auto; padding:2.25rem clamp(1rem,2.2vw,2.5rem) 3rem}
 /* Duas zonas na mesma faixa (v16): identidade à esquerda, ações à
    direita alinhadas ao centro do bloco — antes o grupo de ações
    quebrava para uma fileira própria sob a tagline em qualquer
@@ -90,7 +104,7 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .selo.alerta{color:var(--alerta); border-color:var(--alerta)}
 .cartao-site .acoes{display:flex; gap:.5rem; margin-top:.5rem}
 .cartao-site .acoes .btn-neutro{padding:.5rem .75rem; font-size:.88rem}
-.rodape-painel{margin-top:2rem; color:var(--suave); font-size:.85rem}
+.rodape-painel{margin-top:2rem; color:var(--suave); font-size:.85rem; max-width:80ch}
 
 /* ——— Editor ——— */
 #view-editor{display:flex; flex-direction:column; height:100dvh}
@@ -184,7 +198,10 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 
 /* ——— Públicos livres e caixa de adicionar foto (v13) ——— */
 .pub-etiqueta{display:inline-flex; align-items:center; gap:.25rem; background:var(--superficie2); border:1px solid var(--linha); border-radius:999px; padding:.25rem .25rem .25rem .75rem; font-size:.85rem}
-.pub-etiqueta button{border:0; background:transparent; color:var(--suave); cursor:pointer; font-size:.8rem; line-height:1; min-width:1.5rem; min-height:1.5rem; border-radius:999px}
+/* Área de toque do × (v18): era 24×24px (min 1.5rem) — abaixo
+   do mínimo do próprio programa (mini = 40px) e do alvo de 44px.
+   O glifo segue pequeno; quem cresce é a área de toque. */
+.pub-etiqueta button{border:0; background:transparent; color:var(--suave); cursor:pointer; font-size:.8rem; line-height:1; min-width:2.5rem; min-height:2.5rem; border-radius:999px}
 .pub-etiqueta button:hover{color:var(--tinta); background:var(--superficie)}
 .foto-grade{display:grid; grid-template-columns:repeat(auto-fill,minmax(6rem,1fr)); gap:.5rem; margin:.5rem 0 1rem}
 .foto-opcao{background:var(--superficie2); border:1px solid var(--linha); border-radius:12px; padding:.25rem; cursor:pointer; display:flex; flex-direction:column; gap:.25rem; align-items:stretch; font:inherit}
@@ -230,9 +247,9 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 }
 
 /* Cabeçalho do Painel: empilha quando as duas zonas já não cabem
-   na mesma faixa (a coluna mede 1060px e o grupo de ações, ~570px —
-   abaixo de ~940px a identidade ficaria espremida); a 720px, a
-   ação primária ganha a largura cheia e as demais dividem a linha. */
+   na mesma faixa (o grupo de ações mede ~570px — abaixo de ~940px
+   a identidade ficaria espremida); a 720px, a ação primária ganha
+   a largura cheia e as demais dividem a linha. */
 @media (max-width:940px){
   .topo-painel{flex-direction:column; align-items:stretch; gap:1rem}
   .topo-acoes{flex-wrap:wrap}
@@ -365,6 +382,26 @@ html{overflow-x:clip}
 a.link-acao{text-decoration:none; color:var(--texto)}
 .cartao-site .acoes a.btn-neutro{padding:.5rem .75rem; font-size:.88rem}
 
+/* ————— v18: Painel em blocos-acordeão —————
+   Todas as seções do Painel viram blocos recolhíveis (uma aberta
+   por vez, como os acordeões que ele aprovou) e TODAS nascem
+   fechadas a cada abertura do programa — o estado é da sessão,
+   não persiste (pedido dele nos prints da v17). O cabeçalho do
+   bloco é a versão de seção do .grupo-cab das páginas dele: mesma
+   cara, mesma seta, mesma semântica (aria-expanded). */
+.bloco-painel{margin-top:1.25rem}
+.bloco-titulo{margin:0}
+.bloco-cab{width:100%; display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--superficie); border:1px solid var(--linha); border-radius:var(--raio); padding:.9rem 1.1rem; min-height:56px; color:var(--texto); font-weight:700; font-size:1.12rem; text-align:left; cursor:pointer}
+.bloco-cab:hover{border-color:var(--destaque)}
+.bloco-meta{color:var(--suave); font-weight:600; font-size:.92rem; white-space:nowrap}
+.bloco-corpo{margin-top:1rem}
+.bloco-corpo[hidden]{display:none}
+/* Subgrupos por situação dentro de Sites de cliente (v18, Frente
+   2): Abertos · Publicados · Arquivados — mesma pele dos grupos
+   de páginas (.grupo-paginas/.grupo-cab), com respiro menor. */
+.subgrupo-clientes{margin-bottom:1rem}
+.subgrupo-clientes:last-child{margin-bottom:0}
+
 /* ————— v17: mobile do editor sem overflow —————
    A barra superior quebrava a tela a 390px (selo cortado, Publicar
    fora do quadro). Agora: nome e endereço truncam com reticências,
@@ -382,7 +419,12 @@ a.link-acao{text-decoration:none; color:var(--texto)}
   .selo-rascunho{max-width:9rem; overflow:hidden; text-overflow:ellipsis; flex:none}
   .barra-acoes{flex-wrap:wrap; justify-content:flex-end; margin-left:auto; row-gap:.4rem}
   .barra-centro{order:5; flex:1 1 100%; margin:0; justify-content:flex-start}
-  .folha-cab{display:flex; align-items:center; justify-content:center; position:relative; padding:.5rem .75rem .25rem; flex:none; min-height:52px}
+  /* touch-action:none na faixa: sem ele o navegador assume o
+     gesto para rolar e cancela o ponteiro (pointercancel) — o
+     deslize-para-fechar da v18 não engatava (provado na
+     varredura). A faixa é fina e não é área de rolagem; o
+     conteúdo da folha rola pelo corpo dela. */
+  .folha-cab{display:flex; align-items:center; justify-content:center; position:relative; padding:.5rem .75rem .25rem; flex:none; min-height:52px; touch-action:none}
   .folha-alca{width:46px; height:5px; border-radius:99px; background:var(--linha)}
   .folha-fechar{position:absolute; right:.45rem; top:50%; transform:translateY(-50%); min-height:44px; padding:.45rem .8rem; border-radius:999px; background:var(--superficie2); border:1px solid var(--linha); color:var(--texto); font-size:.88rem; font-weight:600}
   .trilho.aberto .folha-cab{margin:-.25rem -.25rem .25rem}

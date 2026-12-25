@@ -71,20 +71,42 @@
     <button class="btn-laranja" id="btn-entrar-sessao" type="button">Entrar</button>
   </div>
 
-  <h2 class="titulo-secao">Sites de cliente</h2>
-  <div id="lista-sites" class="lista-sites"></div>
+  <!-- Blocos do Painel (v18): TODAS as seções são acordeão — uma
+       aberta por vez — e TODAS nascem FECHADAS a cada abertura do
+       programa (pedido do Jonas nos prints da v17: os blocos
+       abertos de uma vez alongavam a página e escondiam o resto).
+       O estado aberto/fechado vive só na memória da sessão: não
+       persiste entre aberturas, de propósito. -->
+  <section class="bloco-painel" data-bloco="clientes">
+    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="clientes" aria-expanded="false" aria-controls="bloco-corpo-clientes"><span>Sites de cliente</span><span class="bloco-meta"><span data-bloco-conta="clientes"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-corpo" id="bloco-corpo-clientes" hidden>
+      <div id="lista-sites"></div>
+    </div>
+  </section>
 
-  <h2 class="titulo-secao">Minhas páginas</h2>
-  <p class="sub" style="margin:-.5rem 0 1rem">As suas páginas, migradas dos sites no ar como cópias editáveis, em grupos. Editar aqui não muda nada no ar — publicar uma página sua é ato separado, só com a sua ordem.</p>
-  <div id="lista-jonas"></div>
+  <section class="bloco-painel" data-bloco="paginas">
+    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="paginas" aria-expanded="false" aria-controls="bloco-corpo-paginas"><span>Minhas páginas</span><span class="bloco-meta"><span data-bloco-conta="paginas"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-corpo" id="bloco-corpo-paginas" hidden>
+      <p class="sub" style="margin:0 0 1rem">As suas páginas, migradas dos sites no ar como cópias editáveis, em grupos. Editar aqui não muda nada no ar — publicar uma página sua é ato separado, só com a sua ordem.</p>
+      <div id="lista-jonas"></div>
+    </div>
+  </section>
 
-  <h2 class="titulo-secao">Modelos — Sites para Psicólogos</h2>
-  <p class="sub" style="margin:-.5rem 0 1rem">Os 8 modelos do serviço, para trabalhar neles direto — sem passar pelo fluxo de Novo site. Abrir mostra uma demonstração com persona fictícia; os Ajustes do modelo valem para todos os sites com aquele modelo.</p>
-  <div id="lista-modelos" class="lista-sites"></div>
+  <section class="bloco-painel" data-bloco="modelos">
+    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="modelos" aria-expanded="false" aria-controls="bloco-corpo-modelos"><span>Modelos — Sites para Psicólogos</span><span class="bloco-meta"><span data-bloco-conta="modelos"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-corpo" id="bloco-corpo-modelos" hidden>
+      <p class="sub" style="margin:0 0 1rem">Os 8 modelos do serviço, para trabalhar neles direto — sem passar pelo fluxo de Novo site. Abrir mostra uma demonstração com persona fictícia; os Ajustes do modelo valem para todos os sites com aquele modelo.</p>
+      <div id="lista-modelos" class="lista-sites"></div>
+    </div>
+  </section>
 
-  <h2 class="titulo-secao" id="titulo-arquivados" hidden>Arquivados</h2>
-  <p class="sub" id="sub-arquivados" hidden style="margin:-.5rem 0 1rem">Fora das listas principais, com o rascunho intacto. Restaurar devolve o item à lista; excluir de verdade é só daqui, digitando o nome.</p>
-  <div id="lista-arquivados" class="lista-sites"></div>
+  <section class="bloco-painel" data-bloco="arquivados" id="bloco-arquivados" hidden>
+    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="arquivados" aria-expanded="false" aria-controls="bloco-corpo-arquivados"><span>Arquivados</span><span class="bloco-meta"><span data-bloco-conta="arquivados"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-corpo" id="bloco-corpo-arquivados" hidden>
+      <p class="sub" style="margin:0 0 1rem">As suas páginas fora das listas principais, com o rascunho intacto. (Os sites de cliente arquivados moram no subgrupo Arquivados, dentro de “Sites de cliente”.) Restaurar devolve o item à lista; excluir de verdade é só daqui, digitando o nome.</p>
+      <div id="lista-arquivados" class="lista-sites"></div>
+    </div>
+  </section>
 
   <p class="rodape-painel" id="modo-intermediario"></p>
 </div>

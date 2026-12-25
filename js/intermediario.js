@@ -95,6 +95,54 @@ export async function buscarEstadoPublicado(estado) {
   return post('estado', { repo: repoDoSite(estado) });
 }
 
+// Repos CANDIDATOS de um site (v18, Frente 2): a reconciliação da
+// v17 consultava um repo só — o derivado de publicacao.repo /
+// ficha.dominio / id. Quando a publicação foi feita POR FORA do
+// app (a Beatriz foi publicada chamando o intermediário direto),
+// o registro local pode não ter nenhum dos três apontando para o
+// repo real, e a consulta errava em silêncio para sempre. Agora a
+// busca tenta, em ordem: o repo gravado; o derivado do domínio da
+// ficha; o derivado do endereço de publicação; o CÓDIGO da
+// aprovação (é o nome do repo no fluxo do briefing); e o nome da
+// profissional sem espaços (o padrão dos repos da org:
+// "Beatriz Lemos" → "beatrizlemos").
+function baseRepo(texto) {
+  return String(texto || '').trim().toLowerCase()
+    .replace(/^https?:\/\//, '').replace(/\/.*$/, '')
+    .replace(/\.(com\.br|com|net|org\.br|org)$/, '')
+    .replace(/[^a-z0-9-]/g, '');
+}
+function slugNome(nome) {
+  return String(nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+export function reposCandidatos(estado) {
+  const out = [];
+  const push = v => { if (v && !out.includes(v)) out.push(v); };
+  if (!estado) return out;
+  push(estado.publicacao && estado.publicacao.repo);
+  push(baseRepo(estado.ficha && estado.ficha.dominio));
+  push(baseRepo(estado.publicacao && estado.publicacao.endereco));
+  push(estado.aprovacao && estado.aprovacao.codigo);
+  push(slugNome(estado.ficha && (estado.ficha.nomeCompleto || estado.ficha.nomeProfissional)));
+  const id = String(estado.id || '');
+  if (id && !id.startsWith('site-') && !id.startsWith('demo-')) push(id);
+  return out;
+}
+// Tenta os candidatos em ordem até um devolver o estado publicado;
+// devolve { repo, estado } ou null. O erro de um candidato (repo
+// que não existe) não derruba a busca — é o caso esperado até
+// achar o certo.
+export async function buscarEstadoPublicadoCandidatos(estado) {
+  for (const repo of reposCandidatos(estado)) {
+    try {
+      const r = await post('estado', { repo });
+      if (r && r.estado) return { repo, estado: r.estado };
+    } catch (e) { /* candidato errado: tenta o próximo */ }
+  }
+  return null;
+}
+
 // Ajustes do modelo (v13): um documento próprio no repositório de
 // documentos do Studio, pela mesma máquina de commit/leitura dos
 // sites. Ler devolve { documento } ou { documento: null } quando ele

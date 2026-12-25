@@ -335,10 +335,43 @@ document.addEventListener('dragstart',function(e){if(e.target.closest('img'))e.p
 </script>
 ${editor ? `<script>
 /* Ponte do editor (só na prévia — NUNCA no publicado): cliques viram mensagens. */
+/* Etiqueta do bloco (v18): ao passar o mouse ou tocar, o bloco
+   mostra o NOME da seção e onde ela se edita (Conteúdo → seção) —
+   o mesmo mapa visível das páginas dele, para ele nunca precisar
+   decorar a correspondência prévia↔painel. */
+var ED_SECOES = { ficha: 'Ficha da cliente', abertura: 'Abertura', paraQuem: 'Para quem é', citacao: 'Citação', comoFunciona: 'Como funciona', espaco: 'O espaço', sobre: 'Sobre', faq: 'Perguntas frequentes', convite: 'Convite', publicacao: 'Publicação' };
+var ED_FOTOS = { 'foto:hero': 'Foto principal', 'foto:sobre': 'Foto da seção Sobre', 'foto:espaco1': 'Foto do espaço 1', 'foto:espaco2': 'Foto do espaço 2', 'foto:og': 'Imagem de compartilhamento' };
+var edTag = document.createElement('div');
+edTag.className = 'ed-tag';
+edTag.setAttribute('aria-hidden', 'true');
+document.body.appendChild(edTag);
+function edRotuloDe(alvo){
+  var campo = alvo.getAttribute('data-ed');
+  if (ED_FOTOS[campo]) return ED_FOTOS[campo] + ' · Conteúdo';
+  var secao = ED_SECOES[campo.split('.')[0]];
+  return secao ? secao + ' · Conteúdo' : campo;
+}
+function edMostrarTag(alvo){
+  var r = alvo.getBoundingClientRect();
+  edTag.textContent = edRotuloDe(alvo);
+  edTag.style.display = 'block';
+  var w = edTag.offsetWidth, h = edTag.offsetHeight;
+  var x = Math.min(Math.max(r.left, 4), Math.max(window.innerWidth - w - 4, 4));
+  var y = r.top - h - 6;
+  if (y < 4) y = r.bottom + 6;
+  edTag.style.left = x + 'px';
+  edTag.style.top = y + 'px';
+}
+function edEsconderTag(){ edTag.style.display = 'none'; }
+document.addEventListener('mouseover', function(e){
+  var alvo = e.target.closest('[data-ed]');
+  if (alvo) edMostrarTag(alvo); else edEsconderTag();
+});
+document.addEventListener('scroll', edEsconderTag, true);
 document.addEventListener('click',function(e){
   var alvo=e.target.closest('[data-ed]');
   document.querySelectorAll('.ed-sel').forEach(function(el){el.classList.remove('ed-sel')});
-  if(alvo){alvo.classList.add('ed-sel');parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');}
+  if(alvo){alvo.classList.add('ed-sel');edMostrarTag(alvo);parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');}
   e.preventDefault();
 },true);
 /* Clique duplo SÓ em bloco de foto: vazio → adicionar foto; com foto →
@@ -350,7 +383,7 @@ document.addEventListener('dblclick',function(e){
     e.preventDefault();
   }
 },true);
-</script><style>[data-ed]{cursor:pointer}[data-ed]:hover{outline:2px dashed #b4552d;outline-offset:2px}.ed-sel{outline:2px solid #b4552d !important;outline-offset:2px}
+</script><style>[data-ed]{cursor:pointer}[data-ed]:hover{outline:2px dashed #b4552d;outline-offset:2px}.ed-sel{outline:2px solid #b4552d !important;outline-offset:2px}.ed-tag{position:fixed;z-index:9999;display:none;background:#1c1a17;color:#f5efe6;font:600 12px/1.35 system-ui,-apple-system,sans-serif;padding:5px 9px;border-radius:6px;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:82vw}
 /* Bloco de foto VAZIO na prévia: sinaliza que está vazio e é clicável
    (affordance) — só na prévia; o site publicado não muda. */
 [data-ed].foto-ph{position:relative;cursor:pointer}

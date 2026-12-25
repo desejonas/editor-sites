@@ -154,12 +154,15 @@ const SECOES_COMUNS = [
   { id: 'pagina', nome: 'Página (aba, descrição, compartilhamento)' }
 ];
 const SECOES_POR_FORMATO = {
+  // Nomes espelham os blocos REAIS da página (v18 — ele não
+  // conseguia se localizar: "não sei onde mexo nos blocos"). Os
+  // ids não mudam; só os nomes que ele lê.
   'inicio': [
-    { id: 'tunel', nome: 'Túnel (abertura)' },
-    { id: 'estudio', nome: 'O estúdio (sobre)' },
+    { id: 'tunel', nome: 'Abertura — Túnel e frentes' },
+    { id: 'estudio', nome: 'Estúdio (sobre)' },
     { id: 'metodo', nome: 'Como eu trabalho' },
     { id: 'indice', nome: 'Índice de trabalhos' },
-    { id: 'contato', nome: 'Contato' }
+    { id: 'contato', nome: 'Contato e rodapé' }
   ],
   'campanha': [
     { id: 'hero', nome: 'Abertura da campanha' },
