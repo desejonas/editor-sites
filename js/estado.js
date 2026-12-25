@@ -156,15 +156,24 @@ export function nomeExibicao(estado) {
   return estado.ficha.nomeProfissional || estado.ficha.nomeCompleto || 'Novo site';
 }
 
-// Validação do checklist pré-publicar (Inventário §1.11)
+// Lista pré-publicar (Inventário §1.11) — desde 2026-12-25 ela AVISA,
+// não bloqueia: quem decide publicar com pendências é o Jonas. Só o
+// endereço de publicação bloqueia (sem ele, não há onde publicar).
+// Cada item pendente carrega a dica de onde se resolve.
 export function checklistPublicacao(estado, previaMobileConferida) {
   const f = estado.ficha;
   return [
-    { id: 'nome-crp', rotulo: 'Nome completo e CRP preenchidos', ok: !!(f.nomeCompleto && f.crp) },
-    { id: 'whatsapp', rotulo: 'WhatsApp válido (só dígitos, com DDI)', ok: /^\d{12,13}$/.test(String(f.whatsapp || '').replace(/\D/g, '')) },
-    { id: 'dominio', rotulo: 'Domínio/endereço de publicação definido', ok: !!(f.dominio || estado.publicacao.endereco) },
-    { id: 'titulo', rotulo: 'Título da aba (padrão: Psicóloga | Nome)', ok: !!(estado.publicacao.tituloAba || estado.ficha.nomeProfissional || estado.ficha.nomeCompleto) },
-    { id: 'og', rotulo: 'Imagem de compartilhamento definida', ok: !!estado.fotos.og.src },
-    { id: 'mobile', rotulo: 'Prévia mobile conferida', ok: !!previaMobileConferida }
+    { id: 'nome-crp', rotulo: 'Nome completo e CRP preenchidos', ok: !!(f.nomeCompleto && f.crp), bloqueia: false,
+      dica: 'Seção Ficha da cliente → Nome completo e CRP.' },
+    { id: 'whatsapp', rotulo: 'WhatsApp válido (só dígitos, com DDI)', ok: /^\d{12,13}$/.test(String(f.whatsapp || '').replace(/\D/g, '')), bloqueia: false,
+      dica: 'Seção Ficha da cliente → WhatsApp (só números, com o DDI 55 na frente).' },
+    { id: 'dominio', rotulo: 'Domínio/endereço de publicação definido', ok: !!(f.dominio || estado.publicacao.endereco), bloqueia: true,
+      dica: 'Seção Ficha da cliente → Domínio, ou seção Publicação → Endereço de publicação. Sem endereço, não há onde publicar.' },
+    { id: 'titulo', rotulo: 'Título da aba (padrão: Psicóloga | Nome)', ok: !!(estado.publicacao.tituloAba || estado.ficha.nomeProfissional || estado.ficha.nomeCompleto), bloqueia: false,
+      dica: 'Seção Publicação → Título da aba — ou preencha o nome na Ficha da cliente e o padrão cobre.' },
+    { id: 'og', rotulo: 'Imagem de compartilhamento definida', ok: !!estado.fotos.og.src, bloqueia: false,
+      dica: 'Seção Publicação → Imagem de compartilhamento.' },
+    { id: 'mobile', rotulo: 'Prévia mobile conferida', ok: !!previaMobileConferida, bloqueia: false,
+      dica: 'Ícone do celular na barra da prévia — abra a prévia em formato de celular para conferir.' }
   ];
 }

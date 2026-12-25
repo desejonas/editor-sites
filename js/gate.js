@@ -1,54 +1,39 @@
-// Entrada do Studio — dois modos:
+// Entrada do Studio — login de verdade, usuário único.
 //
-// MODO ONLINE (intermediário configurado): login de verdade, usuário
-// único. A senha mora no intermediário (hash SHA-256 com sal, nas
-// Propriedades do Script) — NADA de senha fica no código da página e
-// NÃO existe opção de criar senha: a senha nasce na página de
-// configuração do intermediário e a troca é por "Esqueci a senha"
-// (link de uso único, 30 min, enviado ao e-mail do dono). Entrar de
-// qualquer aparelho = senha → sessão de 30 dias guardada no aparelho.
+// A senha mora no intermediário (hash SHA-256 com sal, nas Propriedades
+// do Script) — NADA de senha fica no código da página e NÃO existe
+// opção de criar senha: a senha nasce na página de configuração do
+// intermediário e a troca é por "Esqueci a senha" (link de uso único,
+// 30 min, enviado ao e-mail do dono). Entrar de qualquer aparelho =
+// abrir o Studio e digitar a senha → sessão de 30 dias guardada no
+// aparelho (com "Lembrar neste aparelho"). Com sessão guardada, o
+// Studio abre direto — inclusive sem conexão; a sincronização acontece
+// quando a conexão voltar. Nada se configura por aparelho.
 //
-// MODO LOCAL (sem intermediário): trava dissuasória por aparelho, como
-// rede de segurança até o intermediário ser implantado. A senha é
-// criada no primeiro uso daquele aparelho e guardada só como resumo
-// (hash cyrb53 duplo com sal, idêntico em http e https de propósito).
-// O código de ativação (Configurações) permite fixar esse resumo no
-// programa e desligar a criação em aparelhos novos.
+// A URL do intermediário é constante do programa (não é segredo — é o
+// endereço da porta; quem protege é a senha). Manter igual à de
+// js/intermediario.js.
 //
-// FACE ID / TOUCH ID (WebAuthn, nos dois modos): atalho DESTE aparelho.
-// A biometria guarda a credencial do aparelho; desbloquear confere a
-// assinatura no próprio navegador (crypto.subtle). Nunca substitui a
-// senha: no modo online, ela só libera uma sessão já existente; no
-// modo local, libera a trava do aparelho. Exige HTTPS (contexto seguro)
-// — sem o cadeado, a opção nem aparece.
+// A senha local por aparelho (hash fixo/código de ativação) foi
+// APOSENTADA em 2026-12-25: era o quebra-galho de antes do
+// intermediário existir e obrigava um ritual por navegador.
+//
+// FACE ID / TOUCH ID (WebAuthn): atalho DESTE aparelho. A biometria
+// guarda a credencial do aparelho; desbloquear confere a assinatura no
+// próprio navegador (crypto.subtle). Nunca substitui a senha: ela só
+// libera uma sessão já existente neste aparelho. Exige HTTPS (contexto
+// seguro) — sem o cadeado, a opção nem aparece.
 (function () {
   // A cada abertura, pedir ao navegador que confira se há versão nova
   // do programa (sem isto, o iPhone segura a casca velha por dias).
   if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
     navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
   }
-  var HASH_FIXO = '273f78982a4cc04157f49929281d63b0'; // ativado pelo Jonas em 2026-12-24 // código de ativação do modo local (hash, não a senha)
-
-  var CFG = 'editor-sites:config';
+  var URL_INTERMEDIARIO = 'https://script.google.com/macros/s/AKfycbyZSY9BhYKeIOj-bz6k5ISWg0hJQfMnMuyefs8sBF-cKLkFgtKCvbTjFq4uJvEBIZAYVw/exec';
   var SES = 'studio_sessao';
-  var H_LOCAL = 'studio_gate_hash_local';
-  var H_CRIADA = 'studio_gate_hash';
-  var OK = 'studio_gate_ok';
   var BIO = 'studio_bio';
 
   // ————— utilidades —————
-  function cyrb53(str, seed) {
-    var h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
-    for (var i = 0, ch; i < str.length; i++) {
-      ch = str.charCodeAt(i);
-      h1 = Math.imul(h1 ^ ch, 2654435761);
-      h2 = Math.imul(h2 ^ ch, 1597334677);
-    }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
-  }
-  function resumo(senha) { return cyrb53('studio::' + senha, 7) + cyrb53(senha + '::studio', 13); }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function b64url(bytes) {
@@ -63,7 +48,6 @@
     for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
     return a.buffer;
   }
-  function lerConfig() { try { return JSON.parse(lsGet(CFG)) || {}; } catch (e) { return {}; } }
   function lerSessao() {
     try {
       var bruto = lsGet(SES) || ssGet(SES);
@@ -77,34 +61,13 @@
       else sessionStorage.setItem(SES, JSON.stringify(s));
     } catch (e) { /* sem armazenamento: sessão só na memória da aba */ }
   }
-  function post(url, corpo) {
-    return fetch(url, {
+  function post(corpo) {
+    return fetch(URL_INTERMEDIARIO, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(corpo)
     }).then(function (r) { return r.json(); });
   }
-
-  // ————— senha local (modo local + Configurações) —————
-  function hashLocalEfetivo() { return lsGet(H_LOCAL) || HASH_FIXO || lsGet(H_CRIADA) || null; }
-  window.StudioSenha = {
-    ativado: function () { return !!HASH_FIXO; },
-    online: function () { return !!lerConfig().url; },
-    codigoAtivacao: function () { return hashLocalEfetivo() || ''; },
-    trocar: function (atual, nova) {
-      var esperado = hashLocalEfetivo();
-      if (!esperado) return { erro: 'Nenhuma senha local definida.' };
-      if (resumo(atual || '') !== esperado) return { erro: 'A senha atual não confere.' };
-      if (!nova || nova.length < 4) return { erro: 'A nova senha precisa de pelo menos 4 caracteres.' };
-      var h = resumo(nova);
-      try {
-        localStorage.setItem(H_LOCAL, h);
-        if (localStorage.getItem(OK)) localStorage.setItem(OK, h);
-        if (sessionStorage.getItem(OK)) sessionStorage.setItem(OK, h);
-      } catch (e) { return { erro: 'Não consegui guardar a nova senha neste navegador.' }; }
-      return { ok: true, codigo: h };
-    }
-  };
 
   // ————— Face ID / Touch ID (WebAuthn, desbloqueio local) —————
   function derParaRaw(sig) {
@@ -198,8 +161,6 @@
   var botao = document.getElementById('gate-btn');
   var btnBio = document.getElementById('gate-bio');
   var btnEsqueci = document.getElementById('gate-esqueci');
-  var cfg = lerConfig();
-  var online = !!cfg.url;
 
   function liberar() {
     gate.remove();
@@ -216,7 +177,7 @@
 
   // Redefinição vinda do e-mail: #redefinir=<código>
   var matchRedef = (location.hash || '').match(/#redefinir=([\w-]+)/);
-  if (online && matchRedef) {
+  if (matchRedef) {
     var tokenRedef = matchRedef[1];
     texto.textContent = 'Defina a nova senha do Studio. Ela passa a valer em todos os aparelhos.';
     senha2.hidden = false;
@@ -228,101 +189,58 @@
       if ((senha.value || '').length < 6) { falhar('A nova senha precisa de pelo menos 6 caracteres.'); return; }
       if (senha.value !== senha2.value) { falhar('As duas senhas não conferem.'); return; }
       botao.disabled = true;
-      post(cfg.url, { tipo: 'redefinir', token: tokenRedef, novaSenha: senha.value }).then(function (j) {
+      post({ tipo: 'redefinir', token: tokenRedef, novaSenha: senha.value }).then(function (j) {
         botao.disabled = false;
         if (!j.ok) { falhar(j.erro || 'Não foi possível redefinir.'); return; }
         history.replaceState(null, '', location.pathname + location.search);
         location.reload();
-      }).catch(function () { botao.disabled = false; falhar('Sem conexão com o intermediário. Tente de novo.'); });
+      }).catch(function () { botao.disabled = false; falhar('Sem conexão com o intermediário. Confira a internet e tente de novo.'); });
     });
     if (senha) senha.focus();
     return;
   }
 
-  if (online) {
-    // ——— modo online: sessão ou login com a senha do intermediário ———
-    var ses = lerSessao();
-    if (ses && ses.expira > Date.now()) { liberar(); return; }
-    texto.textContent = 'Entre com a senha do Studio. A mesma senha vale em qualquer aparelho.';
-    btnEsqueci.hidden = false;
-    if (StudioBio.ativado() && ses) btnBio.hidden = false;
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      erro.hidden = true;
-      botao.disabled = true;
-      post(cfg.url, { tipo: 'login', senha: senha.value || '' }).then(function (j) {
-        botao.disabled = false;
-        if (!j.ok) { falhar(j.erro || 'Senha incorreta.'); senha.select(); return; }
-        gravarSessao({ t: j.sessao, expira: j.expira }, !lembrar || lembrar.checked);
-        liberar();
-      }).catch(function () { botao.disabled = false; falhar('Sem conexão com o intermediário. Tente de novo.'); });
+  // ——— sessão guardada válida: abre direto (inclusive sem conexão) ———
+  var ses = lerSessao();
+  if (ses && ses.expira > Date.now()) { liberar(); return; }
+
+  // ——— login com a senha do intermediário ———
+  texto.textContent = 'Entre com a senha do Studio. A mesma senha vale em qualquer aparelho.';
+  btnEsqueci.hidden = false;
+  if (StudioBio.ativado() && ses) btnBio.hidden = false;
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    erro.hidden = true;
+    botao.disabled = true;
+    post({ tipo: 'login', senha: senha.value || '' }).then(function (j) {
+      botao.disabled = false;
+      if (!j.ok) { falhar(j.erro || 'Senha incorreta.'); senha.select(); return; }
+      gravarSessao({ t: j.sessao, expira: j.expira }, !lembrar || lembrar.checked);
+      liberar();
+    }).catch(function () { botao.disabled = false; falhar('Sem conexão com o intermediário. Confira a internet e tente de novo.'); });
+  });
+  btnEsqueci.addEventListener('click', function () {
+    btnEsqueci.disabled = true;
+    post({ tipo: 'pedir_redefinicao' }).then(function () {
+      avisar('Se o intermediário estiver configurado, o link de redefinição foi enviado para o seu e-mail. Ele vale 30 minutos e uma única vez.');
+    }).catch(function () { avisar('Sem conexão com o intermediário. Confira a internet e tente de novo.'); });
+  });
+  btnBio.addEventListener('click', function () {
+    StudioBio.desbloquear().then(function (okBio) {
+      var s2 = lerSessao();
+      if (okBio && s2 && s2.expira > Date.now()) liberar();
+      else if (okBio) falhar('A sessão deste aparelho expirou. Entre com a senha.');
     });
-    btnEsqueci.addEventListener('click', function () {
-      btnEsqueci.disabled = true;
-      post(cfg.url, { tipo: 'pedir_redefinicao' }).then(function () {
-        avisar('Se o intermediário estiver configurado, o link de redefinição foi enviado para o seu e-mail. Ele vale 30 minutos e uma única vez.');
-      }).catch(function () { avisar('Sem conexão com o intermediário. Tente de novo.'); });
-    });
-    btnBio.addEventListener('click', function () {
-      StudioBio.desbloquear().then(function (okBio) {
-        var s2 = lerSessao();
-        if (okBio && s2 && s2.expira > Date.now()) liberar();
-        else if (okBio) falhar('A sessão deste aparelho expirou. Entre com a senha.');
-      });
-    });
-  } else {
-    // ——— modo local: trava por aparelho (até o intermediário chegar) ———
-    var esperado = hashLocalEfetivo();
-    var token = null;
-    try { token = localStorage.getItem(OK) || sessionStorage.getItem(OK); } catch (e) { /* segue */ }
-    if (esperado && token === esperado) { liberar(); return; }
-    if (StudioBio.ativado() && esperado) btnBio.hidden = false;
-    var criando = !esperado;
-    if (criando) {
-      texto.textContent = 'Primeira vez neste aparelho: crie a senha do Studio. Ela fica guardada só aqui, como resumo — nem a Tilda a conhece.';
-      senha2.hidden = false;
-      senha.setAttribute('autocomplete', 'new-password');
-      botao.textContent = 'Criar senha e entrar';
-    }
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      erro.hidden = true;
-      var valor = senha.value || '';
-      if (criando) {
-        if (valor.length < 4) { falhar('A senha precisa de pelo menos 4 caracteres.'); return; }
-        if (valor !== senha2.value) { falhar('As duas senhas não conferem.'); return; }
-        var h = resumo(valor);
-        try { localStorage.setItem(H_CRIADA, h); } catch (e) { /* vale para a sessão */ }
-        try {
-          if (!lembrar || lembrar.checked) localStorage.setItem(OK, h);
-          else sessionStorage.setItem(OK, h);
-        } catch (e) { /* ignora */ }
-        liberar();
-      } else if (resumo(valor) === esperado) {
-        try {
-          if (!lembrar || lembrar.checked) localStorage.setItem(OK, esperado);
-          else sessionStorage.setItem(OK, esperado);
-        } catch (e) { /* ignora */ }
-        liberar();
-      } else {
-        falhar('Senha incorreta. Tente de novo.');
-        senha.select();
-      }
-    });
-    btnBio.addEventListener('click', function () {
-      StudioBio.desbloquear().then(function (okBio) { if (okBio) liberar(); });
-    });
-  }
+  });
 
   var bloquear = document.getElementById('btn-bloquear');
   if (bloquear) {
     bloquear.addEventListener('click', function () {
       var s = lerSessao();
       try {
-        localStorage.removeItem(OK); sessionStorage.removeItem(OK);
         localStorage.removeItem(SES); sessionStorage.removeItem(SES);
       } catch (e) { /* ignora */ }
-      if (online && s && s.t) { post(cfg.url, { tipo: 'sair', sessao: s.t }).catch(function () {}); }
+      if (s && s.t) { post({ tipo: 'sair', sessao: s.t }).catch(function () {}); }
       location.reload();
     });
   }
