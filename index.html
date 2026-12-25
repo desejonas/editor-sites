@@ -73,6 +73,10 @@
   <p class="sub" style="margin:-.5rem 0 1rem">As suas páginas, migradas do site no ar como cópias editáveis. Editar aqui não muda nada no ar — publicar uma página sua é ato separado, só com a sua ordem.</p>
   <div id="lista-jonas" class="lista-sites"></div>
 
+  <h2 class="titulo-secao" id="titulo-arquivados" hidden>Arquivados</h2>
+  <p class="sub" id="sub-arquivados" hidden style="margin:-.5rem 0 1rem">Fora das listas principais, com o rascunho intacto. Restaurar devolve o item à lista; excluir de verdade é só daqui, digitando o nome.</p>
+  <div id="lista-arquivados" class="lista-sites"></div>
+
   <p class="rodape-painel" id="modo-intermediario"></p>
 </div>
 
@@ -100,6 +104,7 @@
       <span class="salvamento" id="salvamento">Rascunho salvo</span>
       <button class="btn-icone" id="btn-desfazer" title="Desfazer (Ctrl+Z)">↩</button>
       <button class="btn-icone" id="btn-refazer" title="Refazer (Ctrl+Shift+Z)">↪</button>
+      <button class="btn-neutro" id="btn-midia">Banco de mídia</button>
       <button class="btn-neutro" id="btn-visualizacao">Visualização</button>
       <button class="btn-laranja" id="btn-publicar">Publicar</button>
     </div>
@@ -135,6 +140,7 @@
     <div class="nav-botoes">
       <button data-nav="secoes">Seções</button>
       <button data-nav="propriedades">Propriedades</button>
+      <button data-nav="midia">Mídia</button>
       <button data-nav="publicar" class="destaque-nav">Publicar</button>
     </div>
   </nav>
@@ -164,6 +170,81 @@
       <button class="btn-neutro" id="crop-cancelar">Cancelar</button>
       <button class="btn-laranja" id="crop-aplicar">Aplicar</button>
     </footer>
+  </div>
+</div>
+
+<!-- ══════════ BANCO DE MÍDIA (Fase 3) ══════════ -->
+<div id="midia" hidden>
+  <div class="midia-caixa">
+    <header>
+      <strong id="midia-titulo">Banco de mídia</strong>
+      <button type="button" class="btn-icone" id="midia-fechar" aria-label="Fechar">✕</button>
+    </header>
+    <div class="midia-filtros">
+      <input type="search" id="midia-busca" placeholder="Buscar pelo nome ou endereço…" aria-label="Buscar no banco">
+      <div class="segmentado" id="midia-tipo" role="group" aria-label="Tipo de mídia">
+        <button data-mtipo="todas" class="ativo">Todas</button>
+        <button data-mtipo="foto">Fotos</button>
+        <button data-mtipo="video">Vídeos</button>
+      </div>
+      <select id="midia-escopo" aria-label="Alcance do banco" hidden>
+        <option value="pagina">Desta página</option>
+        <option value="tudo">De todo o jonasaraujo.com</option>
+      </select>
+    </div>
+    <div class="midia-grade" id="midia-grade"></div>
+    <div class="midia-add">
+      <strong>Adicionar ao banco</strong>
+      <label class="campo"><span>Arquivo de foto deste aparelho (comprimido ao entrar)</span><input type="file" id="midia-arquivo" accept="image/*"></label>
+      <label class="campo"><span>…ou o endereço (URL) de uma foto ou de um vídeo</span><input type="text" id="midia-url" placeholder="https://…"></label>
+      <button type="button" class="btn-laranja" id="midia-adicionar">Adicionar</button>
+      <small class="dica">Vídeo entra pelo endereço — arquivo de vídeo é grande demais para o armazenamento do programa. Foto por arquivo é comprimida automaticamente (no máximo 1600px, JPEG), como nas fotos das páginas.</small>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ EDITOR DE MODELOS DE DOCUMENTOS (Fase 3) ══════════ -->
+<div id="doced" hidden>
+  <div class="doced-caixa">
+    <header>
+      <div>
+        <strong id="doced-titulo">Modelo de documento</strong>
+        <small class="dica" id="doced-versao" style="display:block"></small>
+      </div>
+      <div class="doced-acoes">
+        <button type="button" class="btn-neutro" id="doced-exemplo">Ver com dados de exemplo</button>
+        <button type="button" class="btn-neutro" id="doced-historico">Histórico</button>
+        <button type="button" class="btn-laranja" id="doced-salvar">Salvar nova versão</button>
+        <button type="button" class="btn-icone" id="doced-fechar" aria-label="Fechar">✕</button>
+      </div>
+    </header>
+    <div class="doced-paleta">
+      <span>Inserir campo:</span>
+      <span id="doced-campos"></span>
+      <button type="button" class="btn-neutro mini" id="doced-campo-manual">+ Campo a preencher na hora…</button>
+      <small class="dica">O campo entra onde o cursor estiver (clique num bloco antes). Os campos são <strong>selos protegidos</strong>: não dá para apagar metade deles — sai o selo inteiro ou nada. Ao lado de cada selo, de onde o dado vem.</small>
+    </div>
+    <div class="doced-corpo">
+      <div class="doced-blocos" id="doced-blocos"></div>
+      <div class="doced-previa">
+        <p class="doced-previa-rotulo">Prévia A4 — com os dados da cliente de exemplo</p>
+        <div class="doced-folha"><iframe id="doced-iframe" title="Prévia do documento"></iframe></div>
+      </div>
+    </div>
+    <div class="doced-rodape">
+      <select id="doced-novo-tipo" aria-label="Tipo do bloco novo">
+        <option value="paragrafo">Parágrafo</option>
+        <option value="clausula">Cláusula numerada (cabeçalho de seção)</option>
+        <option value="subtitulo">Subtítulo</option>
+        <option value="lista">Lista</option>
+        <option value="dado">Linha rótulo : valor</option>
+        <option value="assinatura">Assinatura</option>
+        <option value="meta">Linha fina (cidade · data)</option>
+        <option value="titulo">Título do documento</option>
+      </select>
+      <button type="button" class="btn-neutro" id="doced-novo">+ Adicionar bloco</button>
+      <small class="dica">Editar o modelo NÃO altera documentos já enviados ou assinados — eles são cópias fechadas. A saída em PDF é pela impressão: “Ver com dados de exemplo” abre o documento pronto para imprimir/salvar em PDF.</small>
+    </div>
   </div>
 </div>
 

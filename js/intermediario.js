@@ -60,13 +60,33 @@ async function post(tipo, corpo) {
   return j;
 }
 
+// O estado que vai para o repositório público da cliente é o ESPELHO
+// do site — a versão assinada de um documento (Fase 3) NÃO é conteúdo
+// de site: o arquivo anexado mora só no aparelho dele. Ao publicar,
+// os dados do arquivo saem e ficam só os metadados (nome/tipo/tamanho
+// + a marca de que o arquivo existe localmente).
+export function estadoParaPublicar(estado) {
+  const copia = JSON.parse(JSON.stringify(estado));
+  if (copia.documentos) {
+    for (const doc of Object.values(copia.documentos)) {
+      if (doc && doc.arquivo) {
+        doc.arquivo = {
+          nome: doc.arquivo.nome, tipo: doc.arquivo.tipo,
+          tamanho: doc.arquivo.tamanho, local: true
+        };
+      }
+    }
+  }
+  return copia;
+}
+
 // Publica: envia estado + HTML gerado; o intermediário faz commit dos dois
 // (index.html e estado.json) no repositório da cliente, na organização
 // clientes-jonasaraujo — o estado publicado fica espelhado no repo do site.
 export async function publicarSite(estado, html) {
   return post('publicar', {
     repo: repoDoSite(estado),
-    estado, html
+    estado: estadoParaPublicar(estado), html
   });
 }
 
@@ -123,6 +143,65 @@ export async function buscarPaginaEstadoJonas(estado) {
 export async function adaptarTextoIA(texto, instrucao) {
   const j = await post('adaptar', { texto, instrucao });
   return j.sugestao;
+}
+
+// ————————————————— Fase 3: modelos de documentos —————————————————
+// Os modelos-mestre dos documentos do serviço (Material Explicativo,
+// Contrato, Roteiro de Entrega, Ficha para a Campanha) como documento
+// próprio (modelos-documentos.json) no repositório studio-documentos
+// — a mesma máquina dos ajustes de modelo e dos globais. Implantação
+// antiga do intermediário = vale o local, em silêncio.
+export async function buscarModelosDocumentos() {
+  return post('ler-modelos-documentos', {});
+}
+export async function gravarModelosDocumentos(documento) {
+  return post('gravar-modelos-documentos', { documento });
+}
+
+// ————————————————— Fase 3, Bloco 4: apagar site publicado —————————————————
+// Apaga o REPOSITÓRIO do site da cliente na organização (o endereço
+// público sai do ar). O .gs tem as travas: só a org de clientes, nunca
+// o repositório de documentos do Studio nem repositórios do dono.
+// Enquanto a implantação no ar não tiver o tipo 'apagar-repo', a
+// interface mantém a ação DESABILITADA (ver pingIntermediario).
+export async function apagarRepoSite(estado) {
+  return post('apagar-repo', { repo: repoDoSite(estado) });
+}
+
+// ————————————————— Versão do intermediário —————————————————
+// O Studio sabe qual versão do intermediário ele espera; a
+// implantação nova responde ao tipo 'versao' com a versão dela e os
+// recursos que traz. Três estados, sem alarme:
+//   atualizado     → a implantação responde e é a esperada (ou maior)
+//   desatualizado  → responde, mas é mais antiga que a esperada:
+//                    sincronizações novas ficam em espera
+//   nao-confirmado → sem sessão, sem rede, ou a implantação é tão
+//                    antiga que nem o ping existe — nada quebra; o
+//                    Studio só não pode afirmar a versão.
+export const VERSAO_INTERMEDIARIO_ESPERADA = 4;
+
+export async function pingIntermediario() {
+  const ses = lerSessao();
+  if (!ses) return { estado: 'nao-confirmado', versao: null, recursos: [] };
+  let j;
+  try {
+    const r = await fetch(URL_INTERMEDIARIO, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ tipo: 'versao', sessao: ses.t })
+    });
+    j = await r.json();
+  } catch (e) {
+    return { estado: 'nao-confirmado', versao: null, recursos: [] };
+  }
+  if (!j || !j.ok || typeof j.versao !== 'number') {
+    return { estado: 'nao-confirmado', versao: null, recursos: [] };
+  }
+  return {
+    estado: j.versao >= VERSAO_INTERMEDIARIO_ESPERADA ? 'atualizado' : 'desatualizado',
+    versao: j.versao,
+    recursos: Array.isArray(j.recursos) ? j.recursos : []
+  };
 }
 
 export function repoDoSite(estado) {

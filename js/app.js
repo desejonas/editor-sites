@@ -2,9 +2,10 @@
 // Sem IA no uso: tudo aqui é código determinístico sobre o arquivo de
 // estado. A prévia é o HTML gerado pelo mesmo gerador da publicação.
 import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GALERIA_MODELO } from './presets.js';
-import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao } from './estado.js';
+import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao, DOCUMENTOS_SERVICO, documentosDoEstado, midiaBancoDoEstado } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
-import { publicarSite, repoDoSite, lerSessao, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais } from './intermediario.js';
+import { publicarSite, repoDoSite, lerSessao, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario } from './intermediario.js';
+import { tipoDeMidia, nomeDeMidia, coletarMidiasDoSite, coletarMidiasDaPaginaJonas, juntarBanco } from './midia.js';
 import { gerarPaginaJonasHTML } from './gerador-jonas.js';
 import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas } from './estado-jonas.js';
 import { explicarErro, ehErroCota, erroDeSessao } from './mensagens.js';
@@ -155,6 +156,55 @@ function sincronizarGlobais() {
   }).catch(() => { /* intermediário antigo ou sem rede: segue o local */ });
 }
 
+// ————————————————— Fase 3, Bloco 2: modelos de documentos —————————————————
+// Os modelos-mestre dos quatro documentos do serviço: UM documento
+// próprio (localStorage + sincronização pelo intermediário, tipos
+// ler/gravar-modelos-documentos), no mesmo padrão dos ajustes de
+// modelo e dos globais — implantação antiga = vale o local, em
+// silêncio. A lógica pura (campos, preenchimento, renderização A4 e
+// a semente convertida dos documentos reais) mora em js/documentos.js,
+// carregado sob demanda para a casca do programa continuar leve.
+const CHAVE_MODELOS_DOC = 'editor-sites:modelos-documentos';
+let DOCS = null;                 // o módulo js/documentos.js, quando carregado
+let modelosDocumentos = null;    // { versao, atualizadoEm, modelos }
+let timerSyncDocs = null;
+
+async function carregarModuloDocumentos() {
+  if (!DOCS) {
+    try { DOCS = await import('./documentos.js'); }
+    catch (e) { toast('Não consegui carregar o módulo de documentos.'); return null; }
+  }
+  if (!modelosDocumentos) {
+    let salvo = null;
+    try { salvo = JSON.parse(localStorage.getItem(CHAVE_MODELOS_DOC)); } catch (e) { /* semente */ }
+    modelosDocumentos = DOCS.normalizarModelos(salvo);
+  }
+  return DOCS;
+}
+function salvarModelosDocumentos() {
+  if (!modelosDocumentos) return;
+  modelosDocumentos.atualizadoEm = new Date().toISOString();
+  try { localStorage.setItem(CHAVE_MODELOS_DOC, JSON.stringify(modelosDocumentos)); } catch (e) { /* cota: vale em memória */ }
+  clearTimeout(timerSyncDocs);
+  timerSyncDocs = setTimeout(() => {
+    if (!lerSessao()) return;
+    gravarModelosDocumentos(modelosDocumentos).catch(() => { /* intermediário antigo ou sem rede: fica local */ });
+  }, 800);
+}
+function sincronizarModelosDocumentos() {
+  if (!lerSessao()) return;
+  carregarModuloDocumentos().then(D => {
+    if (!D) return;
+    buscarModelosDocumentos().then(j => {
+      if (j && j.documento && j.documento.modelos &&
+          (!modelosDocumentos.atualizadoEm || (j.documento.atualizadoEm || '') > modelosDocumentos.atualizadoEm)) {
+        modelosDocumentos = D.normalizarModelos(j.documento);
+        try { localStorage.setItem(CHAVE_MODELOS_DOC, JSON.stringify(modelosDocumentos)); } catch (e) { /* idem */ }
+      }
+    }).catch(() => { /* intermediário antigo ou sem rede: segue o local */ });
+  });
+}
+
 // Semeadura das páginas dele: os estados migrados moram em
 // estados/jonas/*.json, servidos com o programa. Cada página entra
 // UMA vez (a lista de semeados persiste — arquivar não ressuscita);
@@ -207,7 +257,13 @@ function lerCaminho(obj, caminho) {
 function gravarCaminho(obj, caminho, valor) {
   const partes = caminho.split('.');
   let alvo = obj;
-  for (let i = 0; i < partes.length - 1; i++) alvo = alvo[partes[i]];
+  // Níveis que faltam nascem como objetos vazios: estados antigos
+  // não têm os ramos novos (documentos, midiaBanco — Fase 3) e a
+  // escrita não pode quebrar neles; a leitura normaliza o resto.
+  for (let i = 0; i < partes.length - 1; i++) {
+    if (alvo[partes[i]] == null || typeof alvo[partes[i]] !== 'object') alvo[partes[i]] = {};
+    alvo = alvo[partes[i]];
+  }
   alvo[partes[partes.length - 1]] = valor;
 }
 
@@ -256,15 +312,126 @@ document.addEventListener('keydown', ev => {
 });
 
 // ————————————————— PAINEL —————————————————
+// ————————————————— Bloco 4 (Fase 3): arquivar de verdade —————————————————
+// Arquivar NÃO apaga: o registro ganha a marca `arquivado` e sai das
+// listas principais para a área Arquivados, com o rascunho intacto e
+// restauração a um toque. (Antes, o botão "Arquivar" apagava o
+// rascunho local sem área de arquivados nem volta — nome e
+// comportamento divergiam; corrigido na Fase 3.) Excluir de verdade é
+// um ato separado, só a partir dos Arquivados, digitando o nome.
+const regArquivado = reg => !!(reg && reg.arquivado);
+
+function arquivarRegistro(id) {
+  const reg = carregarRegistro(id); if (!reg) return;
+  reg.arquivado = true;
+  reg.arquivadoEm = new Date().toISOString();
+  salvarRegistro(id, reg);
+  renderPainel();
+  toast('Arquivado: ' + nomeQualquer(reg.rascunho) + ' — está na área Arquivados, com o rascunho intacto.');
+}
+
+function removerRegistroLocal(id) {
+  localStorage.removeItem(chaveSite(id));
+  try { localStorage.setItem(CHAVE_INDICE, JSON.stringify((carregarIndice() || []).filter(x => x !== id))); } catch (e) { /* índice se reconstrói */ }
+}
+
+// Excluir definitivo (LOCAL): só dos Arquivados, digitando o nome.
+// Apaga o rascunho/estado deste aparelho — o publicado NÃO é
+// afetado, e a confirmação diz isso com essas palavras.
+function abrirExcluirLocal(id) {
+  const reg = carregarRegistro(id); if (!reg) return;
+  const e = reg.rascunho;
+  const nome = nomeQualquer(e);
+  const ehJ = ehJonas(e);
+  abrirModal('Excluir de vez — ' + nome, `
+    <p>Você está prestes a excluir <strong>${escHTML(nome)}</strong> deste aparelho.</p>
+    <p style="margin-top:.5rem">Isto apaga o rascunho/estado guardado aqui. <strong>O que está publicado NÃO é afetado</strong>${ehJ ? ': a página no ar continua no ar.' : ': o site no ar continua no ar.'}</p>
+    <label class="campo" style="margin-top:1rem"><span>Para confirmar, digite o nome exatamente como ele aparece: <strong>${escHTML(nome)}</strong></span><input type="text" id="exc-nome" autocomplete="off"></label>`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Excluir deste aparelho', primario: true, desabilitado: true, id: 'exc-confirmar',
+      acao: () => { removerRegistroLocal(id); renderPainel(); toast('Excluído deste aparelho: ' + nome + '.'); }
+    }]);
+  const inp = document.getElementById('exc-nome');
+  const btn = document.getElementById('exc-confirmar');
+  if (inp && btn) inp.addEventListener('input', () => { btn.disabled = inp.value.trim() !== nome; });
+}
+
+// Apagar o site PUBLICADO (Bloco 4): apaga o repositório da cliente
+// via intermediário e some com o item local. Ação separada da
+// exclusão local e rotulada como destrutiva. Fica DESABILITADA com o
+// motivo enquanto a implantação do intermediário no ar não tiver o
+// tipo 'apagar-repo' (o ping de versão é quem confirma).
+const podeApagarRepo = () => !!(infoIntermediario && infoIntermediario.recursos.includes('apagar-repo'));
+
+function abrirApagarPublicado(id) {
+  const reg = carregarRegistro(id); if (!reg) return;
+  const e = reg.rascunho;
+  const nome = nomeExibicao(e);
+  const repo = repoDoSite(e);
+  abrirModal('Apagar site publicado — ' + nome, `
+    <div class="prot-box"><strong>Ação destrutiva, sem volta pelo Studio.</strong> O repositório <strong>clientes-jonasaraujo/${escHTML(repo)}</strong> será apagado do GitHub.</div>
+    <p style="margin-top:.75rem">Com isso, <strong>o endereço público do site sai do ar</strong> — e, se houver um domínio da cliente conectado a ele, <strong>o domínio para de resolver</strong> (o registro do domínio em si, no nome dela, não é apagado; só o site por trás dele).</p>
+    <p style="margin-top:.5rem">O item também some deste aparelho. Para confirmar, digite o nome do site: <strong>${escHTML(nome)}</strong></p>
+    <label class="campo" style="margin-top:1rem"><span>Nome do site</span><input type="text" id="apg-nome" autocomplete="off"></label>
+    <p id="apg-erro" class="gate-erro" hidden></p>`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Apagar site publicado', primario: true, desabilitado: true, id: 'apg-confirmar', manterAberto: true,
+      acao: async () => {
+        try {
+          await apagarRepoSite(e);
+          removerRegistroLocal(id);
+          fecharModal(); renderPainel();
+          toast('Site publicado apagado: o repositório de ' + nome + ' foi removido e o endereço sai do ar.');
+        } catch (err) {
+          const p = document.getElementById('apg-erro');
+          if (p) { p.hidden = false; p.textContent = 'Não foi possível apagar. ' + explicarErro(err); }
+        }
+      }
+    }]);
+  const inp = document.getElementById('apg-nome');
+  const btn = document.getElementById('apg-confirmar');
+  if (inp && btn) inp.addEventListener('input', () => { btn.disabled = inp.value.trim() !== nome; });
+}
+
 function renderPainel() {
   $('#view-editor').hidden = true; $('#view-painel').hidden = false;
   const idx = carregarIndice() || [];
   const lista = $('#lista-sites'); lista.innerHTML = '';
   const listaJ0 = $('#lista-jonas'); if (listaJ0) listaJ0.innerHTML = '';
+  const listaArq = $('#lista-arquivados'); if (listaArq) listaArq.innerHTML = '';
+  let arquivados = 0;
   let pendentes = [];
   idx.forEach(id => {
     const reg = carregarRegistro(id); if (!reg) return;
     const e = reg.rascunho;
+    if (regArquivado(reg)) {
+      arquivados++;
+      const ehJ = ehJonas(e);
+      const cardA = document.createElement('article');
+      cardA.className = 'cartao-site arquivado';
+      cardA.innerHTML = `
+      <h3>${escHTML(nomeQualquer(e))}</h3>
+      <p class="meta">${ehJ ? rotuloFormato(e.pagina.formato) + ' · jonasaraujo.com' : 'Site de cliente · ' + (e.ficha.dominio || e.publicacao.endereco || 'sem domínio')}<br>arquivado em ${reg.arquivadoEm ? new Date(reg.arquivadoEm).toLocaleDateString('pt-BR') : ''}</p>
+      <div class="selos">
+        ${reg.publicado ? '<span class="selo ok">Tem versão publicada</span>' : '<span class="selo">Nunca publicado pelo Studio</span>'}
+      </div>
+      <div class="acoes">
+        <button class="btn-laranja" data-acao="restaurar">Restaurar</button>
+        ${!ehJ && reg.publicado ? `<button class="btn-neutro perigo" data-acao="apagar-publicado" ${podeApagarRepo() ? '' : 'disabled title="Aguardando a nova versão do intermediário (a que traz o tipo apagar-repo)"'}>Apagar site publicado</button>` : ''}
+        <button class="btn-neutro perigo" data-acao="excluir">Excluir deste aparelho…</button>
+      </div>
+      ${!ehJ && reg.publicado && !podeApagarRepo() ? '<small class="dica">“Apagar site publicado” está desabilitado por enquanto: ele espera a nova versão do intermediário (a que traz o tipo apagar-repo) ser publicada por você. Excluir deste aparelho já funciona — e não afeta o que está no ar.</small>' : ''}`;
+      cardA.querySelector('[data-acao="restaurar"]').onclick = () => {
+        reg.arquivado = false; delete reg.arquivadoEm;
+        salvarRegistro(id, reg); renderPainel();
+        toast('Restaurado: ' + nomeQualquer(e) + ' voltou à lista, com o rascunho intacto.');
+      };
+      const btnApagar = cardA.querySelector('[data-acao="apagar-publicado"]');
+      if (btnApagar && podeApagarRepo()) btnApagar.onclick = () => abrirApagarPublicado(id);
+      cardA.querySelector('[data-acao="excluir"]').onclick = () => abrirExcluirLocal(id);
+      if (listaArq) listaArq.appendChild(cardA);
+      return;
+    }
     if (ehJonas(e)) {
       // Cartão de página do próprio Jonas (Fase 2): grupo separado,
       // sem modelo/cliente — é o jonasaraujo.com migrado do ar.
@@ -286,12 +453,7 @@ function renderPainel() {
       </div>`;
       cardJ.querySelector('[data-acao="abrir"]').onclick = () => abrirEditor(id);
       cardJ.querySelector('[data-acao="exportar"]').onclick = () => baixarJSON(e, 'estado-' + id + '.json');
-      cardJ.querySelector('[data-acao="arquivar"]').onclick = () => {
-        if (!confirm('Arquivar esta página? O rascunho sai da lista (o site no ar não é afetado).')) return;
-        localStorage.removeItem(chaveSite(id));
-        localStorage.setItem(CHAVE_INDICE, JSON.stringify((carregarIndice() || []).filter(x => x !== id)));
-        renderPainel();
-      };
+      cardJ.querySelector('[data-acao="arquivar"]').onclick = () => arquivarRegistro(id);
       const listaJ = $('#lista-jonas');
       if (listaJ) listaJ.appendChild(cardJ);
       return;
@@ -320,12 +482,7 @@ function renderPainel() {
       </div>`;
     card.querySelector('[data-acao="abrir"]').onclick = () => abrirEditor(id);
     card.querySelector('[data-acao="exportar"]').onclick = () => baixarJSON(e, 'estado-' + id + '.json');
-    card.querySelector('[data-acao="arquivar"]').onclick = () => {
-      if (!confirm('Arquivar este site? O rascunho sai da lista (o estado publicado no repositório não é afetado).')) return;
-      localStorage.removeItem(chaveSite(id));
-      localStorage.setItem(CHAVE_INDICE, JSON.stringify((carregarIndice() || []).filter(x => x !== id)));
-      renderPainel();
-    };
+    card.querySelector('[data-acao="arquivar"]').onclick = () => arquivarRegistro(id);
     lista.appendChild(card);
   });
   const faixa = $('#faixa-precisa');
@@ -333,9 +490,44 @@ function renderPainel() {
     faixa.hidden = false;
     $('#faixa-texto').textContent = pendentes.join(' · ');
   } else faixa.hidden = true;
-  $('#modo-intermediario').textContent = 'Studio v14 · ' + (lerSessao()
+  const titArq = $('#titulo-arquivados'), subArq = $('#sub-arquivados');
+  if (titArq) titArq.hidden = arquivados === 0;
+  if (subArq) subArq.hidden = arquivados === 0;
+  pintarRodapePainel();
+  verificarIntermediario();
+}
+
+// Rodapé do Painel: a versão do programa + o estado da sessão + o
+// indicador de versão do intermediário (Bloco 4) — discreto, sem
+// alarme: "atualizado" / "desatualizado — sincronizações novas em
+// espera" / "não confirmado" (sem sessão, sem rede, ou implantação
+// antiga demais até para o ping existir).
+let infoIntermediario = null;   // null = ainda não verificado
+let pingEmAndamento = false;
+function pintarRodapePainel() {
+  const el = $('#modo-intermediario');
+  if (!el) return;
+  let texto = 'Studio v15 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
+  if (infoIntermediario) {
+    if (infoIntermediario.estado === 'atualizado') texto += ' Intermediário atualizado.';
+    else if (infoIntermediario.estado === 'desatualizado') texto += ' Intermediário desatualizado — sincronizações novas em espera (elas valem neste aparelho; publicar a nova versão da implantação as ativa).';
+    else texto += ' Versão do intermediário não confirmada.';
+  }
+  el.textContent = texto;
+}
+function verificarIntermediario() {
+  if (infoIntermediario || pingEmAndamento || !lerSessao()) return;
+  pingEmAndamento = true;
+  pingIntermediario().then(info => {
+    infoIntermediario = info;
+    pingEmAndamento = false;
+    pintarRodapePainel();
+    // Se o ping liberou o "Apagar site publicado", os cartões de
+    // arquivados precisam ser repintados com o botão habilitado.
+    if (info.recursos.includes('apagar-repo')) renderPainel();
+  }).catch(() => { pingEmAndamento = false; });
 }
 
 function baixarJSON(obj, nome) {
@@ -347,6 +539,7 @@ function baixarJSON(obj, nome) {
 // ————————————————— EDITOR —————————————————
 const SECOES = [
   { id: 'ficha', nome: 'Ficha da cliente' },
+  { id: 'documentos', nome: 'Documentos' },
   { id: 'abertura', nome: 'Abertura' },
   { id: 'para-quem', nome: 'Para quem é' },
   { id: 'citacao', nome: 'Citação' },
@@ -549,9 +742,425 @@ function renderPainelLateral() {
   ligarEventosPainel();
 }
 
+// ————————————————— Fase 3, Bloco 1: documentos por cliente —————————————————
+// A seção Documentos da ficha: os quatro documentos do serviço, cada
+// um com a sua situação e as suas datas. O conteúdo de cada documento
+// vem do modelo-mestre (Configurações → Modelos de documentos),
+// preenchido com os dados desta ficha. A versão assinada anexada
+// mora no estado (só neste aparelho — ver estado.js).
+const ROTULOS_SITUACAO_DOC = {
+  'para-enviar': 'Para enviar', 'enviado': 'Enviado',
+  'assinado': 'Assinado', 'nao-se-aplica': 'Não se aplica'
+};
+
+function htmlDocumentos() {
+  const e = estado();
+  const docs = documentosDoEstado(e);
+  const cartoes = DOCUMENTOS_SERVICO.map(d => {
+    const reg = docs[d.id];
+    const arq = reg.arquivo;
+    return `<div class="faq-item-ed doc-cartao">
+      <div class="topo"><strong>${d.nome}</strong><span class="selo ${reg.situacao === 'assinado' ? 'ok' : reg.situacao === 'enviado' ? '' : reg.situacao === 'nao-se-aplica' ? '' : 'alerta'}">${ROTULOS_SITUACAO_DOC[reg.situacao] || reg.situacao}</span></div>
+      <label class="campo"><span>Situação</span><select data-campo="documentos.${d.id}.situacao">
+        ${Object.entries(ROTULOS_SITUACAO_DOC).map(([v, r]) => `<option value="${v}" ${reg.situacao === v ? 'selected' : ''}>${r}</option>`).join('')}
+      </select></label>
+      <div class="doc-datas">
+        <label class="campo"><span>Enviado em</span><input type="date" data-campo="documentos.${d.id}.enviadoEm" value="${reg.enviadoEm || ''}"></label>
+        <label class="campo"><span>Assinado em</span><input type="date" data-campo="documentos.${d.id}.assinadoEm" value="${reg.assinadoEm || ''}"></label>
+      </div>
+      ${arq ? `<p class="meta" style="margin:.25rem 0 .5rem">Versão assinada anexada: <strong>${escHTML(arq.nome || 'arquivo')}</strong>${arq.tamanho ? ' (' + Math.max(1, Math.round(arq.tamanho / 1024)) + ' KB)' : ''}${arq.local ? ' — guardada num aparelho; neste, o arquivo não está.' : ''}</p>` : ''}
+      <div class="doc-acoes">
+        <button type="button" class="btn-neutro" data-doc-ver="${d.id}">Ver documento</button>
+        ${d.id === 'contrato' ? `<button type="button" class="btn-laranja" data-doc-gerar="${d.id}">Gerar preenchido</button>` : ''}
+        ${reg.situacao === 'para-enviar' ? `<button type="button" class="btn-neutro" data-doc-enviado="${d.id}">Marcar como enviado</button>` : ''}
+        ${arq && !arq.local ? `<button type="button" class="btn-neutro" data-doc-baixar="${d.id}">Baixar versão assinada</button>` : ''}
+        <button type="button" class="btn-neutro" data-doc-anexar="${d.id}">${arq ? 'Trocar versão assinada' : 'Anexar versão assinada'}</button>
+        ${arq ? `<button type="button" class="btn-neutro perigo" data-doc-desanexar="${d.id}">Remover arquivo</button>` : ''}
+      </div>
+      <input type="file" id="doc-arquivo-${d.id}" accept="application/pdf,image/*" hidden>
+    </div>`;
+  }).join('');
+  return grupo('Documentos do serviço',
+    `<small class="dica" style="display:block;margin-bottom:.75rem">Os quatro documentos desta cliente. “Ver documento” e “Gerar preenchido” montam o documento a partir do modelo-mestre (Configurações → Modelos de documentos) com os dados da ficha — o que faltar, o Studio pede na hora ou mostra marcado no documento. A versão assinada anexada fica guardada <strong>somente neste aparelho</strong> (ela não vai para o repositório público do site).</small>` + cartoes);
+}
+
+// Abre o documento (modelo preenchido com os dados desta cliente)
+// numa janela pronta para imprimir/salvar em PDF. Se faltarem campos
+// — os que a ficha não tem (CPF, valores do projeto) ou campos da
+// ficha ainda vazios — um formulário curto pede só o que falta, na
+// hora; o que for digitado vale só para esta geração.
+async function abrirDocumentoDaCliente(docId) {
+  const DOCS = await carregarModuloDocumentos();
+  if (!DOCS) return;
+  const e = estado();
+  const mestre = modelosDocumentos.modelos[docId];
+  if (!mestre) { toast('Modelo deste documento não encontrado.'); return; }
+  const valores = DOCS.valoresDoEstado(e);
+  const faltam = DOCS.camposFaltantes(mestre.blocos, valores);
+  const gerar = (manuais) => {
+    const html = DOCS.gerarDocumentoHTML({ nome: DOCUMENTOS_SERVICO.find(d => d.id === docId).nome, blocos: mestre.blocos }, valores, manuais);
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    window.open(url, '_blank');
+    toast('Documento aberto numa nova janela — imprimir ou salvar em PDF é pelo navegador (Ctrl+P).');
+  };
+  if (!faltam.length) { gerar({}); return; }
+  abrirModal('Antes de gerar — falta pouco', `
+    <p>O documento usa campos que ainda não têm valor para esta cliente. Preencha o que quiser agora (vale só para esta geração e <strong>não</strong> é salvo na ficha); o que ficar vazio aparece marcado no documento.</p>
+    ${faltam.map((f, i) => f.tipo === 'manual'
+      ? `<label class="campo"><span>${escHTML(f.rotulo)} (o documento pede na hora)</span><input type="text" data-falta-manual="${escHTML(f.rotulo)}"></label>`
+      : `<label class="campo"><span>${escHTML(f.rotulo)} — vem de: ${escHTML(f.origem)}</span><input type="text" data-falta-campo="${f.chave}" placeholder="Vazio na ficha — digite para esta geração"></label>`).join('')}`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Gerar documento', primario: true, acao: () => {
+        const manuais = {};
+        document.querySelectorAll('[data-falta-manual]').forEach(inp => { if (inp.value.trim()) manuais[inp.dataset.faltaManual] = inp.value.trim(); });
+        document.querySelectorAll('[data-falta-campo]').forEach(inp => { if (inp.value.trim()) valores[inp.dataset.faltaCampo] = inp.value.trim(); });
+        gerar(manuais);
+      }
+    }]);
+}
+
+function ligarEventosDocumentos(corpo) {
+  corpo.querySelectorAll('[data-doc-ver]').forEach(b => b.onclick = () => abrirDocumentoDaCliente(b.dataset.docVer));
+  corpo.querySelectorAll('[data-doc-gerar]').forEach(b => b.onclick = () => abrirDocumentoDaCliente(b.dataset.docGerar));
+  corpo.querySelectorAll('[data-doc-enviado]').forEach(b => b.onclick = () => {
+    const id = b.dataset.docEnviado;
+    gravarCaminho(estado(), `documentos.${id}.situacao`, 'enviado');
+    if (!documentosDoEstado(estado())[id].enviadoEm) {
+      gravarCaminho(estado(), `documentos.${id}.enviadoEm`, new Date().toISOString().slice(0, 10));
+    }
+    commit(); renderPainelLateral();
+    toast('Marcado como enviado.');
+  });
+  corpo.querySelectorAll('[data-doc-anexar]').forEach(b => b.onclick = () => {
+    const inp = corpo.querySelector('#doc-arquivo-' + b.dataset.docAnexar);
+    if (inp) inp.click();
+  });
+  corpo.querySelectorAll('input[id^="doc-arquivo-"]').forEach(inp => inp.addEventListener('change', () => {
+    const arq = inp.files[0]; if (!arq) return;
+    const id = inp.id.replace('doc-arquivo-', '');
+    const leitor = new FileReader();
+    leitor.onload = () => {
+      gravarCaminho(estado(), `documentos.${id}.arquivo`, {
+        nome: arq.name, tipo: arq.type, tamanho: arq.size, dados: leitor.result
+      });
+      gravarCaminho(estado(), `documentos.${id}.situacao`, 'assinado');
+      gravarCaminho(estado(), `documentos.${id}.assinadoEm`, new Date().toISOString().slice(0, 10));
+      commit(); renderPainelLateral();
+      toast('Versão assinada anexada: ' + arq.name + ' (guardada neste aparelho).');
+    };
+    leitor.onerror = () => toast('Não consegui ler esse arquivo. Tente de novo.');
+    leitor.readAsDataURL(arq);
+  }));
+  corpo.querySelectorAll('[data-doc-baixar]').forEach(b => b.onclick = () => {
+    const reg = documentosDoEstado(estado())[b.dataset.docBaixar];
+    if (!reg || !reg.arquivo || !reg.arquivo.dados) { toast('O arquivo desta versão assinada não está neste aparelho.'); return; }
+    const a = document.createElement('a');
+    a.href = reg.arquivo.dados;
+    a.download = reg.arquivo.nome || 'documento-assinado';
+    a.target = '_blank';
+    a.click();
+  });
+  corpo.querySelectorAll('[data-doc-desanexar]').forEach(b => b.onclick = () => {
+    const id = b.dataset.docDesanexar;
+    if (!confirm('Remover o arquivo da versão assinada deste documento? A situação e as datas ficam.')) return;
+    gravarCaminho(estado(), `documentos.${id}.arquivo`, null);
+    commit(); renderPainelLateral();
+  });
+}
+
+// ————————————————— Fase 3, Bloco 2: editor de modelos de documentos —————————————————
+// NÃO é um editor de PDF: é um editor de DOCUMENTO (blocos) cuja
+// saída é o PDF via impressão. Os campos variáveis são SELOS
+// protegidos (spans contenteditable=false): apaga-se o selo inteiro
+// ou nada, e cada selo mostra de onde o dado vem. Editar o mestre
+// não toca em documento já enviado/assinado — eles são cópias.
+let docEd = null;          // { docId, sujo }
+let docEdSelecao = null;   // { el, range } — último cursor num bloco
+let timerPreviaDoc = null;
+
+const ROTULOS_TIPO_BLOCO = {
+  titulo: 'Título do documento', meta: 'Linha fina (cidade · data)',
+  paragrafo: 'Parágrafo', clausula: 'Cláusula numerada', subtitulo: 'Subtítulo',
+  lista: 'Lista', dado: 'Linha rótulo : valor', assinatura: 'Assinatura'
+};
+const DOC_BLOCO_NOVO = {
+  titulo: () => ({ tipo: 'titulo', rotulo: '', texto: 'Novo título' }),
+  meta: () => ({ tipo: 'meta', esquerda: 'Recife', direita: '{{data-extenso}}' }),
+  paragrafo: () => ({ tipo: 'paragrafo', texto: 'Novo parágrafo…' }),
+  clausula: () => ({ tipo: 'clausula', texto: 'Nova seção' }),
+  subtitulo: () => ({ tipo: 'subtitulo', texto: 'Novo subtítulo' }),
+  lista: () => ({ tipo: 'lista', itens: ['Primeiro item'] }),
+  dado: () => ({ tipo: 'dado', rotulo: 'Rótulo', texto: 'Valor' }),
+  assinatura: () => ({ tipo: 'assinatura', rotulo: 'Assinatura', nome: '{{nome-cliente}}', detalhe: '', area: '<strong>Assinatura eletrônica</strong> — ' })
+};
+
+async function abrirEditorModelo(docId) {
+  const D = await carregarModuloDocumentos();
+  if (!D) return;
+  docEd = { docId, sujo: false };
+  docEdSelecao = null;
+  $('#doced-titulo').textContent = 'Modelo — ' + (DOCUMENTOS_SERVICO.find(d => d.id === docId) || {}).nome;
+  $('#doced-campos').innerHTML = D.CAMPOS_VARIAVEIS.map(c =>
+    `<button type="button" class="btn-neutro mini" data-selo="${c.chave}" title="Vem de: ${escHTML(c.origem)}">${c.rotulo}</button>`).join('');
+  document.querySelectorAll('#doced-campos [data-selo]').forEach(b => b.onclick = () => {
+    inserirSeloDocEd(D.textoParaEditor('{{' + b.dataset.selo + '}}'));
+  });
+  $('#doced').hidden = false;
+  renderDocEd();
+}
+
+function fecharEditorModelo(forcar) {
+  if (docEd && docEd.sujo && !forcar &&
+      !confirm('Há alterações não salvas neste modelo. Fechar e perdê-las?')) return;
+  $('#doced').hidden = true;
+  docEd = null; docEdSelecao = null;
+}
+
+function pintarVersaoDocEd() {
+  const m = modelosDocumentos.modelos[docEd.docId];
+  const n = (m.historico || []).length;
+  $('#doced-versao').textContent =
+    (n ? `${n} ${n === 1 ? 'versão anterior guardada' : 'versões anteriores guardadas'} no histórico` : 'Versão original — a dos documentos do serviço') +
+    (docEd.sujo ? ' · alterações não salvas' : '');
+}
+
+function htmlBlocoDocEd(D, b, i) {
+  const textoEd = t => `<div class="doced-texto" contenteditable="true" data-bi="${i}">${D.textoParaEditor(t || '')}</div>`;
+  const cab = `<div class="topo"><strong>${ROTULOS_TIPO_BLOCO[b.tipo] || b.tipo}${b.tipo === 'paragrafo' && b.cartao ? ' · cartão' : ''}${b.tipo === 'paragrafo' && b.sub ? ' · subtítulo do documento' : ''}${b.tipo === 'paragrafo' && b.nota ? ' · nota pequena' : ''}</strong><span><button class="btn-neutro mini" data-doced-op="subir" data-bi="${i}">↑</button> <button class="btn-neutro mini" data-doced-op="descer" data-bi="${i}">↓</button> <button class="btn-neutro mini perigo" data-doced-op="remover" data-bi="${i}">Remover</button></span></div>`;
+  let corpo = '';
+  if (b.tipo === 'titulo') {
+    corpo = `<label class="campo"><span>Rótulo (linha pequena acima do título)</span><input type="text" data-doced-rotulo value="${escHTML(b.rotulo || '')}"></label>` + textoEd(b.texto);
+  } else if (b.tipo === 'meta') {
+    corpo = `<span class="doced-rotulo-parte">À esquerda</span>` + textoEd(b.esquerda) + `<span class="doced-rotulo-parte">À direita</span>` + textoEd(b.direita);
+  } else if (b.tipo === 'dado') {
+    corpo = `<label class="campo"><span>Rótulo</span><input type="text" data-doced-rotulo value="${escHTML(b.rotulo || '')}"></label>` + textoEd(b.texto);
+  } else if (b.tipo === 'lista') {
+    corpo = (b.itens || []).map((item, ii) => `<div class="doced-item-linha"><div class="doced-texto doced-item" contenteditable="true" data-bi="${i}" data-ii="${ii}">${D.textoParaEditor(item)}</div><button class="btn-neutro mini perigo" data-doced-item-remover="${ii}" data-bi="${i}">✕</button></div>`).join('') +
+      `<button class="btn-neutro mini" data-doced-item-add data-bi="${i}">+ Item</button>`;
+  } else if (b.tipo === 'assinatura') {
+    corpo = `<label class="campo"><span>Quem assina (rótulo)</span><input type="text" data-doced-rotulo value="${escHTML(b.rotulo || '')}"></label>` +
+      `<span class="doced-rotulo-parte">Nome</span>` + textoEd(b.nome) +
+      `<span class="doced-rotulo-parte">Dados sob o nome</span>` + textoEd(b.detalhe) +
+      `<span class="doced-rotulo-parte">Área da assinatura</span>` + textoEd(b.area);
+  } else {
+    corpo = textoEd(b.texto);
+    if (b.tipo === 'paragrafo' && b.cartao) {
+      corpo = `<label class="campo"><span>Rótulo do cartão</span><input type="text" data-doced-rotulo value="${escHTML(b.rotulo || '')}"></label>` + corpo;
+    }
+  }
+  const flags = [
+    b.sub ? 'data-flag-sub="1"' : '', b.cartao ? 'data-flag-cartao="1"' : '',
+    b.nota ? 'data-flag-nota="1"' : '', b.numero ? `data-numero="${escHTML(b.numero)}"` : ''
+  ].join(' ');
+  return `<div class="faq-item-ed doc-bloco" data-tipo="${b.tipo}" data-bi="${i}" ${flags}>${cab}${corpo}</div>`;
+}
+
+function renderDocEd() {
+  const D = DOCS;
+  const m = modelosDocumentos.modelos[docEd.docId];
+  $('#doced-blocos').innerHTML = m.blocos.map((b, i) => htmlBlocoDocEd(D, b, i)).join('') ||
+    '<p class="meta">Nenhum bloco. Adicione o primeiro pelo rodapé.</p>';
+  pintarVersaoDocEd();
+  ligarEventosDocEd();
+  atualizarPreviaDocEd();
+}
+
+function ligarEventosDocEd() {
+  const caixa = $('#doced-blocos');
+  caixa.querySelectorAll('[data-doced-op]').forEach(b => b.onclick = () => {
+    const blocos = lerBlocosDocEd();
+    const i = Number(b.dataset.bi);
+    if (b.dataset.docedOp === 'remover') {
+      if (!confirm('Remover este bloco do modelo? (Só vale ao salvar a nova versão.)')) return;
+      blocos.splice(i, 1);
+    } else {
+      const j = b.dataset.docedOp === 'subir' ? i - 1 : i + 1;
+      if (j < 0 || j >= blocos.length) return;
+      [blocos[i], blocos[j]] = [blocos[j], blocos[i]];
+    }
+    modelosDocumentos.modelos[docEd.docId].blocos = blocos;
+    marcarDocEdSujo();
+    renderDocEd();
+  });
+  caixa.querySelectorAll('[data-doced-item-add]').forEach(b => b.onclick = () => {
+    const blocos = lerBlocosDocEd();
+    blocos[Number(b.dataset.bi)].itens.push('Novo item');
+    modelosDocumentos.modelos[docEd.docId].blocos = blocos;
+    marcarDocEdSujo(); renderDocEd();
+  });
+  caixa.querySelectorAll('[data-doced-item-remover]').forEach(b => b.onclick = () => {
+    const blocos = lerBlocosDocEd();
+    blocos[Number(b.dataset.bi)].itens.splice(Number(b.dataset.docedItemRemover), 1);
+    modelosDocumentos.modelos[docEd.docId].blocos = blocos;
+    marcarDocEdSujo(); renderDocEd();
+  });
+  caixa.querySelectorAll('.doced-texto').forEach(el => {
+    el.addEventListener('input', () => { marcarDocEdSujo(); atualizarPreviaDocEd(); });
+    el.addEventListener('paste', ev => {
+      ev.preventDefault();
+      const texto = (ev.clipboardData || window.clipboardData).getData('text/plain');
+      document.execCommand('insertText', false, texto);
+    });
+    el.addEventListener('focus', guardarSelecaoDocEd);
+    el.addEventListener('keyup', guardarSelecaoDocEd);
+    el.addEventListener('mouseup', guardarSelecaoDocEd);
+  });
+  caixa.querySelectorAll('[data-doced-rotulo]').forEach(inp => inp.addEventListener('input', () => { marcarDocEdSujo(); atualizarPreviaDocEd(); }));
+}
+
+function guardarSelecaoDocEd() {
+  const sel = window.getSelection();
+  if (!sel.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  const el = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+  const caixaTexto = el && el.closest ? el.closest('.doced-texto') : null;
+  if (caixaTexto) docEdSelecao = { el: caixaTexto, range: range.cloneRange() };
+}
+
+function inserirSeloDocEd(htmlSelo) {
+  if (!docEd) return;
+  const alvo = docEdSelecao && document.contains(docEdSelecao.el) ? docEdSelecao : null;
+  if (alvo) {
+    const sel = window.getSelection();
+    const range = alvo.range;
+    sel.removeAllRanges(); sel.addRange(range);
+    range.deleteContents();
+    const frag = document.createRange().createContextualFragment(htmlSelo + ' ');
+    const ultimo = frag.lastChild;
+    range.insertNode(frag);
+    const r2 = document.createRange();
+    r2.setStartAfter(ultimo); r2.collapse(true);
+    sel.removeAllRanges(); sel.addRange(r2);
+    docEdSelecao = { el: alvo.el, range: r2 };
+  } else {
+    const primeiro = document.querySelector('#doced-blocos .doced-texto');
+    if (primeiro) { primeiro.insertAdjacentHTML('beforeend', htmlSelo + ' '); primeiro.focus(); }
+    else { toast('Adicione um bloco de texto primeiro — o campo entra dentro de um bloco.'); return; }
+  }
+  marcarDocEdSujo(); atualizarPreviaDocEd();
+}
+
+// Serializa uma área editável de volta para o texto do bloco: os
+// selos viram {{campo}} de novo; strong/em/a/br sobrevivem; o resto
+// vira texto puro.
+function serializarDocEd(el) {
+  let out = '';
+  const andar = no => {
+    no.childNodes.forEach(n => {
+      if (n.nodeType === 3) out += n.textContent;
+      else if (n.nodeType === 1) {
+        if (n.classList && n.classList.contains('selo-campo')) {
+          out += n.dataset.campo === 'manual' ? `{{manual|${n.dataset.rotulo || ''}}}` : `{{${n.dataset.campo}}}`;
+        } else if (n.tagName === 'BR') out += '<br>';
+        else if (['STRONG', 'B', 'EM', 'I', 'U'].includes(n.tagName)) { out += `<${n.tagName.toLowerCase()}>`; andar(n); out += `</${n.tagName.toLowerCase()}>`; }
+        else if (n.tagName === 'A') { out += `<a href="${n.getAttribute('href') || ''}">`; andar(n); out += '</a>'; }
+        else if (n.tagName === 'DIV' || n.tagName === 'P') { if (out && !out.endsWith('<br>')) out += '<br>'; andar(n); }
+        else andar(n);
+      }
+    });
+  };
+  andar(el);
+  return out.replace(/ /g, ' ').replace(/^(<br>)+/, '').replace(/(<br>)+$/, '').trim();
+}
+
+function lerBlocosDocEd() {
+  const cartoes = [...document.querySelectorAll('#doced-blocos .doc-bloco')];
+  return cartoes.map(cartao => {
+    const tipo = cartao.dataset.tipo;
+    const textos = [...cartao.querySelectorAll(':scope > .doced-texto, :scope .doced-item-linha .doced-texto')];
+    const rotuloInp = cartao.querySelector('[data-doced-rotulo]');
+    const rotulo = rotuloInp ? rotuloInp.value : undefined;
+    const flags = {};
+    if (cartao.dataset.flagSub) flags.sub = true;
+    if (cartao.dataset.flagCartao) flags.cartao = true;
+    if (cartao.dataset.flagNota) flags.nota = true;
+    if (tipo === 'titulo') return { tipo, rotulo: rotulo || '', texto: serializarDocEd(textos[0]) };
+    if (tipo === 'meta') return { tipo, esquerda: serializarDocEd(textos[0]), direita: serializarDocEd(textos[1]) };
+    if (tipo === 'dado') return { tipo, rotulo: rotulo || '', texto: serializarDocEd(textos[0]) };
+    if (tipo === 'lista') return { tipo, itens: textos.map(serializarDocEd) };
+    if (tipo === 'assinatura') return { tipo, rotulo: rotulo || '', nome: serializarDocEd(textos[0]), detalhe: serializarDocEd(textos[1]), area: serializarDocEd(textos[2]) };
+    if (tipo === 'clausula') { const b = { tipo, texto: serializarDocEd(textos[0]) }; if (cartao.dataset.numero) b.numero = cartao.dataset.numero; return b; }
+    const b = { tipo, texto: serializarDocEd(textos[0]), ...flags };
+    if (flags.cartao) b.rotulo = rotulo || '';
+    return b;
+  });
+}
+
+function marcarDocEdSujo() {
+  if (docEd) { docEd.sujo = true; pintarVersaoDocEd(); }
+}
+
+function atualizarPreviaDocEd() {
+  clearTimeout(timerPreviaDoc);
+  timerPreviaDoc = setTimeout(() => {
+    if (!docEd || !DOCS) return;
+    const nome = (DOCUMENTOS_SERVICO.find(d => d.id === docEd.docId) || {}).nome || 'Documento';
+    const html = DOCS.gerarDocumentoHTML({ nome, blocos: lerBlocosDocEd() }, DOCS.valoresExemplo());
+    const ifr = $('#doced-iframe');
+    ifr.srcdoc = html;
+    const folha = ifr.parentElement;
+    const escala = Math.min(1, folha.clientWidth / 794);
+    ifr.style.transform = `scale(${escala})`;
+    folha.style.height = Math.round(1123 * escala) + 'px';
+  }, 300);
+}
+
+$('#doced-fechar').addEventListener('click', () => fecharEditorModelo(false));
+$('#doced-salvar').addEventListener('click', () => {
+  if (!docEd) return;
+  const m = modelosDocumentos.modelos[docEd.docId];
+  const blocosNovos = lerBlocosDocEd();
+  m.historico = [...(m.historico || []), { em: new Date().toISOString(), blocos: m.blocos }].slice(-12);
+  m.blocos = blocosNovos;
+  docEd.sujo = false;
+  salvarModelosDocumentos();
+  pintarVersaoDocEd();
+  toast('Nova versão do modelo salva. Documentos já enviados ou assinados não mudam.');
+});
+$('#doced-historico').addEventListener('click', () => {
+  if (!docEd) return;
+  const m = modelosDocumentos.modelos[docEd.docId];
+  const hist = [...(m.historico || [])].reverse();
+  abrirModal('Histórico do modelo — ' + m.nome, `
+    <p style="margin-bottom:.75rem">Cada “Salvar nova versão” guarda a anterior aqui. Restaurar traz a versão escolhida para a edição — ela só vira a versão do modelo quando você salvar de novo.</p>
+    ${hist.length ? hist.map((h, i) => `<div class="check"><span>🕘</span><span>${new Date(h.em).toLocaleString('pt-BR')} · ${h.blocos.length} blocos<br><button type="button" class="btn-neutro mini" data-hist-restaurar="${(m.historico.length - 1) - i}" style="margin-top:.35rem">Restaurar esta versão na edição</button></span></div>`).join('') : '<p class="meta">Nenhuma versão anterior ainda — a primeira nasce no primeiro “Salvar nova versão”.</p>'}`,
+    [{ rotulo: 'Fechar', primario: true }]);
+  document.querySelectorAll('[data-hist-restaurar]').forEach(b => b.onclick = () => {
+    const versao = modelosDocumentos.modelos[docEd.docId].historico[Number(b.dataset.histRestaurar)];
+    if (!versao) return;
+    modelosDocumentos.modelos[docEd.docId].blocos = clone(versao.blocos);
+    fecharModal();
+    marcarDocEdSujo();
+    renderDocEd();
+    toast('Versão restaurada na edição — confira e salve como nova versão para valer.');
+  });
+});
+$('#doced-exemplo').addEventListener('click', () => {
+  if (!docEd || !DOCS) return;
+  const nome = (DOCUMENTOS_SERVICO.find(d => d.id === docEd.docId) || {}).nome || 'Documento';
+  const html = DOCS.gerarDocumentoHTML({ nome, blocos: lerBlocosDocEd() }, DOCS.valoresExemplo());
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  window.open(url, '_blank');
+});
+$('#doced-campo-manual').addEventListener('click', () => {
+  const rotulo = prompt('Rótulo do campo a preencher na hora de gerar (ex.: CPF da cliente):');
+  if (!rotulo || !rotulo.trim()) return;
+  inserirSeloDocEd(DOCS.textoParaEditor('{{manual|' + rotulo.trim() + '}}'));
+});
+$('#doced-novo').addEventListener('click', () => {
+  if (!docEd) return;
+  const fab = DOC_BLOCO_NOVO[$('#doced-novo-tipo').value];
+  if (!fab) return;
+  const blocos = lerBlocosDocEd();
+  blocos.push(fab());
+  modelosDocumentos.modelos[docEd.docId].blocos = blocos;
+  marcarDocEdSujo(); renderDocEd();
+});
+
 function htmlConteudo() {
   const e = estado();
   switch (secaoAtual) {
+    case 'documentos': return htmlDocumentos();
     case 'ficha': return grupo('Ficha da cliente',
       campo('ficha.nomeCompleto', 'Nome completo (o do CRP)') +
       campo('ficha.nomeProfissional', 'Nome profissional (opcional)', 'text', { dica: 'Como o nome aparece no site; vazio = nome completo.' }) +
@@ -746,6 +1355,7 @@ function ligarEventosPainel() {
     bloco.querySelector('[data-foto-acao="enquadrar"]').onclick = () => abrirCrop(slot);
     bloco.querySelector('[data-foto-acao="pb"]').onclick = () => { mudou(`fotos.${slot}.pb`, !estado().fotos[slot].pb); renderPainelLateral(); };
   });
+  ligarEventosDocumentos(corpo);
 }
 
 function aplicarClima(clima) {
@@ -837,10 +1447,13 @@ function fotosDoBanco(excluirSrc) {
 // sempre). Escolher uma miniatura aplica na hora.
 function abrirAdicionarFoto(slot) {
   const banco = fotosDoBanco(null);
+  const registroFotos = registroBancoAtual().filter(r => r.tipo === 'foto')
+    .map(r => ({ src: r.src, rotulo: r.nome }));
   const grade = itens => `<div class="foto-grade">${itens.map(g => `<button type="button" class="foto-opcao" data-add-foto="${escHTML(g.src)}"><img src="${escHTML(g.src)}" alt=""><span>${escHTML(g.rotulo)}</span></button>`).join('')}</div>`;
   abrirModal('Adicionar foto — ' + (ROTULOS_SLOT[slot] || slot), `
     <p style="margin:.2rem 0 .25rem"><strong>Galeria do modelo</strong></p>
     ${grade(GALERIA_MODELO)}
+    ${registroFotos.length ? `<p style="margin:.2rem 0 .25rem"><strong>Banco de mídia</strong></p>${grade(registroFotos)}` : ''}
     <p style="margin:.2rem 0 .25rem"><strong>Banco do Studio</strong></p>
     ${banco.length ? grade(banco) : '<small class="dica" style="display:block;margin-bottom:1rem">Nenhuma foto no banco ainda — as fotos que você usar nos seus sites aparecem aqui.</small>'}
     <p style="margin:.2rem 0 .25rem"><strong>Do aparelho</strong></p>
@@ -861,7 +1474,7 @@ function abrirAdicionarFoto(slot) {
   document.querySelectorAll('[data-add-foto]').forEach(b => b.onclick = () => { definirFoto(slot, b.dataset.addFoto); fecharModal(); });
 }
 
-let cropAtual = null; // { slot, aparelho, foco, zoom, pb }
+let cropAtual = null; // { caminho, rotulo, slot?, aparelho, foco, zoom, pb, proporcao? }
 // O palco do enquadramento tem a FORMA REAL do slot no site gerado
 // (a mesma proporção que o gerador usa), não um 4:3,2 fixo: o que se
 // enquadra aqui é exatamente o que a cliente vai ver. As proporções
@@ -880,16 +1493,48 @@ function proporcaoDoSlot(slot, ap) {
 }
 function aplicarProporcaoPalco() {
   if (!cropAtual) return;
-  $('#crop-palco').style.aspectRatio = proporcaoDoSlot(cropAtual.slot, cropAtual.aparelho);
+  $('#crop-palco').style.aspectRatio = cropAtual.proporcao || proporcaoDoSlot(cropAtual.slot, cropAtual.aparelho);
 }
 function abrirCrop(slot) {
-  const foto = estado().fotos[slot];
-  if (!foto.src) { toast('Troque a foto primeiro — o enquadramento precisa da imagem.'); return; }
-  cropAtual = { slot, aparelho: 'desktop', foco: { ...(foto.foco || { x: 50, y: 20 }) }, zoom: foto.zoom || 1, pb: !!foto.pb };
-  $('#crop-titulo').textContent = 'Enquadrar — ' + (({ hero: 'foto principal', sobre: 'foto da seção', espaco1: 'foto 1 do espaço', espaco2: 'foto 2 do espaço', og: 'imagem de compartilhamento', capa: 'foto de capa (Links)', retrato: 'foto de perfil (Links)' })[slot] || slot);
-  const img = $('#crop-img'); img.src = foto.src;
+  abrirCropAlvo('fotos.' + slot,
+    (({ hero: 'foto principal', sobre: 'foto da seção', espaco1: 'foto 1 do espaço', espaco2: 'foto 2 do espaço', og: 'imagem de compartilhamento', capa: 'foto de capa (Links)', retrato: 'foto de perfil (Links)' })[slot] || slot),
+    slot);
+}
+// Enquadramento de QUALQUER foto por caminho (Fase 3): as fotos das
+// galerias das páginas do Jonas ganham o mesmo enquadramento por
+// ponto focal dos campos de foto — o alvo é o caminho no estado
+// (ex.: conteudo.blocos.2.fotos.0) e o foco/zoom/P&B gravam na
+// própria foto-objeto, que o gerador honra via estiloFoco.
+function abrirCropCaminho(caminho, rotulo) {
+  abrirCropAlvo(caminho, rotulo, null);
+}
+function abrirCropAlvo(caminho, rotulo, slot) {
+  const foto = lerCaminho(estado(), caminho);
+  if (!foto || !foto.src) { toast('Esta foto ainda não tem imagem — adicione uma primeiro.'); return; }
+  const ehSlot = !!slot;
+  cropAtual = {
+    caminho, slot, aparelho: 'desktop',
+    foco: { ...(foto.foco || { x: 50, y: ehSlot ? 20 : 50 }) },
+    zoom: foto.zoom || 1, pb: !!foto.pb,
+    proporcao: ehSlot ? null : (foto.largura && foto.altura ? `${foto.largura} / ${foto.altura}` : (foto.razao ? `${foto.razao} / 1` : '4 / 3'))
+  };
+  $('#crop-titulo').textContent = 'Enquadrar — ' + rotulo;
+  // Nas páginas do Jonas os srcs das fotos são relativos à página: a
+  // TELA do enquadramento resolve contra o endereço da página (o
+  // estado continua guardando o src relativo, intacto).
+  let srcTela = foto.src;
+  if (ehJonas(estado()) && !/^(data:|https?:|\/)/i.test(foto.src) && estado().pagina && estado().pagina.url) {
+    try { srcTela = new URL(foto.src, estado().pagina.url).href; } catch (e) { /* fica o src cru */ }
+  }
+  const img = $('#crop-img'); img.src = srcTela;
   $('#crop-zoom').value = cropAtual.zoom;
   $('#crop-pb').checked = cropAtual.pb;
+  // O alternador desktop/celular só existe para os slots (é onde o
+  // site tem focoMobile); foto de galeria tem um foco só.
+  const segAp = document.querySelector('#crop .segmentado');
+  if (segAp) segAp.style.display = ehSlot ? '' : 'none';
+  $('#crop-ap-desktop').classList.add('ativo');
+  $('#crop-ap-mobile').classList.remove('ativo');
   $('#crop').hidden = false;
   aplicarProporcaoPalco();
   aplicarCropPreview();
@@ -967,7 +1612,7 @@ $('#crop-pb').addEventListener('change', ev => { cropAtual.pb = ev.target.checke
 $('#crop-ap-desktop').addEventListener('click', () => alternarCropAparelho('desktop'));
 $('#crop-ap-mobile').addEventListener('click', () => alternarCropAparelho('mobile'));
 function alternarCropAparelho(ap) {
-  const foto = estado().fotos[cropAtual.slot];
+  const foto = lerCaminho(estado(), cropAtual.caminho);
   if (ap === cropAtual.aparelho) return;
   if (ap === 'mobile') {
     cropAtual.foco = foto.focoMobile ? { ...foto.focoMobile } : { ...cropAtual.foco };
@@ -982,14 +1627,165 @@ function alternarCropAparelho(ap) {
 }
 $('#crop-cancelar').addEventListener('click', () => { $('#crop').hidden = true; cropAtual = null; });
 $('#crop-aplicar').addEventListener('click', () => {
-  const slot = cropAtual.slot;
-  if (cropAtual.aparelho === 'mobile') mudou(`fotos.${slot}.focoMobile`, { ...cropAtual.foco }, true);
-  else mudou(`fotos.${slot}.foco`, { ...cropAtual.foco }, true);
-  gravarCaminho(estado(), `fotos.${slot}.zoom`, cropAtual.zoom);
-  gravarCaminho(estado(), `fotos.${slot}.pb`, cropAtual.pb);
+  const base = cropAtual.caminho;
+  if (cropAtual.aparelho === 'mobile') mudou(`${base}.focoMobile`, { ...cropAtual.foco }, true);
+  else mudou(`${base}.foco`, { ...cropAtual.foco }, true);
+  gravarCaminho(estado(), `${base}.zoom`, cropAtual.zoom);
+  gravarCaminho(estado(), `${base}.pb`, cropAtual.pb);
   commit(); renderPreview(true);
+  // Se o alvo é foto de galeria, o painel mostra o painel de novo
+  // (a prévia já reflete o foco via estiloFoco).
+  if (!cropAtual.slot) renderPainelLateral();
   $('#crop').hidden = true; cropAtual = null;
   toast('Enquadramento aplicado ao rascunho.');
+});
+
+// ————————————————— Fase 3, Bloco 3: banco de mídia —————————————————
+// O banco é uma VISÃO sobre os estados, não uma cópia: itens
+// derivados (o que já está usado, com o lugar do uso) + um registro
+// de itens adicionados e ainda não usados. Na cliente, o registro
+// mora no estado dela (midiaBanco). Nas páginas do Jonas, o registro
+// é do programa neste aparelho (editor-sites:banco-jonas) — as fotos
+// dele são arquivos do site, não de uma página só. Item derivado não
+// se exclui do banco (ele mora na página); item do registro que está
+// em uso pede confirmação com a lista de usos — e excluir do banco
+// nunca tira a foto da página: ela guarda a própria referência.
+const CHAVE_BANCO_JONAS = 'editor-sites:banco-jonas';
+let midiaUI = { busca: '', tipo: 'todas', escopo: 'pagina', aoEscolher: null };
+
+function bancoJonas() {
+  try { const j = JSON.parse(localStorage.getItem(CHAVE_BANCO_JONAS)); return Array.isArray(j) ? j : []; }
+  catch (e) { return []; }
+}
+function salvarBancoJonas(lista) {
+  try { localStorage.setItem(CHAVE_BANCO_JONAS, JSON.stringify(lista)); } catch (e) { /* cota: vale em memória */ }
+}
+function registroBancoAtual() {
+  if (!atual) return [];
+  return ehJonas(estado()) ? bancoJonas() : midiaBancoDoEstado(estado());
+}
+function gravarRegistroBancoAtual(novo) {
+  if (ehJonas(estado())) salvarBancoJonas(novo);
+  else { gravarCaminho(estado(), 'midiaBanco', novo); commit(); }
+}
+function derivadosBancoAtual(escopo) {
+  const e = estado();
+  if (!ehJonas(e)) return coletarMidiasDoSite(e);
+  if (escopo !== 'tudo') return coletarMidiasDaPaginaJonas(e);
+  const porSrc = new Map();
+  (carregarIndice() || []).forEach(id => {
+    const reg = carregarRegistro(id);
+    if (!reg || !ehJonas(reg.rascunho) || regArquivado(reg)) return;
+    for (const item of coletarMidiasDaPaginaJonas(reg.rascunho)) {
+      const rotulo = nomePaginaJonas(reg.rascunho);
+      const usos = item.usos.map(u => rotulo + ' · ' + u);
+      if (porSrc.has(item.src)) {
+        const ex = porSrc.get(item.src);
+        ex.usos = [...new Set([...ex.usos, ...usos])];
+      } else {
+        porSrc.set(item.src, { ...item, usos, paginaUrl: reg.rascunho.pagina && reg.rascunho.pagina.url });
+      }
+    }
+  });
+  return [...porSrc.values()];
+}
+function srcExibicaoMidia(src, item) {
+  const e = estado();
+  if (e && ehJonas(e) && !/^(data:|https?:|\/)/i.test(src)) {
+    const base = (item && item.paginaUrl) || (e.pagina && e.pagina.url);
+    if (base) { try { return new URL(src, base).href; } catch (err) { /* fica o src cru */ } }
+  }
+  return src;
+}
+function abrirBancoMidia(opcoes = {}) {
+  if (!atual) return;
+  midiaUI = { busca: '', tipo: 'todas', escopo: 'pagina', aoEscolher: opcoes.aoEscolher || null };
+  $('#midia-titulo').textContent = opcoes.titulo || (ehJonas(estado())
+    ? 'Banco de mídia — jonasaraujo.com'
+    : 'Banco de mídia — ' + nomeExibicao(estado()));
+  const sel = $('#midia-escopo');
+  sel.hidden = !ehJonas(estado());
+  sel.value = 'pagina';
+  $('#midia-busca').value = '';
+  document.querySelectorAll('#midia-tipo [data-mtipo]').forEach(b => b.classList.toggle('ativo', b.dataset.mtipo === 'todas'));
+  $('#midia').hidden = false;
+  renderBancoMidia();
+}
+function fecharBancoMidia() { $('#midia').hidden = true; midiaUI.aoEscolher = null; }
+function renderBancoMidia() {
+  const derivados = derivadosBancoAtual(midiaUI.escopo);
+  let itens = juntarBanco(derivados, registroBancoAtual());
+  const q = midiaUI.busca.trim().toLowerCase();
+  itens = itens.filter(i => (midiaUI.tipo === 'todas' || i.tipo === midiaUI.tipo) &&
+    (!q || i.nome.toLowerCase().includes(q) || i.src.toLowerCase().includes(q)));
+  const grade = $('#midia-grade');
+  grade.innerHTML = itens.length ? itens.map((i, ix) => `
+    <div class="midia-item">
+      ${i.tipo === 'video'
+        ? '<div class="midia-video"><span>▶</span><small>vídeo</small></div>'
+        : `<img src="${escHTML(srcExibicaoMidia(i.src, i))}" alt="" loading="lazy">`}
+      <div class="midia-meta">
+        <strong>${escHTML(i.nome)}</strong>
+        <small>${i.usos.length ? 'Usado em: ' + escHTML(i.usos.join(' · ')) : 'Ainda não usado'}</small>
+        ${i.origem === 'pagina' ? '<small class="dica">Mora numa página — excluir do banco não se aplica.</small>' : ''}
+      </div>
+      <div class="midia-acoes">
+        ${midiaUI.aoEscolher ? `<button type="button" class="btn-laranja mini" data-midia-usar="${ix}">Usar aqui</button>` : ''}
+        ${i.origem === 'banco' ? `<button type="button" class="btn-neutro mini perigo" data-midia-excluir="${ix}">Excluir do banco</button>` : ''}
+      </div>
+    </div>`).join('')
+    : '<p class="meta" style="grid-column:1/-1">Nada por aqui com esse filtro. Adicione pelo formulário abaixo da grade.</p>';
+  grade.querySelectorAll('[data-midia-usar]').forEach(b => b.onclick = () => {
+    const item = itens[Number(b.dataset.midiaUsar)];
+    const cb = midiaUI.aoEscolher;
+    // Foto de OUTRA página do Jonas com src relativo: aplicar o
+    // endereço absoluto resolvido, que vale de qualquer página.
+    let src = item.src;
+    if (ehJonas(estado()) && item.paginaUrl && estado().pagina && item.paginaUrl !== estado().pagina.url) {
+      src = srcExibicaoMidia(item.src, item);
+    }
+    fecharBancoMidia();
+    if (cb) cb(src);
+  });
+  grade.querySelectorAll('[data-midia-excluir]').forEach(b => b.onclick = () => {
+    const item = itens[Number(b.dataset.midiaExcluir)];
+    const avisoUso = item.usos.length
+      ? `\n\nEle está em uso em: ${item.usos.join(' · ')}.\nExcluir do banco NÃO tira a foto dessas páginas — elas guardam a própria referência; o item só some do banco.`
+      : '';
+    if (!confirm(`Excluir “${item.nome}” do banco?${avisoUso}`)) return;
+    gravarRegistroBancoAtual(registroBancoAtual().filter(r => r.src !== item.src));
+    renderBancoMidia();
+    toast('Item removido do banco.');
+  });
+}
+$('#btn-midia').addEventListener('click', () => abrirBancoMidia());
+$('#midia-fechar').addEventListener('click', fecharBancoMidia);
+$('#midia-busca').addEventListener('input', ev => { midiaUI.busca = ev.target.value; renderBancoMidia(); });
+document.querySelectorAll('#midia-tipo [data-mtipo]').forEach(b => b.addEventListener('click', () => {
+  midiaUI.tipo = b.dataset.mtipo;
+  document.querySelectorAll('#midia-tipo [data-mtipo]').forEach(x => x.classList.toggle('ativo', x === b));
+  renderBancoMidia();
+}));
+$('#midia-escopo').addEventListener('change', ev => { midiaUI.escopo = ev.target.value; renderBancoMidia(); });
+$('#midia-adicionar').addEventListener('click', async () => {
+  const arq = $('#midia-arquivo').files[0];
+  const url = $('#midia-url').value.trim();
+  if (!arq && !url) { toast('Escolha um arquivo de foto ou cole um endereço.'); return; }
+  let src;
+  if (arq) {
+    if (!arq.type.startsWith('image/')) { toast('Esse arquivo não é imagem — vídeo entra pelo endereço.'); return; }
+    try { src = await comprimirFoto(arq); }
+    catch (e) { toast('Não consegui ler esse arquivo. Tente outro.'); return; }
+  } else src = url;
+  if (registroBancoAtual().some(r => r.src === src) || derivadosBancoAtual(midiaUI.escopo).some(d => d.src === src)) {
+    toast('Esse item já está no banco.'); return;
+  }
+  const registro = registroBancoAtual();
+  registro.push({ src, tipo: tipoDeMidia(src), nome: arq ? arq.name : nomeDeMidia(src) });
+  gravarRegistroBancoAtual(registro);
+  $('#midia-arquivo').value = ''; $('#midia-url').value = '';
+  renderBancoMidia();
+  toast('Adicionado ao banco de mídia.');
 });
 
 // ————————————————— Modal —————————————————
@@ -1021,10 +1817,14 @@ $('#modal-fechar').addEventListener('click', fecharModal);
 // enquadramento) — liberdade de saída sem caçar o × com o mouse.
 document.addEventListener('keydown', ev => {
   if (ev.key !== 'Escape') return;
-  const crop = $('#crop');
-  if (crop && !crop.hidden) { crop.hidden = true; cropAtual = null; return; }
   const modal = $('#modal');
-  if (modal && !modal.hidden) fecharModal();
+  if (modal && !modal.hidden) { fecharModal(); return; }
+  const midia = $('#midia');
+  if (midia && !midia.hidden) { fecharBancoMidia(); return; }
+  const doced = $('#doced');
+  if (doced && !doced.hidden) { fecharEditorModelo(false); return; }
+  const crop = $('#crop');
+  if (crop && !crop.hidden) { crop.hidden = true; cropAtual = null; }
 });
 
 // ————————————————— Ajustes do modelo (v13) —————————————————
@@ -1150,6 +1950,7 @@ document.querySelectorAll('.painel-abas button').forEach(b => b.addEventListener
 document.querySelectorAll('.nav-inferior button').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.nav === 'secoes') { $('#trilho-secoes').classList.toggle('aberto'); $('#painel').classList.remove('aberto'); }
   if (b.dataset.nav === 'propriedades') { $('#painel').classList.toggle('aberto'); $('#trilho-secoes').classList.remove('aberto'); }
+  if (b.dataset.nav === 'midia') abrirBancoMidia();
   if (b.dataset.nav === 'publicar') abrirPublicarQualquer();
 }));
 window.addEventListener('message', ev => {
@@ -1268,7 +2069,13 @@ $('#btn-config').addEventListener('click', () => {
     <p style="margin:1.1rem 0 .5rem"><strong>Importar estado</strong></p>
     <label class="campo"><span>Arquivo estado.json de um site</span><input type="file" id="cfg-importar" accept="application/json"></label>
     <button type="button" class="btn-laranja" id="cfg-importar-btn">Importar estado</button>
-    <small class="dica" style="display:block;margin-top:.5rem">A importação acontece ao tocar no botão: o site entra na lista do Painel como rascunho.</small>`);
+    <small class="dica" style="display:block;margin-top:.5rem">A importação acontece ao tocar no botão: o site entra na lista do Painel como rascunho.</small>
+    <p style="margin:1.1rem 0 .5rem"><strong>Modelos de documentos</strong></p>
+    <small class="dica" style="display:block;margin-bottom:.5rem">Os arquivos-mestre dos documentos do serviço — é deles que a seção Documentos de cada cliente gera o documento preenchido. Editar o mestre não altera documentos já enviados ou assinados.</small>
+    <div style="display:flex;flex-wrap:wrap;gap:.5rem">
+      ${DOCUMENTOS_SERVICO.map(d => `<button type="button" class="btn-neutro" data-modelo-doc="${d.id}">${d.nome}</button>`).join('')}
+    </div>`);
+  document.querySelectorAll('[data-modelo-doc]').forEach(b => b.addEventListener('click', () => { fecharModal(); abrirEditorModelo(b.dataset.modeloDoc); }));
   // Aparência — fiação do controle segmentado de tema.
   document.querySelectorAll('[data-tema-op]').forEach(b =>
     b.addEventListener('click', () => definirTema(b.dataset.temaOp)));
@@ -1379,12 +2186,15 @@ function editorFotosBloco(bi, bloco) {
       <input type="text" data-jfoto="src" data-caminho="${cam}.${fi}.src" value="${escHTML(f.src)}" aria-label="Endereço da foto">
       <input type="text" data-jfoto="alt" data-caminho="${cam}.${fi}.alt" value="${escHTML(f.alt || '')}" placeholder="Texto alternativo" aria-label="Texto alternativo da foto">
     </div>
-    <span class="foto-linha-ops"><button class="btn-neutro mini" data-jop="subir" data-caminho="${cam}" data-i="${fi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${cam}" data-i="${fi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${cam}" data-i="${fi}">✕</button></span>
+    <span class="foto-linha-ops"><button class="btn-neutro mini" data-jenq="${cam}.${fi}">Enquadrar</button> <button class="btn-neutro mini" data-jop="subir" data-caminho="${cam}" data-i="${fi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${cam}" data-i="${fi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${cam}" data-i="${fi}">✕</button></span>
   </div>`).join('');
   return `${linhas}
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0">
+    <button class="btn-neutro" data-jlote="${bi}">Adicionar fotos em lote</button>
+    <button class="btn-neutro" data-banco-galeria="${bi}">Escolher do banco de mídia…</button>
+  </div>
   <label class="campo"><span>Adicionar várias fotos (um endereço por linha)</span><textarea id="lote-${bi}" rows="3" placeholder="fotografia/retrato/22.jpg"></textarea></label>
-  <button class="btn-neutro" data-jlote="${bi}">Adicionar fotos em lote</button>
-  <small class="dica" style="display:block;margin-top:.5rem">Endereços relativos à raiz do site, como estão no ar (ex.: fotografia/retrato/22.jpg). O enquadramento fino por foto destas galerias fica para a Fase 3 (banco de mídia).</small>`;
+  <small class="dica" style="display:block;margin-top:.5rem">Endereços relativos à raiz do site, como estão no ar (ex.: fotografia/retrato/22.jpg). <strong>Enquadrar</strong> (Fase 3) ajusta o ponto focal, o zoom e o preto e branco de cada foto — o mesmo enquadramento dos campos de foto, agora dentro das galerias.</small>`;
 }
 const ROTULOS_BLOCO = { grade: 'Grade de fotos', galeria: 'Galeria', justa: 'Par justo', carrossel: 'Carrossel', mergulhe: 'Mergulhe (convite + fotos)', manifesto: 'Manifesto', fecho: 'Fecho', hero: 'Foto de abertura', citacaoFoto: 'Citação', html: 'Trecho preservado' };
 
@@ -1665,6 +2475,21 @@ function ligarEventosJonas() {
     });
   });
   corpo.querySelectorAll('[data-jop]').forEach(b => b.onclick = () => opEmLista(b.dataset.caminho, b.dataset.jop, Number(b.dataset.i)));
+  corpo.querySelectorAll('[data-jenq]').forEach(b => b.onclick = () => {
+    abrirCropCaminho(b.dataset.jenq, 'foto da galeria');
+  });
+  corpo.querySelectorAll('[data-banco-galeria]').forEach(b => b.onclick = () => {
+    const bi = Number(b.dataset.bancoGaleria);
+    abrirBancoMidia({
+      titulo: 'Banco de mídia — escolher para a galeria',
+      aoEscolher: (src) => {
+        const arr = [...(lerCaminho(estado(), `conteudo.blocos.${bi}.fotos`) || []),
+          { src, alt: '', largura: null, altura: null, razao: null, classeFigura: '', grupo: '', preguicosa: false }];
+        mudou(`conteudo.blocos.${bi}.fotos`, arr);
+        toast('Foto adicionada à galeria pelo banco.');
+      }
+    });
+  });
   corpo.querySelectorAll('[data-jadd]').forEach(b => b.onclick = () => {
     const fab = J_NOVOS[b.dataset.jadd]; if (!fab) return;
     const arr = [...(lerCaminho(estado(), b.dataset.caminho) || []), fab()];
@@ -1791,5 +2616,6 @@ aplicarTema();
 semearSeVazio();
 semearJonas();
 sincronizarAjustesModelos();
+sincronizarModelosDocumentos();
 sincronizarGlobais();
 renderPainel();

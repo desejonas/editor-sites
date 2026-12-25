@@ -87,6 +87,8 @@ export function estadoNovo(modeloId = 1) {
       botaoFlutuante: 'WhatsApp',
       linhaOnline: 'On-line para todo o Brasil'
     },
+    documentos: documentosNovos(),
+    midiaBanco: [],                   // registro do banco de mídia desta cliente (Fase 3)
     aprovacao: { status: 'aguardando', codigo: '' },   // aguardando | aprovado | alteracoes
     saude: { dominioConectado: false, https: false, ultimaPublicacao: null },
     criadoEm: new Date().toISOString(),
@@ -168,6 +170,50 @@ export function estadoDemoBeatriz() {
 
 export function nomeExibicao(estado) {
   return estado.ficha.nomeProfissional || estado.ficha.nomeCompleto || 'Novo site';
+}
+
+// ————————————————— Fase 3: documentos por cliente —————————————————
+// Os quatro documentos do serviço, cada um com a sua situação:
+// para-enviar | enviado | assinado | nao-se-aplica. As datas guardam
+// o dia (aaaa-mm-dd). `arquivo` é a versão assinada anexada por ele
+// ({ nome, tipo, tamanho, dados }) — mora SÓ no aparelho: ao publicar,
+// o intermediário recebe o estado sem os dados do arquivo (ver
+// estadoParaPublicar em intermediario.js), porque o estado.json
+// publicado é espelho público do site e contrato assinado não é
+// conteúdo de site.
+export const DOCUMENTOS_SERVICO = [
+  { id: 'material-explicativo', nome: 'Material Explicativo' },
+  { id: 'contrato', nome: 'Contrato' },
+  { id: 'roteiro-entrega', nome: 'Roteiro de Entrega' },
+  { id: 'ficha-campanha', nome: 'Ficha para a Campanha' }
+];
+
+export function documentoNovo() {
+  return { situacao: 'para-enviar', enviadoEm: '', assinadoEm: '', arquivo: null };
+}
+
+export function documentosNovos() {
+  const d = {};
+  for (const doc of DOCUMENTOS_SERVICO) d[doc.id] = documentoNovo();
+  return d;
+}
+
+// Estados antigos (anteriores à Fase 3) não têm a seção: a leitura
+// normaliza sem gravar nada — o campo nasce no estado na primeira
+// edição, como os públicos livres da v13.
+export function documentosDoEstado(estado) {
+  const salvos = (estado && estado.documentos) || {};
+  const saida = {};
+  for (const doc of DOCUMENTOS_SERVICO) {
+    saida[doc.id] = { ...documentoNovo(), ...(salvos[doc.id] || {}) };
+  }
+  return saida;
+}
+
+// Registro do banco de mídia da cliente (itens que ele adicionou ao
+// banco e ainda não estão em nenhum campo de foto). Normaliza igual.
+export function midiaBancoDoEstado(estado) {
+  return Array.isArray(estado && estado.midiaBanco) ? estado.midiaBanco : [];
 }
 
 // Lista pré-publicar (Inventário §1.11) — desde 2026-12-25 ela AVISA,

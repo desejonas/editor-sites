@@ -183,7 +183,12 @@ function figureFoto(f, grupoPadrao, edAttr) {
   const cls = 'foto-item' + (f.classeFigura ? ' ' + f.classeFigura : '');
   const wh = (f.largura ? ` width="${f.largura}"` : '') + (f.altura ? ` height="${f.altura}"` : '');
   const lazy = f.preguicosa ? ' loading="lazy"' : '';
-  return `<figure class="${cls}"${grupo ? ` data-grupo="${esc(grupo)}"` : ''}${estilo}${edAttr || ''}><img src="${esc(f.src)}" alt="${esc(f.alt)}"${wh} draggable="false"${lazy} decoding="async" /></figure>`;
+  // Enquadramento fino por foto (Fase 3): se a foto tiver foco/zoom/
+  // P&B definidos no editor, eles viram o estilo inline da imagem —
+  // o mesmo estiloFoco das fotos da página de Links. Sem esses
+  // campos, a saída é idêntica à de antes da Fase 3 (fidelidade da
+  // migração preservada: estiloFoco devolve '' no padrão).
+  return `<figure class="${cls}"${grupo ? ` data-grupo="${esc(grupo)}"` : ''}${estilo}${edAttr || ''}><img src="${esc(f.src)}" alt="${esc(f.alt)}"${wh} draggable="false"${lazy} decoding="async"${estiloFoco(f, 50)} /></figure>`;
 }
 
 function blocoFotosHTML(b, i, editor) {
@@ -201,7 +206,7 @@ function blocoFotosHTML(b, i, editor) {
     return `<section class="galeria"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
     ${figureFoto(grande, b.grupo)}
     <div class="galeria__minis">
-      ${fotos.map((f, j) => `<button class="galeria__mini${j === 0 ? ' galeria__mini--ativa' : ''}" type="button"${f.razao != null ? ` style="--r:${f.razao}"` : ''} aria-label="Foto ${j + 1} de ${fotos.length}"><img src="${esc(f.src)}" alt="${esc(f.alt)}"${f.largura ? ` width="${f.largura}"` : ''}${f.altura ? ` height="${f.altura}"` : ''} draggable="false" loading="lazy" decoding="async" /></button>`).join('\n      ')}
+      ${fotos.map((f, j) => `<button class="galeria__mini${j === 0 ? ' galeria__mini--ativa' : ''}" type="button"${f.razao != null ? ` style="--r:${f.razao}"` : ''} aria-label="Foto ${j + 1} de ${fotos.length}"><img src="${esc(f.src)}" alt="${esc(f.alt)}"${f.largura ? ` width="${f.largura}"` : ''}${f.altura ? ` height="${f.altura}"` : ''} draggable="false" loading="lazy" decoding="async"${estiloFoco(f, 50)} /></button>`).join('\n      ')}
     </div>
   </section>`;
   }

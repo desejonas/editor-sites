@@ -2,9 +2,9 @@
 
 Operação do editor: implantação, publicação, backups e manutenção.
 A especificação do que o editor cobre é o
-`../Inventário de Parâmetros do Editor.md`. Escopo desta fase: **Fase 1**
-(modelos de cliente). Fase 2 (páginas do Jonas) e Fase 3 (documentos)
-são construções seguintes, fora deste runbook por enquanto.
+`../Inventário de Parâmetros do Editor.md`. Fases 1, 2 e 3 entregues
+(modelos de cliente; páginas do Jonas; documentos, banco de mídia e
+arquivar de verdade).
 
 ## 1. Hospedar o editor (GitHub Pages)
 
@@ -61,11 +61,25 @@ foi aposentado em 2026-12-25.)
 conteúdo novo no projeto e publicar uma **nova versão da implantação**
 (Implantar → Gerenciar implantações → editar → Versão: "Nova versão").
 A URL `/exec` não muda. Sem nova versão, o código novo não entra no
-ar. A rodada v13 do editor (2026-12-25) acrescentou os tipos
-`ler-ajustes-modelos`/`gravar-ajustes-modelos` (documento de ajustes
-de modelo no repositório `studio-documentos`): enquanto a nova versão
-não for publicada, os Ajustes do modelo funcionam só localmente em
-cada aparelho — sem erro, só sem sincronizar.
+ar.
+
+**PENDENTE (2026-12-25) — a versão 4 do intermediário.** O `.gs` local
+já contém, numa versão só, TUDO o que falta entrar no ar:
+(1) `ler-ajustes-modelos`/`gravar-ajustes-modelos` (v13);
+(2) `ler-globais`/`gravar-globais` (Fase 2);
+(3) `publicar-pagina`/`ler-pagina-estado` (Fase 2);
+(4) `ler-modelos-documentos`/`gravar-modelos-documentos` (Fase 3);
+(5) `apagar-repo` (Fase 3, Bloco 4 — apagar o repositório de um site
+de cliente; exige que o token tenha permissão de apagar repositórios
+da organização);
+(6) `versao` (ping de versão do Bloco 4).
+**Falta só o Jonas publicar essa nova versão da implantação** — uma
+vez, cobrindo os seis conjuntos. Até lá: ajustes de modelo, globais e
+modelos de documentos funcionam só localmente em cada aparelho (sem
+erro, só sem sincronizar); "Apagar site publicado" fica desabilitado
+com o motivo; o rodapé do Painel mostra "Versão do intermediário não
+confirmada". Depois de publicar, o rodapé passa a "Intermediário
+atualizado" sozinho, na abertura seguinte.
 
 ### 2.1 Login do Studio (senha única, qualquer aparelho)
 
@@ -132,6 +146,29 @@ Tema do programa: Configurações → Aparência —
 **Escuro**; a escolha persiste por aparelho e o atalho **⌘⇧M** circula
 pelos três estados. O tema muda só a interface; a prévia mantém as
 cores reais de cada site.
+
+**Documentos (Fase 3).** Na ficha de cada cliente, a seção
+**Documentos** acompanha os quatro documentos do serviço (situação,
+datas, versão assinada anexada — **só neste aparelho**: ela nunca vai
+para o repositório público do site). Os textos-mestre se editam em
+Configurações → **Modelos de documentos** (blocos + campos variáveis
+como selos; histórico de versões; editar o mestre não toca em
+documento já enviado/assinado). Gerar = abrir o documento preenchido
+e imprimir/salvar em PDF pelo navegador.
+
+**Banco de mídia (Fase 3).** Botão na barra do editor: grade com
+busca, filtro e o lugar de uso de cada item. É uma visão sobre os
+estados + um registro de itens ainda não usados (na cliente, dentro
+do estado dela; nas páginas do Jonas, registro do programa neste
+aparelho). Excluir do banco nunca tira a foto de uma página.
+
+**Arquivar e apagar (Fase 3, Bloco 4).** **Arquivar** move o item
+para a área **Arquivados** do Painel (rascunho intacto, **Restaurar**
+a um toque). **Excluir deste aparelho** só existe nos Arquivados,
+digitando o nome — e não afeta o que está publicado. **Apagar site
+publicado** (só nos Arquivados de cliente) apaga o repositório via
+intermediário e tira o endereço do ar; fica desabilitado até a
+versão 4 do intermediário estar publicada (§2).
 
 ## 4. Backups (pedido do Jonas, 2026-12-24)
 

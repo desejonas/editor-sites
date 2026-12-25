@@ -21,8 +21,12 @@
  *                     adaptação à API configurada e devolve o texto.
  *                     Nunca publica, nunca muda layout.
  *
- * VERSÃO NOVA (Fase 2 do Studio, dez/2026) — UMA implantação cobre
- * tudo o que estava pendente:
+ * VERSÃO NOVA (versão 4 do intermediário — Fases 2 e 3 do Studio,
+ * dez/2026) — UMA implantação cobre TUDO o que está pendente:
+ *   tipos 'ler-ajustes-modelos' / 'gravar-ajustes-modelos' (v13) →
+ *                     os ajustes de modelo do editor (documento
+ *                     ajustes-modelos.json no repositório
+ *                     studio-documentos).
  *   tipos 'ler-globais' / 'gravar-globais' (Fase 2) → os elementos
  *                     globais das páginas do Jonas (menu, rodapé,
  *                     transições) como documento (globais.json) no
@@ -34,9 +38,24 @@
  *                     psicoterapia.html + psicoterapia.estado.json
  *                     ao lado). O Studio só chama por ordem expressa
  *                     do Jonas, caso a caso.
- *   (Os tipos 'ler-ajustes-modelos' / 'gravar-ajustes-modelos' da
- *   v13 do editor já estavam neste arquivo — esta implantação é a
- *   que os ativa de verdade no ar.)
+ *   tipos 'ler-modelos-documentos' / 'gravar-modelos-documentos'
+ *                     (Fase 3) → os modelos-mestre dos documentos do
+ *                     serviço (documento modelos-documentos.json no
+ *                     repositório studio-documentos).
+ *   tipo 'apagar-repo' (Fase 3, Bloco 4) → apaga o repositório de UM
+ *                     site de cliente na organização
+ *                     clientes-jonasaraujo (o endereço público sai do
+ *                     ar). Travas: nunca o repositório de documentos
+ *                     do Studio (studio-documentos) e nunca
+ *                     repositório fora da organização de clientes —
+ *                     os repositórios do dono nem são endereçáveis
+ *                     por este tipo.
+ *   tipo 'versao'     → ping de versão: responde a versão DESTE
+ *                     intermediário e os recursos que ele traz, para
+ *                     o Studio mostrar "Intermediário atualizado /
+ *                     desatualizado" no rodapé. (Implantação antiga
+ *                     nem conhece este tipo — o Studio trata como
+ *                     "não confirmado", sem alarme.)
  *
  * LOGIN DO STUDIO (usuário único: o Jonas, em qualquer aparelho):
  *   tipo 'login'             → confere a senha (hash SHA-256 com sal,
@@ -76,6 +95,12 @@
 
 var ORG = 'clientes-jonasaraujo';
 
+// Versão DESTE intermediário e os recursos que ele traz — é o que o
+// tipo 'versao' responde ao Studio. Subir a versão a cada leva nova
+// de tipos; o Studio compara com a esperada por ele.
+var VERSAO_INTERMEDIARIO = 4;
+var RECURSOS_INTERMEDIARIO = ['ajustes-modelos', 'globais', 'publicar-pagina', 'modelos-documentos', 'apagar-repo'];
+
 function props() { return PropertiesService.getScriptProperties(); }
 
 function doPost(e) {
@@ -106,6 +131,10 @@ function doPost(e) {
     if (d.tipo === 'gravar-globais') return saida(gravarGlobais(d));
     if (d.tipo === 'publicar-pagina') return saida(publicarPagina(d));
     if (d.tipo === 'ler-pagina-estado') return saida(lerPaginaEstado(d));
+    if (d.tipo === 'ler-modelos-documentos') return saida(lerModelosDocumentos());
+    if (d.tipo === 'gravar-modelos-documentos') return saida(gravarModelosDocumentos(d));
+    if (d.tipo === 'apagar-repo') return saida(apagarRepo(d));
+    if (d.tipo === 'versao') return saida({ ok: true, versao: VERSAO_INTERMEDIARIO, recursos: RECURSOS_INTERMEDIARIO });
     if (d.tipo === 'adaptar') return saida(adaptar(d));
     return saida({ ok: false, erro: 'Tipo desconhecido: ' + d.tipo });
   } catch (err) {
@@ -416,6 +445,57 @@ function lerPaginaEstado(d) {
   var arq = gh('get', '/repos/' + d.dono + '/' + d.repo + '/contents/' + caminhoEstadoDaPagina(d.caminho));
   var json = Utilities.newBlob(Utilities.base64Decode(arq.content)).getDataAsString();
   return { ok: true, estado: JSON.parse(json) };
+}
+
+// ————————————————— Modelos de documentos do serviço (Fase 3) —————————————————
+// Mesmo desenho dos ajustes de modelo e dos globais: um documento no
+// repositório de documentos do Studio.
+var ARQ_MODELOS_DOCUMENTOS = 'modelos-documentos.json';
+
+function lerModelosDocumentos() {
+  try {
+    var arq = gh('get', '/repos/' + ORG + '/' + REPO_DOCS + '/contents/' + ARQ_MODELOS_DOCUMENTOS);
+    var json = Utilities.newBlob(Utilities.base64Decode(arq.content)).getDataAsString();
+    return { ok: true, documento: JSON.parse(json) };
+  } catch (e) {
+    return { ok: true, documento: null };
+  }
+}
+
+function gravarModelosDocumentos(d) {
+  if (!d.documento) throw new Error('Falta o documento de modelos de documentos.');
+  try { gh('get', '/repos/' + ORG + '/' + REPO_DOCS); }
+  catch (e) {
+    gh('post', '/orgs/' + ORG + '/repos', {
+      name: REPO_DOCS, private: false, auto_init: true,
+      description: 'Documentos do Studio — Sites para Psicólogos'
+    });
+    Utilities.sleep(1500);
+  }
+  commitArquivo(REPO_DOCS, ARQ_MODELOS_DOCUMENTOS, JSON.stringify(d.documento, null, 2),
+    'Studio: modelos de documentos atualizados');
+  return { ok: true };
+}
+
+// ————————————————— Apagar site publicado (Fase 3, Bloco 4) —————————————————
+// Apaga o repositório de UM site de cliente — o endereço público sai
+// do ar. Travas, na ordem:
+//   1. o nome vem SEM dono/organização: o caminho é sempre montado
+//      com a ORG de clientes — repositório do dono (o site dele, o
+//      editor) nem é endereçável por este tipo;
+//   2. o repositório de documentos do Studio é recusado pelo nome;
+//   3. nome com barra ou vazio é recusado.
+// O token precisa de permissão de apagar repositórios da org; sem
+// ela, o GitHub responde erro e nada é apagado.
+function apagarRepo(d) {
+  if (!d.repo || typeof d.repo !== 'string' || /[\/\\]/.test(d.repo)) {
+    throw new Error('Nome de repositório inválido.');
+  }
+  if (d.repo === REPO_DOCS) {
+    throw new Error('Este é o repositório de documentos do Studio — ele nunca é apagado.');
+  }
+  gh('delete', '/repos/' + ORG + '/' + d.repo);
+  return { ok: true, repo: ORG + '/' + d.repo };
 }
 
 // ————————————————— IA opcional (só textos) —————————————————
