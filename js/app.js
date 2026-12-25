@@ -152,7 +152,7 @@ function renderPainel() {
         <span class="selo ${e.saude.https ? 'ok' : ''}">Saúde: ${e.saude.dominioConectado ? 'domínio ok' : 'domínio pendente'}${e.saude.https ? ' · HTTPS' : ''}</span>
       </div>
       <div class="acoes">
-        <button class="btn-laranja mini" data-acao="abrir">Abrir no editor</button>
+        <button class="btn-laranja" data-acao="abrir">Abrir no editor</button>
         <button class="btn-neutro" data-acao="exportar">Exportar estado</button>
         <button class="btn-neutro perigo" data-acao="arquivar">Arquivar</button>
       </div>`;
@@ -171,7 +171,7 @@ function renderPainel() {
     faixa.hidden = false;
     $('#faixa-texto').textContent = pendentes.join(' · ');
   } else faixa.hidden = true;
-  $('#modo-intermediario').textContent = 'Studio v10 · ' + (lerSessao()
+  $('#modo-intermediario').textContent = 'Studio v11 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
 }
@@ -311,11 +311,12 @@ function fotoCampo(slot, rotulo) {
   </div>`;
 }
 function grupo(titulo, corpoHTML, seloFixo) {
-  return `<div class="grupo"><button class="cab" type="button">${titulo}${seloFixo ? '<span class="fixo-selo">FIXO DO MODELO</span>' : ''}<span>›</span></button><div class="corpo">${corpoHTML}</div></div>`;
+  return `<div class="grupo"><button class="cab" type="button" aria-expanded="true">${titulo}${seloFixo ? '<span class="fixo-selo">FIXO DO MODELO</span>' : ''}<span>›</span></button><div class="corpo">${corpoHTML}</div></div>`;
 }
 
 function renderPainelLateral() {
   const corpo = $('#painel-corpo');
+  document.querySelectorAll('.painel-abas button').forEach(x => x.setAttribute('aria-selected', x.dataset.aba === abaAtual ? 'true' : 'false'));
   const trilhoNomes = { conteudo: 'Conteúdo', design: 'Design', ajustes: 'Seus ajustes' };
   const secaoNome = (SECOES.find(s => s.id === secaoAtual) || {}).nome || '';
   $('#painel-trilha').textContent = abaAtual === 'conteudo' ? secaoNome : trilhoNomes[abaAtual];
@@ -440,6 +441,7 @@ function ligarEventosPainel() {
   const corpo = $('#painel-corpo');
   corpo.querySelectorAll('.grupo > .cab').forEach(cab => cab.onclick = () => {
     const c = cab.nextElementSibling; c.style.display = c.style.display === 'none' ? '' : 'none';
+    cab.setAttribute('aria-expanded', c.style.display === 'none' ? 'false' : 'true');
   });
   corpo.querySelectorAll('[data-campo]').forEach(el => {
     el.addEventListener('input', () => {
@@ -619,7 +621,10 @@ function abrirModal(titulo, corpoHTML, botoes) {
   $('#modal-titulo').textContent = titulo;
   $('#modal-corpo').innerHTML = corpoHTML;
   const rod = $('#modal-rodape'); rod.innerHTML = '';
-  (botoes || [{ rotulo: 'Fechar', primario: true }]).forEach(b => {
+  // Sem botões por padrão: fechar é pelo × do cabeçalho. Um botão
+  // "Fechar" no rodapé duplicaria o × (auditoria de interface,
+  // achado do Jonas em 2026-12-25).
+  (botoes || []).forEach(b => {
     const btn = document.createElement('button');
     btn.className = b.primario ? 'btn-laranja' : 'btn-neutro';
     btn.textContent = b.rotulo;
@@ -629,9 +634,22 @@ function abrirModal(titulo, corpoHTML, botoes) {
     rod.appendChild(btn);
   });
   $('#modal').hidden = false;
+  // Foco vai para dentro do modal (primeiro campo, senão a ação
+  // primária, senão o ×) — teclado e leitor de tela não ficam fora.
+  const alvo = document.querySelector('#modal-corpo input, #modal-corpo select, #modal-corpo textarea, #modal-rodape .btn-laranja, #modal-fechar');
+  if (alvo) alvo.focus({ preventScroll: true });
 }
 function fecharModal() { $('#modal').hidden = true; }
 $('#modal-fechar').addEventListener('click', fecharModal);
+// Esc fecha o que estiver aberto por cima (modal, depois o
+// enquadramento) — liberdade de saída sem caçar o × com o mouse.
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape') return;
+  const crop = $('#crop');
+  if (crop && !crop.hidden) { crop.hidden = true; cropAtual = null; return; }
+  const modal = $('#modal');
+  if (modal && !modal.hidden) fecharModal();
+});
 
 // ————————————————— Publicar —————————————————
 function abrirPublicar() {
@@ -756,13 +774,13 @@ $('#btn-config').addEventListener('click', () => {
     <p style="margin:1.1rem 0 .5rem"><strong>Face ID / Touch ID neste aparelho</strong></p>
     <small class="dica" id="cfg-bio-estado">Verificando disponibilidade…</small>
     <div style="display:flex; gap:.6rem; margin-top:.6rem">
-      <button type="button" class="btn-fantasma" id="cfg-bio-ativar">Ativar neste aparelho</button>
-      <button type="button" class="btn-fantasma" id="cfg-bio-desativar">Desativar</button>
+      <button type="button" class="btn-fantasma" id="cfg-bio-ativar" hidden>Ativar neste aparelho</button>
+      <button type="button" class="btn-fantasma" id="cfg-bio-desativar" hidden>Desativar</button>
     </div>
     <small class="dica">Atalho deste aparelho: a biometria destrava a entrada sem digitar a senha. A senha continua existindo (é ela que vale em aparelho novo e na redefinição por e-mail). A opção precisa do endereço em HTTPS para funcionar.</small>
     <p style="margin:1.1rem 0 .5rem"><strong>Importar estado</strong></p>
     <label class="campo"><span>Arquivo estado.json de um site</span><input type="file" id="cfg-importar" accept="application/json"></label>`,
-    [{ rotulo: 'Fechar' }, {
+    [{
       rotulo: 'Salvar configurações', primario: true, acao: () => {
         const arq = $('#cfg-importar').files[0];
         if (arq) {
@@ -778,25 +796,43 @@ $('#btn-config').addEventListener('click', () => {
   document.querySelectorAll('[data-tema-op]').forEach(b =>
     b.addEventListener('click', () => definirTema(b.dataset.temaOp)));
   aplicarTema();
-  // Face ID / Touch ID — fiação dos botões da seção, na abertura do modal.
+  // Face ID / Touch ID — a seção mostra o ESTADO e só a ação
+  // relevante: indisponível = botão desabilitado com o motivo no
+  // texto de estado; ativo = só Desativar; não ativo = só Ativar.
+  // (Auditoria de interface, achado do Jonas em 2026-12-25: as ações
+  // apareciam como texto puro, sem cara de botão, e as duas juntas.)
   const bioEstado = document.getElementById('cfg-bio-estado');
-  if (bioEstado && window.StudioBio) {
+  const bioAtivar = document.getElementById('cfg-bio-ativar');
+  const bioDesativar = document.getElementById('cfg-bio-desativar');
+  function pintarBio() {
+    if (!bioEstado || !window.StudioBio) {
+      if (bioEstado) bioEstado.textContent = 'Indisponível neste aparelho.';
+      return;
+    }
     StudioBio.disponivel().then(function (d) {
-      bioEstado.textContent = !d
-        ? 'Indisponível aqui por enquanto: precisa do endereço em HTTPS e de Face ID/Touch ID ativo no aparelho.'
-        : (StudioBio.ativado() ? 'Ativado neste aparelho.' : 'Disponível, mas não ativado neste aparelho.');
-    });
-    document.getElementById('cfg-bio-ativar').addEventListener('click', async () => {
-      const r = await StudioBio.ativar();
-      if (r.ok) { bioEstado.textContent = 'Ativado neste aparelho.'; toast('Face ID / Touch ID ativado neste aparelho.'); }
-      else toast(r.erro || 'Não foi possível ativar.');
-    });
-    document.getElementById('cfg-bio-desativar').addEventListener('click', () => {
-      StudioBio.desativar();
-      bioEstado.textContent = 'Não ativado neste aparelho.';
-      toast('Face ID / Touch ID desativado neste aparelho.');
+      if (!d) {
+        bioEstado.textContent = 'Indisponível neste aparelho por enquanto: precisa do endereço em HTTPS e de Face ID/Touch ID ativo no aparelho.';
+        bioAtivar.hidden = false; bioAtivar.disabled = true;
+        bioDesativar.hidden = true;
+        return;
+      }
+      const ativo = StudioBio.ativado();
+      bioEstado.textContent = ativo ? 'Ativo neste aparelho.' : 'Disponível, mas não ativo neste aparelho.';
+      bioAtivar.hidden = ativo; bioAtivar.disabled = false;
+      bioDesativar.hidden = !ativo; bioDesativar.disabled = false;
     });
   }
+  if (bioAtivar) bioAtivar.addEventListener('click', async () => {
+    const r = await StudioBio.ativar();
+    if (r.ok) { pintarBio(); toast('Face ID / Touch ID ativado neste aparelho.'); }
+    else toast(r.erro || 'Não foi possível ativar.');
+  });
+  if (bioDesativar) bioDesativar.addEventListener('click', () => {
+    StudioBio.desativar();
+    pintarBio();
+    toast('Face ID / Touch ID desativado neste aparelho.');
+  });
+  pintarBio();
 });
 
 // ————————————————— Início —————————————————

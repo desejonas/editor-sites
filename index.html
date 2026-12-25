@@ -114,9 +114,9 @@
     <!-- Painel direito em abas -->
     <aside class="painel" id="painel">
       <div class="painel-abas" role="tablist">
-        <button data-aba="conteudo" class="ativo">Conteúdo</button>
-        <button data-aba="design">Design</button>
-        <button data-aba="ajustes">Seus ajustes</button>
+        <button data-aba="conteudo" class="ativo" role="tab" aria-selected="true">Conteúdo</button>
+        <button data-aba="design" role="tab" aria-selected="false">Design</button>
+        <button data-aba="ajustes" role="tab" aria-selected="false">Seus ajustes</button>
       </div>
       <div class="painel-trilha" id="painel-trilha"></div>
       <div class="painel-corpo" id="painel-corpo"></div>
@@ -160,7 +160,7 @@
 <!-- ══════════ MODAL genérico ══════════ -->
 <div id="modal" hidden>
   <div class="modal-caixa">
-    <header><strong id="modal-titulo"></strong><button class="btn-icone" id="modal-fechar">✕</button></header>
+    <header><strong id="modal-titulo"></strong><button type="button" class="btn-icone" id="modal-fechar" aria-label="Fechar">✕</button></header>
     <div class="modal-corpo" id="modal-corpo"></div>
     <footer id="modal-rodape"></footer>
   </div>
