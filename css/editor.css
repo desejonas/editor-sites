@@ -56,6 +56,11 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .btn-neutro{background:var(--superficie2); border:1px solid var(--linha); padding:.5rem 1rem; border-radius:999px; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
 .btn-fantasma{background:var(--superficie2); border:1px solid var(--linha); padding:.5rem 1rem; border-radius:999px; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
 .btn-fantasma:disabled{opacity:.45; cursor:not-allowed}
+/* Bloquear é ação rara e de segurança: botão quieto — sem fundo
+   nem borda até o hover, com cadeado — no extremo do grupo de
+   ações do Painel, sem competir com as ações de trabalho (v16). */
+.btn-bloquear{background:transparent; border-color:transparent; color:var(--suave); gap:.5rem; margin-left:.5rem}
+.btn-bloquear:hover{background:var(--superficie2); border-color:var(--linha); color:var(--texto)}
 .btn-icone{width:2.75rem; height:2.75rem; border-radius:8px; font-size:1.05rem}
 .btn-icone:hover{background:var(--superficie2)}
 .btn-icone:disabled{opacity:.35; cursor:not-allowed}
@@ -63,11 +68,15 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 
 /* ——— Painel ——— */
 #view-painel{max-width:1060px; margin:0 auto; padding:2.25rem 1.5rem 3rem}
-.topo-painel{display:flex; justify-content:space-between; gap:1.5rem; align-items:flex-start; flex-wrap:wrap}
+/* Duas zonas na mesma faixa (v16): identidade à esquerda, ações à
+   direita alinhadas ao centro do bloco — antes o grupo de ações
+   quebrava para uma fileira própria sob a tagline em qualquer
+   largura, e o cabeçalho ocupava altura sem usar a largura. */
+.topo-painel{display:flex; justify-content:space-between; gap:2rem; align-items:center}
 .sobretitulo{color:var(--destaque); font-size:.75rem; letter-spacing:.16em; text-transform:uppercase; font-weight:700}
 .topo-painel h1{font-size:2.1rem; margin:.25rem 0 .5rem}
 .sub{color:var(--suave); max-width:520px; line-height:1.5}
-.topo-acoes{display:flex; gap:.5rem}
+.topo-acoes{display:flex; gap:.5rem; align-items:center; flex:none}
 .faixa-precisa{margin-top:1.5rem; background:var(--superficie); border:1px solid var(--linha); border-left:4px solid var(--destaque); border-radius:var(--raio); padding:1rem 1rem; display:flex; gap:1rem; align-items:baseline; flex-wrap:wrap}
 .faixa-precisa span{color:var(--suave)}
 .titulo-secao{margin:2rem 0 1rem; font-size:1.15rem}
@@ -220,6 +229,20 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
   .canvas-wrap{padding:.5rem}
 }
 
+/* Cabeçalho do Painel: empilha quando as duas zonas já não cabem
+   na mesma faixa (a coluna mede 1060px e o grupo de ações, ~570px —
+   abaixo de ~940px a identidade ficaria espremida); a 720px, a
+   ação primária ganha a largura cheia e as demais dividem a linha. */
+@media (max-width:940px){
+  .topo-painel{flex-direction:column; align-items:stretch; gap:1rem}
+  .topo-acoes{flex-wrap:wrap}
+}
+@media (max-width:720px){
+  .topo-acoes #btn-novo-site{flex:1 1 100%}
+  .topo-acoes .btn-neutro{flex:1 1 auto}
+  .topo-acoes .btn-bloquear{flex:1 1 auto; margin-left:0}
+}
+
 /* ——— Tela de senha ——— */
 body.bloqueado{overflow:hidden}
 body.bloqueado #view-painel, body.bloqueado #view-editor{visibility:hidden}
@@ -244,7 +267,6 @@ body{touch-action:manipulation; overflow-x:clip}
 /* Nada sai do quadro (prints do Jonas, 2026-12-24): linhas de botões
    quebram em vez de empurrar a tela; a página nunca rola pros lados. */
 html{overflow-x:clip}
-.topo-acoes{flex-wrap:wrap}
 .cartao-site .acoes{flex-wrap:wrap}
 .btn-laranja, .btn-neutro, .btn-fantasma{white-space:nowrap}
 .lista-sites{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}

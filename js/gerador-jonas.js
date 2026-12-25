@@ -28,6 +28,25 @@ const SCRIPT_FUNDO_LENTE = "<script>\n    (function () {\n      var d = document
 export function prefixoPagina(estado) {
   return estado.pagina.profundidade > 0 ? '../' : './';
 }
+
+// Diretório da página NO AR — usado SÓ como <base> da prévia.
+// A prévia é um iframe srcdoc: a base de um documento srcdoc é o
+// endereço de quem o embute (o Studio), não o da página. Sem <base>,
+// os caminhos relativos da página (./assets/…, ../assets/…, fotos)
+// resolviam para o domínio do Studio, davam 404, e o CSS/JS do site
+// nunca carregava — a prévia saía sem estilo nenhum (menu de links
+// azuis sublinhados e empilhados), diferente da página real (defeito
+// visto pelo Jonas em print, 2026-12-25). Com o <base> apontando
+// para o diretório da página no jonasaraujo.com, tudo resolve como
+// no ar. O HTML de publicação NÃO ganha <base>: lá os relativos já
+// resolvem certo, porque a página mora no endereço dela.
+export function basePrevia(estado) {
+  const url = String((estado.pagina && estado.pagina.url) || 'https://jonasaraujo.com/');
+  const m = url.match(/^https?:\/\/[^/]+/);
+  const origem = m ? m[0] : 'https://jonasaraujo.com';
+  const dir = String(estado.pagina.caminho || '').replace(/[^/]*$/, '');
+  return origem + '/' + dir;
+}
 function hrefAncora(estado, ancora) {
   // Na página inicial as âncoras são locais (#topo); nas outras, voltam
   // para a inicial (./#topo, ../#topo) — como nas páginas vivas.
@@ -151,10 +170,10 @@ function scriptsHead(estado) {
   return SCRIPT_TEMA + '\n  ' + SCRIPT_TOPO;
 }
 
-function headPadraoHTML(estado) {
+function headPadraoHTML(estado, editor) {
   const c = estado.cabeca, p = prefixoPagina(estado);
   const ogTitulo = c.ogTitulo || c.tituloAba;
-  return `<head>
+  return `<head>${editor ? `\n  <base href="${basePrevia(estado)}">` : ''}
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>${esc(c.tituloAba)}</title>
@@ -560,9 +579,9 @@ function corpoCampanha(e, editor) {
   </section>`;
 }
 
-function headCampanhaHTML(e) {
+function headCampanhaHTML(e, editor) {
   const c = e.cabeca;
-  return `<head>
+  return `<head>${editor ? `\n<base href="${basePrevia(e)}">` : ''}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
@@ -632,7 +651,7 @@ export function gerarPaginaJonasHTML(estado, globais, opcoes = {}) {
     return `<!DOCTYPE html>
 ${selo}
 <html lang="pt-BR">
-${headCampanhaHTML(estado)}
+${headCampanhaHTML(estado, editor)}
 <body>
 <main>
   ${corpoCampanha(estado, editor)}
@@ -659,7 +678,7 @@ ${scripts}${editor ? ponteEditor() : ''}
   return `<!doctype html>
 ${selo}
 <html lang="pt-BR">
-${headPadraoHTML(estado)}
+${headPadraoHTML(estado, editor)}
 <body>
   ${cabecalho}
   <main>

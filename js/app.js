@@ -400,7 +400,15 @@ function renderPainel() {
   const listaJ0 = $('#lista-jonas'); if (listaJ0) listaJ0.innerHTML = '';
   const listaArq = $('#lista-arquivados'); if (listaArq) listaArq.innerHTML = '';
   let arquivados = 0;
-  let pendentes = [];
+  // Pendências agrupadas por página/site (v16): uma entrada por
+  // item, com as pendências dele juntas. Antes era uma lista plana
+  // e a mesma página se repetia uma vez por pendência na faixa
+  // "Precisa de você" (achado do Jonas em print, 2026-12-25).
+  const pendentes = new Map();
+  const anotarPendencia = (nome, texto) => {
+    if (!pendentes.has(nome)) pendentes.set(nome, []);
+    pendentes.get(nome).push(texto);
+  };
   idx.forEach(id => {
     const reg = carregarRegistro(id); if (!reg) return;
     const e = reg.rascunho;
@@ -435,8 +443,8 @@ function renderPainel() {
     if (ehJonas(e)) {
       // Cartão de página do próprio Jonas (Fase 2): grupo separado,
       // sem modelo/cliente — é o jonasaraujo.com migrado do ar.
-      if (!e.cabeca.ogImagem) pendentes.push(`${nomePaginaJonas(e)}: falta a imagem de compartilhamento`);
-      if (!e.cabeca.descricao) pendentes.push(`${nomePaginaJonas(e)}: falta a descrição (meta)`);
+      if (!e.cabeca.ogImagem) anotarPendencia(nomePaginaJonas(e), 'falta a imagem de compartilhamento');
+      if (!e.cabeca.descricao) anotarPendencia(nomePaginaJonas(e), 'falta a descrição (meta)');
       const cardJ = document.createElement('article');
       cardJ.className = 'cartao-site';
       cardJ.innerHTML = `
@@ -461,9 +469,9 @@ function renderPainel() {
     const M = modeloPorId(e.modelo);
     const publicado = !!reg.publicado;
     const alterado = publicado && JSON.stringify(reg.rascunho) !== JSON.stringify(reg.publicado);
-    if (e.aprovacao.status === 'aguardando' && publicado) pendentes.push(`${nomeExibicao(e)}: aprovação da cliente aguardando`);
-    if (e.aprovacao.status === 'alteracoes') pendentes.push(`${nomeExibicao(e)}: cliente pediu alterações`);
-    if (!e.fotos.og.src) pendentes.push(`${nomeExibicao(e)}: falta a imagem de compartilhamento`);
+    if (e.aprovacao.status === 'aguardando' && publicado) anotarPendencia(nomeExibicao(e), 'aprovação da cliente aguardando');
+    if (e.aprovacao.status === 'alteracoes') anotarPendencia(nomeExibicao(e), 'cliente pediu alterações');
+    if (!e.fotos.og.src) anotarPendencia(nomeExibicao(e), 'falta a imagem de compartilhamento');
     const card = document.createElement('article');
     card.className = 'cartao-site';
     card.innerHTML = `
@@ -486,9 +494,16 @@ function renderPainel() {
     lista.appendChild(card);
   });
   const faixa = $('#faixa-precisa');
-  if (pendentes.length) {
+  if (pendentes.size) {
     faixa.hidden = false;
-    $('#faixa-texto').textContent = pendentes.join(' · ');
+    // As pendências do mesmo item viram uma frase só — "falta X e
+    // Y": quando a frase já abriu com "falta", o segundo cai.
+    const frasePendencias = itens => {
+      const partes = itens.map((t, i) => (i > 0 && itens[0].startsWith('falta ') && t.startsWith('falta ')) ? t.slice('falta '.length) : t);
+      return partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + ' e ' + partes[partes.length - 1];
+    };
+    $('#faixa-texto').textContent = [...pendentes.entries()]
+      .map(([nome, itens]) => `${nome} — ${frasePendencias(itens)}`).join(' · ');
   } else faixa.hidden = true;
   const titArq = $('#titulo-arquivados'), subArq = $('#sub-arquivados');
   if (titArq) titArq.hidden = arquivados === 0;
@@ -1123,8 +1138,7 @@ $('#doced-historico').addEventListener('click', () => {
   const hist = [...(m.historico || [])].reverse();
   abrirModal('Histórico do modelo — ' + m.nome, `
     <p style="margin-bottom:.75rem">Cada “Salvar nova versão” guarda a anterior aqui. Restaurar traz a versão escolhida para a edição — ela só vira a versão do modelo quando você salvar de novo.</p>
-    ${hist.length ? hist.map((h, i) => `<div class="check"><span>🕘</span><span>${new Date(h.em).toLocaleString('pt-BR')} · ${h.blocos.length} blocos<br><button type="button" class="btn-neutro mini" data-hist-restaurar="${(m.historico.length - 1) - i}" style="margin-top:.35rem">Restaurar esta versão na edição</button></span></div>`).join('') : '<p class="meta">Nenhuma versão anterior ainda — a primeira nasce no primeiro “Salvar nova versão”.</p>'}`,
-    [{ rotulo: 'Fechar', primario: true }]);
+    ${hist.length ? hist.map((h, i) => `<div class="check"><span>🕘</span><span>${new Date(h.em).toLocaleString('pt-BR')} · ${h.blocos.length} blocos<br><button type="button" class="btn-neutro mini" data-hist-restaurar="${(m.historico.length - 1) - i}" style="margin-top:.35rem">Restaurar esta versão na edição</button></span></div>`).join('') : '<p class="meta">Nenhuma versão anterior ainda — a primeira nasce no primeiro “Salvar nova versão”.</p>'}`);
   document.querySelectorAll('[data-hist-restaurar]').forEach(b => b.onclick = () => {
     const versao = modelosDocumentos.modelos[docEd.docId].historico[Number(b.dataset.histRestaurar)];
     if (!versao) return;
@@ -1853,8 +1867,7 @@ function abrirAjustesModelo() {
     <p style="margin:.75rem 0 .25rem"><strong>Cores do modelo</strong></p>
     ${corAjm('papel', 'Papel')}${corAjm('tinta', 'Tinta')}${corAjm('suave', 'Suave')}${corAjm('linha', 'Linha')}${corAjm('destaque', 'Destaque')}${corAjm('cartao', 'Cartão')}
     <p style="margin:.75rem 0 0"><strong>Par tipográfico do modelo:</strong> títulos em ${nomeFonte(base.fonteTitulo)}, texto em ${nomeFonte(base.fonteTexto)} <span style="color:var(--suave)">(identidade do preset — trocar o par de um site específico é em Seus ajustes).</span></p>
-    <p style="margin-top:1rem"><button type="button" class="btn-neutro" data-ajm-restaurar>Restaurar o modelo (voltar ao preset)</button></p>`,
-    [{ rotulo: 'Fechar', primario: true }]);
+    <p style="margin-top:1rem"><button type="button" class="btn-neutro" data-ajm-restaurar>Restaurar o modelo (voltar ao preset)</button></p>`);
   const aplicar = () => { salvarAjustesModelos(); renderPreview(true); renderPainelLateral(); };
   document.querySelectorAll('[data-ajm]').forEach(el => el.addEventListener('change', () => {
     const reg = { ...(ajustesModelos.modelos[base.id] || {}) };
@@ -2559,8 +2572,7 @@ function abrirGlobais() {
     <p style="margin:1rem 0 .25rem"><strong>Transições entre frentes</strong> (parâmetro global único)</p>
     <label class="campo"><span>Transições ativas</span><select data-gcampo="transicoes.ativa"><option value="true" ${g.transicoes.ativa ? 'selected' : ''}>Ligadas</option><option value="false" ${!g.transicoes.ativa ? 'selected' : ''}>Desligadas</option></select></label>
     ${gcampo('transicoes.duracaoMs', 'Duração (ms)', 'numero')}
-    <small class="dica" style="display:block">${escHTML(g.transicoes.nota || '')}</small>`,
-    [{ rotulo: 'Fechar', primario: true }]);
+    <small class="dica" style="display:block">${escHTML(g.transicoes.nota || '')}</small>`);
   document.querySelectorAll('[data-gcampo]').forEach(el => {
     el.addEventListener('change', () => {
       let v = el.value;
@@ -2600,7 +2612,7 @@ function abrirPublicarJonas() {
     <p style="margin-bottom:.75rem">Como funcionaria: o Studio gera a página a partir deste estado e o intermediário faz <strong>dois commits</strong> no seu repositório — <strong>${escHTML(e.pagina.caminho)}</strong> (a página) e <strong>${escHTML(caminhoEstado)}</strong> (o estado, ao lado dela, como espelho). O GitHub Pages serve a página nova em ~1–2 min.</p>
     ${itens.map(i => `<div class="check ${i.ok ? 'ok' : 'aviso'}"><span>${i.ok ? '✅' : '⚠️'}</span><span>${i.rotulo}${i.ok ? '' : `<br><small class="check-dica">${i.dica}</small>`}</span></div>`).join('')}
     <p class="pub-avisos" style="margin-top:.75rem">O botão de confirmar está <strong>desabilitado de propósito</strong>: ativar a publicação das suas páginas exige a sua ordem expressa, caso a caso — e a versão nova do intermediário publicada por você (a que traz o tipo “publicar-pagina”). Até lá, editar aqui não toca em nada no ar.</p>`,
-    [{ rotulo: 'Entendi' }, {
+    [{
       rotulo: 'Publicar esta página', primario: true, desabilitado: true
     }]);
 }
