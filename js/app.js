@@ -1,7 +1,7 @@
 // Studio — aplicação (Fase 1).
 // Sem IA no uso: tudo aqui é código determinístico sobre o arquivo de
 // estado. A prévia é o HTML gerado pelo mesmo gerador da publicação.
-import { MODELOS, modeloPorId, CLIMAS, PUBLICOS } from './presets.js';
+import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO } from './presets.js';
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
 import { publicarSite, repoDoSite, lerSessao } from './intermediario.js';
@@ -171,7 +171,7 @@ function renderPainel() {
     faixa.hidden = false;
     $('#faixa-texto').textContent = pendentes.join(' · ');
   } else faixa.hidden = true;
-  $('#modo-intermediario').textContent = 'Studio v11 · ' + (lerSessao()
+  $('#modo-intermediario').textContent = 'Studio v12 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
 }
@@ -246,9 +246,16 @@ function renderPreview(imediato) {
 }
 
 // ——— Histórico (desfazer/refazer) + salvamento automático ———
+// O estado de salvamento aparece em DOIS lugares com o mesmo texto:
+// a barra do editor (desktop) e a barra inferior (mobile) — no celular
+// ele não pode sumir (Nielsen 1: estado do sistema sempre visível).
+function pintarSalvamento(texto) {
+  const barra = $('#salvamento'); if (barra) barra.textContent = texto;
+  const nav = $('#salvamento-mobile'); if (nav) nav.textContent = texto;
+}
 function commit() {
   clearTimeout(timerCommit);
-  $('#salvamento').textContent = 'Salvando…';
+  pintarSalvamento('Salvando…');
   timerCommit = setTimeout(() => {
     const reg = atual.reg;
     reg.historico = reg.historico.slice(0, reg.histIdx + 1);
@@ -257,7 +264,7 @@ function commit() {
     reg.histIdx = reg.historico.length - 1;
     reg.rascunho.atualizadoEm = new Date().toISOString();
     salvarRegistro(atual.id, reg);
-    $('#salvamento').textContent = 'Rascunho salvo · ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    pintarSalvamento('Rascunho salvo · ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
     atualizarBotoesHistorico(); renderBarra();
   }, 500);
 }
@@ -280,7 +287,7 @@ function refazer() {
 }
 function depoisDeTrocarEstado(msg) {
   renderTrilho(); renderBarra(); renderPainelLateral(); renderPreview(true); atualizarBotoesHistorico();
-  $('#salvamento').textContent = msg + ' · rascunho salvo';
+  pintarSalvamento(msg + ' · rascunho salvo');
 }
 
 function mudou(caminho, valor, semPreview) {
@@ -549,6 +556,25 @@ function trocarFoto(slot) {
 }
 
 let cropAtual = null; // { slot, aparelho, foco, zoom, pb }
+// O palco do enquadramento tem a FORMA REAL do slot no site gerado
+// (a mesma proporção que o gerador usa), não um 4:3,2 fixo: o que se
+// enquadra aqui é exatamente o que a cliente vai ver. As proporções
+// vêm das mesmas fontes do gerador: ALTURAS_FOTO (foto principal,
+// com o override de altura do mobile), 4/5 → 4/3.4 (foto da seção,
+// desktop → mobile), 4/3 (fotos do espaço) e 1/1 (compartilhamento).
+function proporcaoDoSlot(slot, ap) {
+  const e = estado();
+  if (slot === 'og') return '1 / 1';
+  if (slot === 'espaco1' || slot === 'espaco2') return '4 / 3';
+  if (slot === 'sobre') return ap === 'mobile' ? '4 / 3.4' : '4 / 5';
+  const mob = (e.aparelho && e.aparelho.mobile) || {};
+  const chave = ap === 'mobile' && mob.alturaFoto ? mob.alturaFoto : e.design.alturaFoto;
+  return (ALTURAS_FOTO[chave] || ALTURAS_FOTO.padrao).replace('/', ' / ');
+}
+function aplicarProporcaoPalco() {
+  if (!cropAtual) return;
+  $('#crop-palco').style.aspectRatio = proporcaoDoSlot(cropAtual.slot, cropAtual.aparelho);
+}
 function abrirCrop(slot) {
   const foto = estado().fotos[slot];
   if (!foto.src) { toast('Troque a foto primeiro — o enquadramento precisa da imagem.'); return; }
@@ -558,6 +584,7 @@ function abrirCrop(slot) {
   $('#crop-zoom').value = cropAtual.zoom;
   $('#crop-pb').checked = cropAtual.pb;
   $('#crop').hidden = false;
+  aplicarProporcaoPalco();
   aplicarCropPreview();
   ligarCropGestos();
 }
@@ -602,6 +629,7 @@ function alternarCropAparelho(ap) {
   cropAtual.aparelho = ap;
   $('#crop-ap-desktop').classList.toggle('ativo', ap === 'desktop');
   $('#crop-ap-mobile').classList.toggle('ativo', ap === 'mobile');
+  aplicarProporcaoPalco();
   aplicarCropPreview();
 }
 $('#crop-cancelar').addEventListener('click', () => { $('#crop').hidden = true; cropAtual = null; });
@@ -768,7 +796,7 @@ $('#btn-config').addEventListener('click', () => {
       <button type="button" data-tema-op="claro">Claro</button>
       <button type="button" data-tema-op="escuro">Escuro</button>
     </div>
-    <small class="dica" style="display:block;margin-top:.5rem">Automático acompanha o tema do sistema deste aparelho — inclusive se ele virar com o Studio aberto. A escolha vale só para a interface do programa: a prévia continua mostrando as cores reais de cada site. Atalho: ⌘⇧M troca o tema de qualquer tela.</small>
+    <small class="dica" style="display:block;margin-top:.5rem">Automático acompanha o tema do sistema deste aparelho — inclusive se ele virar com o Studio aberto. A escolha vale só para a interface do programa: a prévia continua mostrando as cores reais de cada site. Atalho: ⌘⇧M troca o tema de qualquer tela. <strong>Tema e Face ID valem na hora</strong> — não existe um botão de salvar neste modal: o que você escolhe aqui já está valendo.</small>
     <p style="margin:1.1rem 0 .8rem"><strong>Acesso</strong></p>
     <small class="dica">O Studio fala com o intermediário pela sua sessão — não há nada para configurar por aparelho. Aparelho novo: é só abrir o Studio e entrar com a sua senha. Troca de senha: pelo “Esqueci a senha” na tela de entrada (o link vai para o seu e-mail).</small>
     <p style="margin:1.1rem 0 .5rem"><strong>Face ID / Touch ID neste aparelho</strong></p>
@@ -779,23 +807,34 @@ $('#btn-config').addEventListener('click', () => {
     </div>
     <small class="dica">Atalho deste aparelho: a biometria destrava a entrada sem digitar a senha. A senha continua existindo (é ela que vale em aparelho novo e na redefinição por e-mail). A opção precisa do endereço em HTTPS para funcionar.</small>
     <p style="margin:1.1rem 0 .5rem"><strong>Importar estado</strong></p>
-    <label class="campo"><span>Arquivo estado.json de um site</span><input type="file" id="cfg-importar" accept="application/json"></label>`,
-    [{
-      rotulo: 'Salvar configurações', primario: true, acao: () => {
-        const arq = $('#cfg-importar').files[0];
-        if (arq) {
-          arq.text().then(t => {
-            const e = JSON.parse(t);
-            salvarRegistro(e.id, { rascunho: e, publicado: null, historico: [], histIdx: -1 });
-            renderPainel(); toast('Estado importado: ' + nomeExibicao(e));
-          });
-        } else renderPainel();
-      }
-    }]);
+    <label class="campo"><span>Arquivo estado.json de um site</span><input type="file" id="cfg-importar" accept="application/json"></label>
+    <button type="button" class="btn-laranja" id="cfg-importar-btn">Importar estado</button>
+    <small class="dica" style="display:block;margin-top:.5rem">A importação acontece ao tocar no botão: o site entra na lista do Painel como rascunho.</small>`);
   // Aparência — fiação do controle segmentado de tema.
   document.querySelectorAll('[data-tema-op]').forEach(b =>
     b.addEventListener('click', () => definirTema(b.dataset.temaOp)));
   aplicarTema();
+  // Importar estado — botão próprio, junto ao campo de arquivo, e a
+  // importação acontece no toque dele. O antigo "Salvar
+  // configurações" foi aposentado (auditoria de interface, v12):
+  // ele prometia um salvamento que não existia — tema e Face ID já
+  // valiam na hora — e na prática só executava esta importação.
+  const impBtn = document.getElementById('cfg-importar-btn');
+  if (impBtn) impBtn.addEventListener('click', () => {
+    const arq = document.getElementById('cfg-importar').files[0];
+    if (!arq) { toast('Escolha primeiro o arquivo estado.json.'); return; }
+    arq.text().then(t => {
+      try {
+        const e = JSON.parse(t);
+        if (!e || !e.id) throw new Error('sem id');
+        salvarRegistro(e.id, { rascunho: e, publicado: null, historico: [], histIdx: -1 });
+        fecharModal(); renderPainel();
+        toast('Estado importado: ' + nomeExibicao(e));
+      } catch (err) {
+        toast('Não consegui importar: o arquivo não parece um estado.json válido do Studio.');
+      }
+    }).catch(() => toast('Não consegui ler esse arquivo. Tente de novo.'));
+  });
   // Face ID / Touch ID — a seção mostra o ESTADO e só a ação
   // relevante: indisponível = botão desabilitado com o motivo no
   // texto de estado; ativo = só Desativar; não ativo = só Ativar.

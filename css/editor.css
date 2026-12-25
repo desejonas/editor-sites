@@ -29,105 +29,125 @@ html[data-tema="claro"] .modal-corpo .pub-bloqueios{color:#c22f27}
 html,body{height:100%}
 body{background:var(--fundo); color:var(--texto); font-family:"DM Sans",system-ui,sans-serif; font-size:15px}
 button{font:inherit; color:inherit; background:none; border:none; cursor:pointer}
-input,select,textarea{font:inherit; color:var(--texto); background:var(--superficie2); border:1px solid var(--linha); border-radius:8px; padding:.55rem .7rem; width:100%}
+input,select,textarea{font:inherit; color:var(--texto); background:var(--superficie2); border:1px solid var(--linha); border-radius:8px; padding:.5rem .75rem; width:100%}
 input,select,textarea{font-size:16px}
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select{min-height:44px}
-input[type="color"]{padding:.2rem; height:2.4rem}
+input[type="color"]{padding:.25rem; height:2.5rem}
 input[type="checkbox"]{width:auto}
 textarea{min-height:5.2rem; resize:vertical; line-height:1.5}
-label.campo{display:block; margin-bottom:.9rem}
-label.campo>span{display:block; font-size:.8rem; color:var(--suave); margin-bottom:.35rem}
-small.dica{display:block; color:var(--suave); font-size:.78rem; margin-top:.3rem; line-height:1.45}
+label.campo{display:block; margin-bottom:1rem}
+label.campo>span{display:block; font-size:.8rem; color:var(--suave); margin-bottom:.25rem}
+small.dica{display:block; color:var(--suave); font-size:.78rem; margin-top:.25rem; line-height:1.45}
 
-.btn-laranja{background:var(--destaque); color:var(--destaque-texto); font-weight:700; padding:.6rem 1.15rem; border-radius:999px; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
+/* Guarda de quebra de texto (auditoria de interface, v12 — achado do
+   Jonas num print do Painel: a tagline sob o "Studio" quebrava e
+   deixava o "IA." sozinho na última linha). Duas propriedades feitas
+   exatamente para isso: balance equilibra as linhas de títulos,
+   taglines e textos curtos de destaque; pretty evita palavra viúva
+   e quebra ruim em parágrafos e textos corridos. Onde o navegador
+   não suporta, a quebra volta ao normal — nada quebra por causa
+   da guarda. Vale para a interface do programa (a prévia dos sites
+   é documento gerado à parte, com o CSS de cada modelo). */
+h1,h2,h3,.sub,.crop-dica,#toast{text-wrap:balance}
+p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p,.modal-corpo .check>span,.linha .rotulo,.barra-site small,.painel-trilha{text-wrap:pretty}
+
+.btn-laranja{background:var(--destaque); color:var(--destaque-texto); font-weight:700; padding:.5rem 1.25rem; border-radius:999px; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
 .btn-laranja:disabled{opacity:.45; cursor:not-allowed}
-.btn-neutro{background:var(--superficie2); border:1px solid var(--linha); padding:.6rem 1rem; border-radius:999px; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
-.btn-fantasma{background:var(--superficie2); border:1px solid var(--linha); padding:.6rem 1rem; border-radius:999px; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
+.btn-neutro{background:var(--superficie2); border:1px solid var(--linha); padding:.5rem 1rem; border-radius:999px; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
+.btn-fantasma{background:var(--superficie2); border:1px solid var(--linha); padding:.5rem 1rem; border-radius:999px; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
 .btn-fantasma:disabled{opacity:.45; cursor:not-allowed}
 .btn-icone{width:2.75rem; height:2.75rem; border-radius:8px; font-size:1.05rem}
 .btn-icone:hover{background:var(--superficie2)}
 .btn-icone:disabled{opacity:.35; cursor:not-allowed}
-.btn-barra{padding:.5rem .8rem; border-radius:8px; background:var(--superficie2); border:1px solid var(--linha); white-space:nowrap; min-height:44px; display:inline-flex; align-items:center}
+.btn-barra{padding:.5rem .75rem; border-radius:8px; background:var(--superficie2); border:1px solid var(--linha); white-space:nowrap; min-height:44px; display:inline-flex; align-items:center}
 
 /* ——— Painel ——— */
-#view-painel{max-width:1060px; margin:0 auto; padding:2.2rem 1.4rem 3rem}
+#view-painel{max-width:1060px; margin:0 auto; padding:2.25rem 1.5rem 3rem}
 .topo-painel{display:flex; justify-content:space-between; gap:1.5rem; align-items:flex-start; flex-wrap:wrap}
 .sobretitulo{color:var(--destaque); font-size:.75rem; letter-spacing:.16em; text-transform:uppercase; font-weight:700}
-.topo-painel h1{font-size:2.1rem; margin:.3rem 0 .4rem}
+.topo-painel h1{font-size:2.1rem; margin:.25rem 0 .5rem}
 .sub{color:var(--suave); max-width:520px; line-height:1.5}
-.topo-acoes{display:flex; gap:.6rem}
-.faixa-precisa{margin-top:1.6rem; background:var(--superficie); border:1px solid var(--linha); border-left:4px solid var(--destaque); border-radius:var(--raio); padding:.9rem 1.1rem; display:flex; gap:1rem; align-items:baseline; flex-wrap:wrap}
+.topo-acoes{display:flex; gap:.5rem}
+.faixa-precisa{margin-top:1.5rem; background:var(--superficie); border:1px solid var(--linha); border-left:4px solid var(--destaque); border-radius:var(--raio); padding:1rem 1rem; display:flex; gap:1rem; align-items:baseline; flex-wrap:wrap}
 .faixa-precisa span{color:var(--suave)}
 .titulo-secao{margin:2rem 0 1rem; font-size:1.15rem}
 .lista-sites{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:1rem}
-.cartao-site{background:var(--superficie); border:1px solid var(--linha); border-radius:16px; padding:1.1rem; display:flex; flex-direction:column; gap:.55rem}
+.cartao-site{background:var(--superficie); border:1px solid var(--linha); border-radius:16px; padding:1rem; display:flex; flex-direction:column; gap:.5rem}
 .cartao-site h3{font-size:1.05rem}
 .cartao-site .meta{color:var(--suave); font-size:.85rem; line-height:1.5}
-.cartao-site .selos{display:flex; gap:.4rem; flex-wrap:wrap}
-.selo{font-size:.72rem; padding:.18rem .55rem; border-radius:999px; background:var(--superficie2); border:1px solid var(--linha); color:var(--suave)}
+.cartao-site .selos{display:flex; gap:.5rem; flex-wrap:wrap}
+.selo{font-size:.72rem; padding:.25rem .5rem; border-radius:999px; background:var(--superficie2); border:1px solid var(--linha); color:var(--suave)}
 .selo.ok{color:var(--ok); border-color:var(--ok)}
 .selo.alerta{color:var(--alerta); border-color:var(--alerta)}
-.cartao-site .acoes{display:flex; gap:.5rem; margin-top:.4rem}
-.cartao-site .acoes .btn-neutro{padding:.45rem .8rem; font-size:.88rem}
+.cartao-site .acoes{display:flex; gap:.5rem; margin-top:.5rem}
+.cartao-site .acoes .btn-neutro{padding:.5rem .75rem; font-size:.88rem}
 .rodape-painel{margin-top:2rem; color:var(--suave); font-size:.85rem}
 
 /* ——— Editor ——— */
 #view-editor{display:flex; flex-direction:column; height:100dvh}
-.barra{display:flex; align-items:center; gap:.9rem; padding:.45rem .8rem; background:var(--superficie); border-bottom:1px solid var(--linha); flex-wrap:wrap}
-.barra-site{display:flex; align-items:center; gap:.6rem; min-width:0}
+.barra{display:flex; align-items:center; gap:1rem; padding:.5rem .75rem; background:var(--superficie); border-bottom:1px solid var(--linha); flex-wrap:wrap}
+.barra-site{display:flex; align-items:center; gap:.5rem; min-width:0}
 .barra-site small{display:block; color:var(--suave); font-size:.75rem}
 .ponto-saude{width:.65rem; height:.65rem; border-radius:50%; background:var(--alerta); flex:none}
 .ponto-saude.ok{background:var(--ok)}
-.selo-rascunho{font-size:.72rem; background:var(--destaque); color:#fff; padding:.15rem .5rem; border-radius:999px; white-space:nowrap}
-.barra-centro{display:flex; align-items:center; gap:.7rem; margin:0 auto}
+.selo-rascunho{font-size:.72rem; background:var(--destaque); color:#fff; padding:.25rem .5rem; border-radius:999px; white-space:nowrap}
+.barra-centro{display:flex; align-items:center; gap:.75rem; margin:0 auto}
 .segmentado{display:flex; background:var(--superficie2); border:1px solid var(--linha); border-radius:9px; overflow:hidden}
-.segmentado button{padding:.4rem .7rem; font-size:.95rem; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
+.segmentado button{padding:.5rem .75rem; font-size:.95rem; min-height:44px; display:inline-flex; align-items:center; justify-content:center}
 .segmentado button.ativo{background:var(--destaque); color:#fff}
 .zoom-rotulo{color:var(--suave); font-size:.85rem; min-width:3rem}
 .barra-acoes{display:flex; align-items:center; gap:.5rem}
 .salvamento{color:var(--suave); font-size:.8rem; white-space:nowrap}
 .editor-corpo{flex:1; display:flex; min-height:0}
-.trilho{width:212px; flex:none; background:var(--superficie); border-right:1px solid var(--linha); padding:.8rem .6rem; overflow-y:auto}
-.trilho h4{font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--suave); margin:.4rem .4rem .6rem}
-.trilho button{display:flex; width:100%; text-align:left; padding:.55rem .6rem; border-radius:8px; align-items:center; gap:.5rem; font-size:.92rem; min-height:44px}
+.trilho{width:212px; flex:none; background:var(--superficie); border-right:1px solid var(--linha); padding:.75rem .5rem; overflow-y:auto}
+.trilho h4{font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--suave); margin:.5rem .5rem .5rem}
+.trilho button{display:flex; width:100%; text-align:left; padding:.5rem .5rem; border-radius:8px; align-items:center; gap:.5rem; font-size:.92rem; min-height:44px}
 .trilho button:hover{background:var(--superficie2)}
 .trilho button.ativo{background:var(--superficie2); box-shadow:inset 2px 0 0 var(--destaque)}
 .trilho .olho{margin-left:auto; opacity:.6; font-size:.85rem}
-.canvas-wrap{flex:1; overflow:auto; background:#0c0c0e; display:flex; align-items:flex-start; justify-content:center; padding:1.2rem}
+.canvas-wrap{flex:1; overflow:auto; background:#0c0c0e; display:flex; align-items:flex-start; justify-content:center; padding:1.25rem}
 .canvas-moldura{background:#fff; box-shadow:0 10px 40px rgba(0,0,0,.5); transition:width .25s; width:100%; height:100%}
 .canvas-moldura iframe{width:100%; height:100%; border:0; display:block}
 .painel{width:320px; flex:none; background:var(--superficie); border-left:1px solid var(--linha); display:flex; flex-direction:column; min-height:0}
 .painel-abas{display:flex; border-bottom:1px solid var(--linha)}
-.painel-abas button{flex:1; padding:.7rem .3rem; font-size:.88rem; color:var(--suave); border-bottom:2px solid transparent; min-height:48px}
+.painel-abas button{flex:1; padding:.75rem .25rem; font-size:.88rem; color:var(--suave); border-bottom:2px solid transparent; min-height:48px}
 .painel-abas button.ativo{color:var(--texto); border-bottom-color:var(--destaque)}
-.painel-trilha{padding:.55rem .9rem; font-size:.8rem; color:var(--suave); border-bottom:1px solid var(--linha); min-height:2rem}
-.painel-corpo{overflow-y:auto; padding:1rem .9rem 2rem}
-.grupo{border:1px solid var(--linha); border-radius:var(--raio); margin-bottom:.8rem; overflow:hidden}
-.grupo>button.cab{width:100%; display:flex; justify-content:space-between; align-items:center; padding:.75rem .9rem; font-weight:600; background:var(--superficie2); min-height:48px}
-.grupo .corpo{padding:.9rem}
-.grupo .fixo-selo{font-size:.65rem; color:var(--suave); border:1px solid var(--linha); padding:.1rem .45rem; border-radius:999px; font-weight:400}
-.linha{display:flex; justify-content:space-between; align-items:center; gap:.8rem; padding:.55rem 0; border-bottom:1px solid var(--linha)}
+.painel-trilha{padding:.5rem 1rem; font-size:.8rem; color:var(--suave); border-bottom:1px solid var(--linha); min-height:2rem}
+.painel-corpo{overflow-y:auto; padding:1rem 1rem 2rem}
+.grupo{border:1px solid var(--linha); border-radius:var(--raio); margin-bottom:.75rem; overflow:hidden}
+.grupo>button.cab{width:100%; display:flex; justify-content:space-between; align-items:center; padding:.75rem 1rem; font-weight:600; background:var(--superficie2); min-height:48px}
+.grupo .corpo{padding:1rem}
+.grupo .fixo-selo{font-size:.65rem; color:var(--suave); border:1px solid var(--linha); padding:0 .5rem; border-radius:999px; font-weight:400}
+.linha{display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.5rem 0; border-bottom:1px solid var(--linha)}
 .linha:last-child{border-bottom:0}
 .linha .rotulo{font-size:.92rem}
-.amostras{display:flex; gap:.45rem; flex-wrap:wrap}
+.amostras{display:flex; gap:.5rem; flex-wrap:wrap}
 .amostra{width:2rem; height:2rem; border-radius:8px; border:2px solid transparent; cursor:pointer}
 .amostra.ativa{border-color:var(--destaque)}
-.foto-campo{display:flex; gap:.6rem; align-items:center; border:1px solid var(--linha); border-radius:var(--raio); padding:.6rem; margin-bottom:.9rem}
+.foto-campo{display:flex; gap:.5rem; align-items:center; border:1px solid var(--linha); border-radius:var(--raio); padding:.5rem; margin-bottom:1rem}
 .foto-campo img{width:64px; height:64px; object-fit:cover; border-radius:8px; background:var(--superficie2)}
 .foto-campo .sem-foto{width:64px; height:64px; border-radius:8px; background:var(--superficie2); display:flex; align-items:center; justify-content:center; color:var(--suave); font-size:.7rem; text-align:center; flex:none}
-.foto-campo .botoes{display:flex; flex-direction:column; gap:.35rem}
-.foto-campo .botoes button{font-size:.82rem; padding:.35rem .6rem; min-height:44px}
-.faq-item-ed{border:1px solid var(--linha); border-radius:var(--raio); padding:.7rem; margin-bottom:.7rem}
+.foto-campo .botoes{display:flex; flex-direction:column; gap:.25rem}
+.foto-campo .botoes button{font-size:.82rem; padding:.25rem .5rem; min-height:44px}
+.faq-item-ed{border:1px solid var(--linha); border-radius:var(--raio); padding:.75rem; margin-bottom:.75rem}
 .faq-item-ed .topo{display:flex; justify-content:space-between; align-items:center; margin-bottom:.5rem}
-.mini{font-size:.8rem; padding:.3rem .6rem}
+/* Botões mini (↑, ↓, Remover, "do modelo") nas listas densas: faixa
+   deliberada de 36–40px aprovada pelo Jonas na auditoria (v12). A
+   regra é explícita e vem depois de .btn-neutro de propósito: sem
+   ela, o mini herdava os 44px do botão comum e a densidade das
+   linhas (FAQ, ordem das seções, cores livres) ficava sem controle. */
+.mini{font-size:.8rem; padding:.5rem .75rem; min-height:2.5rem; min-width:2.5rem; display:inline-flex; align-items:center; justify-content:center}
 .perigo{color:#e07a5f}
 .nav-inferior{display:none}
 
 /* ——— Enquadramento ——— */
 #crop{position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:60; display:flex; align-items:center; justify-content:center; padding:1rem}
-.crop-caixa{background:var(--superficie); border-radius:18px; width:min(560px,100%); padding:1.1rem; max-height:94dvh; overflow-y:auto}
-.crop-caixa header{display:flex; justify-content:space-between; align-items:baseline; gap:1rem; margin-bottom:.8rem}
+.crop-caixa{background:var(--superficie); border-radius:18px; width:min(560px,100%); padding:1rem; max-height:94dvh; overflow-y:auto}
+.crop-caixa header{display:flex; justify-content:space-between; align-items:baseline; gap:1rem; margin-bottom:.75rem}
 .crop-dica{color:var(--suave); font-size:.78rem}
+/* O aspect-ratio daqui é só a reserva antes de abrir: quem manda é a
+   proporção real do slot, aplicada pelo JS ao abrir o enquadramento
+   (proporcaoDoSlot em app.js — 1/1, 4/3, 4/5, ALTURAS_FOTO…). */
 .crop-palco{position:relative; overflow:hidden; border-radius:14px; background:#000; aspect-ratio:4/3.2; touch-action:none; cursor:grab}
 .crop-palco:active{cursor:grabbing}
 .crop-palco img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none}
@@ -135,29 +155,30 @@ small.dica{display:block; color:var(--suave); font-size:.78rem; margin-top:.3rem
   linear-gradient(to right, transparent 33.3%, rgba(255,255,255,.35) 33.3%, rgba(255,255,255,.35) calc(33.3% + 1px), transparent calc(33.3% + 1px), transparent 66.6%, rgba(255,255,255,.35) 66.6%, rgba(255,255,255,.35) calc(66.6% + 1px), transparent calc(66.6% + 1px)),
   linear-gradient(to bottom, transparent 33.3%, rgba(255,255,255,.35) 33.3%, rgba(255,255,255,.35) calc(33.3% + 1px), transparent calc(33.3% + 1px), transparent 66.6%, rgba(255,255,255,.35) 66.6%, rgba(255,255,255,.35) calc(66.6% + 1px), transparent calc(66.6% + 1px));
   box-shadow:inset 0 0 0 2px var(--destaque)}
-.crop-controles{display:flex; gap:1.1rem; align-items:center; flex-wrap:wrap; margin:.9rem 0}
+.crop-controles{display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin:1rem 0}
 .crop-controles label{display:flex; align-items:center; gap:.5rem; font-size:.88rem; color:var(--suave)}
 .crop-controles input[type="range"]{width:150px}
 .crop-aparelho{display:flex; background:var(--superficie2); border-radius:8px; overflow:hidden; margin-left:auto}
-.crop-aparelho button{padding:.35rem .7rem; font-size:.82rem; min-height:44px; display:inline-flex; align-items:center}
+.crop-aparelho button{padding:.25rem .75rem; font-size:.82rem; min-height:44px; display:inline-flex; align-items:center}
 .crop-aparelho button.ativo{background:var(--destaque); color:#fff}
-.crop-caixa footer{display:flex; justify-content:flex-end; gap:.6rem}
+.crop-caixa footer{display:flex; justify-content:flex-end; gap:.5rem}
 
 /* ——— Modal e toast ——— */
 #modal{position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:70; display:flex; align-items:center; justify-content:center; padding:1rem}
-.modal-caixa{background:var(--superficie); border-radius:18px; width:min(600px,100%); max-height:92dvh; display:flex; flex-direction:column; padding:1.1rem}
-.modal-caixa header{display:flex; justify-content:space-between; align-items:center; margin-bottom:.8rem}
+.modal-caixa{background:var(--superficie); border-radius:18px; width:min(600px,100%); max-height:92dvh; display:flex; flex-direction:column; padding:1rem}
+.modal-caixa header{display:flex; justify-content:space-between; align-items:center; margin-bottom:.75rem}
 .modal-corpo{overflow-y:auto; line-height:1.55}
-.modal-corpo .check{display:flex; gap:.6rem; align-items:flex-start; padding:.45rem 0; border-bottom:1px solid var(--linha)}
+.modal-corpo .check{display:flex; gap:.5rem; align-items:flex-start; padding:.5rem 0; border-bottom:1px solid var(--linha)}
 .modal-corpo .check:last-child{border-bottom:0}
-.modal-corpo .check.aviso{background:rgba(217,98,43,.10); border-radius:8px; padding-left:.55rem; padding-right:.55rem}
-.modal-corpo .check.bloqueio{background:rgba(198,52,43,.14); border-radius:8px; padding-left:.55rem; padding-right:.55rem}
+.modal-corpo .check.aviso{background:rgba(217,98,43,.10); border-radius:8px; padding-left:.5rem; padding-right:.5rem}
+.modal-corpo .check.bloqueio{background:rgba(198,52,43,.14); border-radius:8px; padding-left:.5rem; padding-right:.5rem}
 .modal-corpo .check .check-dica{color:var(--suave); font-size:.85em}
 .modal-corpo .pub-avisos{margin-top:.85rem; color:var(--destaque); font-weight:700}
 .modal-corpo .pub-bloqueios{margin-top:.85rem; color:#e0655f; font-weight:700}
-#modal-rodape{display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem; flex-wrap:wrap}
+#modal-rodape{display:flex; justify-content:flex-end; gap:.5rem; margin-top:1rem; flex-wrap:wrap}
+#modal-rodape:empty{display:none}
 #modal-rodape .btn-laranja, #modal-rodape .btn-neutro{white-space:nowrap}
-#toast{position:fixed; left:50%; bottom:1.4rem; transform:translateX(-50%); background:var(--superficie2); border:1px solid var(--destaque); color:var(--texto); padding:.65rem 1.1rem; border-radius:999px; z-index:90; font-size:.9rem; box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#toast{position:fixed; left:50%; bottom:1.4rem; transform:translateX(-50%); background:var(--superficie2); border:1px solid var(--destaque); color:var(--texto); padding:.75rem 1rem; border-radius:999px; z-index:90; font-size:.9rem; box-shadow:0 10px 30px rgba(0,0,0,.45)}
 
 /* ——— Mobile: painéis viram folhas inferiores ——— */
 @media (max-width:900px){
@@ -165,13 +186,18 @@ small.dica{display:block; color:var(--suave); font-size:.78rem; margin-top:.3rem
   .trilho.aberto{display:block; position:fixed; left:0; right:0; bottom:0; top:auto; width:auto; max-height:62dvh; z-index:50; border-radius:18px 18px 0 0; border-top:1px solid var(--linha); box-shadow:0 -12px 40px rgba(0,0,0,.5)}
   .painel{display:none}
   .painel.aberto{display:flex; position:fixed; left:0; right:0; bottom:0; top:auto; width:auto; max-height:72dvh; z-index:50; border-radius:18px 18px 0 0; border-top:1px solid var(--linha); box-shadow:0 -12px 40px rgba(0,0,0,.5)}
-  .nav-inferior{display:flex; position:fixed; left:0; right:0; bottom:0; z-index:40; background:var(--superficie); border-top:1px solid var(--linha); padding:.45rem .6rem calc(.45rem + env(safe-area-inset-bottom)); gap:.5rem}
-  .nav-inferior button{flex:1; padding:.7rem .4rem; border-radius:10px; background:var(--superficie2); min-height:44px}
-  .nav-inferior .destaque-nav{background:var(--destaque); color:#fff; font-weight:700}
-  .editor-corpo{padding-bottom:4.2rem}
+  .nav-inferior{display:flex; flex-direction:column; position:fixed; left:0; right:0; bottom:0; z-index:40; background:var(--superficie); border-top:1px solid var(--linha); padding:.5rem .5rem calc(.5rem + env(safe-area-inset-bottom)); gap:.25rem}
+  .nav-salvamento{font-size:.75rem; color:var(--suave); text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .nav-botoes{display:flex; gap:.5rem}
+  .nav-botoes button{flex:1; padding:.75rem .5rem; border-radius:10px; background:var(--superficie2); min-height:44px}
+  .nav-botoes .destaque-nav{background:var(--destaque); color:#fff; font-weight:700}
+  .editor-corpo{padding-bottom:5.5rem}
+  /* Amostras de cor: 32px no desktop (grade densa de modelos), alvo
+     cheio de toque no celular (auditoria, v12) */
+  .amostra{width:2.75rem; height:2.75rem}
   .barra{gap:.5rem}
   .salvamento{display:none}
-  .canvas-wrap{padding:.6rem}
+  .canvas-wrap{padding:.5rem}
 }
 
 /* ——— Tela de senha ——— */
@@ -179,11 +205,11 @@ body.bloqueado{overflow:hidden}
 body.bloqueado #view-painel, body.bloqueado #view-editor{visibility:hidden}
 #gate{position:fixed; inset:0; z-index:300; background:var(--fundo); display:flex; align-items:center; justify-content:center; padding:1rem}
 .gate-caixa{width:min(92vw,340px)}
-.gate-caixa h1{margin:.15rem 0 .35rem}
+.gate-caixa h1{margin:.25rem 0 .25rem}
 .gate-texto{color:var(--suave); margin-bottom:1rem}
-#gate-form{display:flex; flex-direction:column; gap:.6rem}
-#gate-form input[type="password"]{background:var(--superficie); border:1px solid var(--linha); border-radius:10px; padding:.7rem .8rem; color:var(--texto); font-size:1rem; width:100%}
-.gate-lembrar{display:flex; gap:.45rem; align-items:center; font-size:.85rem; color:var(--suave)}
+#gate-form{display:flex; flex-direction:column; gap:.5rem}
+#gate-form input[type="password"]{background:var(--superficie); border:1px solid var(--linha); border-radius:10px; padding:.75rem .75rem; color:var(--texto); font-size:1rem; width:100%}
+.gate-lembrar{display:flex; gap:.5rem; align-items:center; font-size:.85rem; color:var(--suave)}
 .gate-btn{margin-top:.25rem}
 .gate-erro{color:#ff9d7a; font-size:.85rem}
 
@@ -193,7 +219,7 @@ body.bloqueado #view-painel, body.bloqueado #view-editor{visibility:hidden}
 .crop-palco img{touch-action:none; -webkit-user-select:none; user-select:none; -webkit-user-drag:none}
 body{touch-action:manipulation; overflow-x:clip}
 
-.gate-link{display:block; margin:.7rem auto 0; background:none; border:0; color:var(--destaque); font:inherit; font-size:.92rem; cursor:pointer; padding:.7rem .4rem}
+.gate-link{display:block; margin:.75rem auto 0; background:none; border:0; color:var(--destaque); font:inherit; font-size:.92rem; cursor:pointer; padding:.75rem .5rem}
 
 /* Nada sai do quadro (prints do Jonas, 2026-12-24): linhas de botões
    quebram em vez de empurrar a tela; a página nunca rola pros lados. */
