@@ -5,7 +5,7 @@
 // Template canônico derivado da espinha real dos modelos (../modelo/*.html):
 // Abertura → seções na ordem do estado → Convite final → Rodapé + WhatsApp fixo.
 
-import { modeloPorId, FORMAS_FOTO, ESCALA_FONTE, RESPIROS, ALTURAS_FOTO } from './presets.js';
+import { modeloPorId, FORMAS_FOTO, ESCALA_FONTE, RESPIROS, ALTURAS_FOTO, PARADAS_BOTAO } from './presets.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -82,16 +82,38 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   const tituloAba = estado.publicacao.tituloAba || `${f.genero === 'o' ? 'Psicólogo' : 'Psicóloga'} | ${nome}`;
   const temEspaco = f.modalidade !== 'online';
   const ed = campo => editor ? ` data-ed="${campo}"` : '';
+  // Manipulação direta (v19): marcadores de ARRASTO, só na prévia.
+  // data-ed-secao identifica a raiz de cada seção (a fronteira dela
+  // é a alça dos respiros); data-ed-ordem marca as seções do meio —
+  // as que design.ordem reordena; data-ed-item marca a raiz de cada
+  // item de lista reordenável (cartões, passos, perguntas), com o
+  // caminho da lista e o índice. Nada disto existe no publicado.
+  const edSecao = id => editor ? ` data-ed-secao="${id}"` : '';
+  const edOrdem = id => editor ? ` data-ed-secao="${id}" data-ed-ordem="${id}"` : '';
+  const edItem = (caminho, i) => editor ? ` data-ed-item="${caminho}:${i}"` : '';
+  // Configuração dos gestos (v19): os valores ATUAIS dos parâmetros
+  // arrastáveis, embutidos na ponte para ela saber de onde o gesto
+  // parte e quais são as paradas — as mesmas tabelas do gerador
+  // (RESPIROS, ALTURAS_FOTO, PARADAS_BOTAO), sem duplicar constante.
+  const edCfg = editor ? {
+    respirosParadas: RESPIROS, respirosNomes: ['Justo', 'Padrão', 'Solto', 'Amplo'],
+    respirosDesktop: d.respiros ?? 1, respirosMobile: mob.respiros ?? null,
+    alturaOrdem: Object.keys(ALTURAS_FOTO), alturaRazoes: ALTURAS_FOTO,
+    alturaRotulos: { baixa: 'Baixa', padrao: 'Padrão', alta: 'Alta' },
+    alturaDesktop: d.alturaFoto || 'padrao', alturaMobile: mob.alturaFoto || null,
+    botaoParadas: PARADAS_BOTAO.map(p => p[0]), botaoNomes: PARADAS_BOTAO.map(p => p[1]),
+    botaoFator, citacaoTamanho: citFator, aparelho: opcoes.aparelho || 'desktop'
+  } : null;
 
   // ——— Seções do meio, na ordem definida no estado ———
   const secoes = {
     'para-quem': () => `
-  <section id="para-quem">
+  <section id="para-quem"${edOrdem('para-quem')}>
     <h2 class="revelar"${ed('paraQuem.tituloSecao')}>${esc(estado.paraQuem.tituloSecao || 'Para quem é')}</h2>
     ${estado.paraQuem.intro ? `<p class="intro revelar a1"${ed('paraQuem.intro')}>${nl2br(estado.paraQuem.intro)}</p>` : ''}
     <div class="grade ${estado.paraQuem.disposicao === 'lista' ? 'grade-lista' : ''}">
       ${estado.paraQuem.cartoes.map((c, i) => `
-      <article class="cartao revelar ${i === 1 ? 'a1' : i === 2 ? 'a2' : ''}">
+      <article class="cartao revelar ${i === 1 ? 'a1' : i === 2 ? 'a2' : ''}"${edItem('paraQuem.cartoes', i)}>
         ${c.frase ? `<p class="frase"${ed('paraQuem.cartoes.' + i + '.frase')}>${esc(c.frase)}</p>` : ''}
         <h3${ed('paraQuem.cartoes.' + i + '.titulo')}>${esc(c.titulo)}</h3>
         <p${ed('paraQuem.cartoes.' + i + '.texto')}>${nl2br(c.texto)}</p>
@@ -99,20 +121,20 @@ export function gerarSiteHTML(estado, opcoes = {}) {
     </div>
   </section>`,
     'citacao': () => estado.citacao.frase ? `
-  <section id="citacao">
+  <section id="citacao"${edOrdem('citacao')}>
     <blockquote class="citacao revelar" style="--cit:${citFator}">
       <p${ed('citacao.frase')}>${nl2br(estado.citacao.frase)}</p>
       ${estado.citacao.autoria ? `<cite${ed('citacao.autoria')}>— ${esc(estado.citacao.autoria)}</cite>` : ''}
     </blockquote>
   </section>` : '',
     'como-funciona': () => `
-  <section id="como-funciona">
+  <section id="como-funciona"${edOrdem('como-funciona')}>
     <h2 class="revelar"${ed('comoFunciona.tituloSecao')}>${esc(estado.comoFunciona.tituloSecao || 'Como funciona')}</h2>
     <div class="colunas quadro">
       ${fotoHTML('sobre', estado.fotos.sobre, 'foto-lado', ed('foto:sobre'))}
       <div class="miolo grade grade-1">
         ${estado.comoFunciona.passos.map((p, i) => `
-        <article class="cartao revelar ${i === 1 ? 'a1' : i === 2 ? 'a2' : ''}">
+        <article class="cartao revelar ${i === 1 ? 'a1' : i === 2 ? 'a2' : ''}"${edItem('comoFunciona.passos', i)}>
           <h3${ed('comoFunciona.passos.' + i + '.titulo')}>${esc(p.titulo)}</h3>
           <p${ed('comoFunciona.passos.' + i + '.texto')}>${nl2br(p.texto)}</p>
         </article>`).join('')}
@@ -121,7 +143,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
     </div>
   </section>`,
     'espaco': () => !temEspaco ? '' : `
-  <section id="espaco">
+  <section id="espaco"${edOrdem('espaco')}>
     <h2 class="revelar"${ed('espaco.titulo')}>${esc(estado.espaco.titulo)}</h2>
     <p class="revelar a1"${ed('espaco.texto')}>${nl2br(estado.espaco.texto)}</p>
     <div class="espaco-fotos">
@@ -131,17 +153,17 @@ export function gerarSiteHTML(estado, opcoes = {}) {
     ${estado.espaco.enderecoLinha ? `<p class="revelar endereco" style="margin-top:1.2rem; color:var(--suave)"${ed('espaco.enderecoLinha')}>${esc(estado.espaco.enderecoLinha)}</p>` : ''}
   </section>`,
     'sobre': () => `
-  <section id="sobre">
+  <section id="sobre"${edOrdem('sobre')}>
     <h2 class="revelar"${ed('sobre.titulo')}>${esc(estado.sobre.titulo)}</h2>
     <div class="texto revelar a1">
       ${paras(estado.sobre.texto).map(p => `<p${ed('sobre.texto')}>${nl2br(p)}</p>`).join('')}
     </div>
   </section>`,
     'faq': () => `
-  <section id="faq">
+  <section id="faq"${edOrdem('faq')}>
     <h2 class="revelar"${ed('faqTitulo')}>${esc(estado.faqTitulo || 'Perguntas frequentes')}</h2>
     ${estado.faq.map((item, i) => `
-    <div class="faq-item revelar ${i % 3 === 1 ? 'a1' : i % 3 === 2 ? 'a2' : ''}">
+    <div class="faq-item revelar ${i % 3 === 1 ? 'a1' : i % 3 === 2 ? 'a2' : ''}"${edItem('faq', i)}>
       <button class="faq-q" aria-expanded="false"><span${ed('faq.' + i + '.p')}>${esc(item.p)}</span><span class="faq-icone" aria-hidden="true">+</span></button>
       <div class="faq-a"><div class="faq-a-in"><p><span class="f-maior"${ed('faq.' + i + '.r')}>${esc(item.r)}</span>${item.r2 ? `<span class="f-menor"${ed('faq.' + i + '.r2')}>${esc(item.r2)}</span>` : ''}</p></div></div>
     </div>`).join('')}
@@ -277,7 +299,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
 </head>
 <body>
 <main class="wrap">
-  <div class="hero">
+  <div class="hero"${edSecao('abertura')}>
     <div class="hero-grade">
       ${fotoHTML('hero', estado.fotos.hero, 'foto-hero', ed('foto:hero'))}
       <p class="rotulo"${ed('abertura.rotulo')}>${esc(estado.abertura.rotulo)}</p>
@@ -296,7 +318,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
     </div>
   </div>
 ${meio}
-  <section id="agendar">
+  <section id="agendar"${edSecao('convite')}>
     <div class="final revelar">
       <h2 class="revelar"${ed('convite.titulo')}>${esc(estado.convite.titulo)}</h2>
       <p class="intro" style="margin-left:auto;margin-right:auto"${ed('convite.texto')}>${nl2br(estado.convite.texto)}</p>
@@ -334,13 +356,23 @@ document.addEventListener('contextmenu',function(e){if(e.target.closest('img'))e
 document.addEventListener('dragstart',function(e){if(e.target.closest('img'))e.preventDefault();});
 </script>
 ${editor ? `<script>
-/* Ponte do editor (só na prévia — NUNCA no publicado): cliques viram mensagens. */
-/* Etiqueta do bloco (v18): ao passar o mouse ou tocar, o bloco
-   mostra o NOME da seção e onde ela se edita (Conteúdo → seção) —
-   o mesmo mapa visível das páginas dele, para ele nunca precisar
-   decorar a correspondência prévia↔painel. */
+/* Ponte do editor (só na prévia — NUNCA no publicado): cliques e
+   GESTOS viram mensagens para o programa.
+   Etiqueta do bloco (v18): ao passar o mouse ou tocar, o bloco
+   mostra o NOME da seção e onde ela se edita.
+   Manipulação direta (v19): arrastar REORDENA seções (pelo rótulo
+   da seção) e itens (pela alça do item); arrastar a FRONTEIRA entre
+   seções muda os respiros; a alça ↕ do elemento selecionado
+   REDIMENSIONA o que tem parâmetro real (altura da foto, tamanho
+   do botão, tamanho da citação). Cada gesto só ESCREVE ao soltar
+   (uma mensagem de confirmação); Esc cancela sem escrever nada —
+   o valor anterior nunca é tocado. Nada de posicionamento livre:
+   todo gesto cai numa parada de um parâmetro que o gerador emite. */
+var ED_CFG = ${JSON.stringify(edCfg)};
 var ED_SECOES = { ficha: 'Ficha da cliente', abertura: 'Abertura', paraQuem: 'Para quem é', citacao: 'Citação', comoFunciona: 'Como funciona', espaco: 'O espaço', sobre: 'Sobre', faq: 'Perguntas frequentes', convite: 'Convite', publicacao: 'Publicação' };
+var ED_SECOES_ID = { 'abertura': 'Abertura', 'para-quem': 'Para quem é', 'citacao': 'Citação', 'como-funciona': 'Como funciona', 'espaco': 'O espaço', 'sobre': 'Sobre', 'faq': 'Perguntas frequentes', 'convite': 'Convite' };
 var ED_FOTOS = { 'foto:hero': 'Foto principal', 'foto:sobre': 'Foto da seção Sobre', 'foto:espaco1': 'Foto do espaço 1', 'foto:espaco2': 'Foto do espaço 2', 'foto:og': 'Imagem de compartilhamento' };
+var ED_ITENS = { 'paraQuem.cartoes': 'Cartão', 'comoFunciona.passos': 'Passo', 'faq': 'Pergunta' };
 var edTag = document.createElement('div');
 edTag.className = 'ed-tag';
 edTag.setAttribute('aria-hidden', 'true');
@@ -363,15 +395,67 @@ function edMostrarTag(alvo){
   edTag.style.top = y + 'px';
 }
 function edEsconderTag(){ edTag.style.display = 'none'; }
+function edMostrarValor(texto, x, y){
+  edTag.textContent = texto;
+  edTag.style.display = 'block';
+  var w = edTag.offsetWidth, h = edTag.offsetHeight;
+  edTag.style.left = Math.min(Math.max(x - w / 2, 4), Math.max(window.innerWidth - w - 4, 4)) + 'px';
+  edTag.style.top = Math.max(y - h - 14, 4) + 'px';
+}
 document.addEventListener('mouseover', function(e){
+  if (edGesto) return;
   var alvo = e.target.closest('[data-ed]');
   if (alvo) edMostrarTag(alvo); else edEsconderTag();
 });
-document.addEventListener('scroll', edEsconderTag, true);
+document.addEventListener('scroll', function(){ if (!edGesto) edEsconderTag(); }, true);
+
+/* ————— Seleção + migalhas ————— */
+function edPostarSelecao(campo, itemInfo){
+  var migalhas = [];
+  if (itemInfo) {
+    migalhas = [ED_ITENS[itemInfo.caminho] ? (ED_SECOES[itemInfo.caminho.split('.')[0]] || 'Seção') : 'Seção', (ED_ITENS[itemInfo.caminho] || 'Item') + ' ' + (itemInfo.indice + 1)];
+  } else if (ED_FOTOS[campo]) migalhas = [ED_FOTOS[campo]];
+  else {
+    var s = ED_SECOES[campo.split('.')[0]];
+    if (s) migalhas = [s];
+  }
+  parent.postMessage({ tipo: 'ed-selecao', campo: campo, migalhas: migalhas }, '*');
+}
+function edLimparAlcasResize(){
+  document.querySelectorAll('.ed-alca').forEach(function(a){ a.remove(); });
+}
+function edPrepararResize(alvo){
+  edLimparAlcasResize();
+  if (!alvo) return;
+  var campo = alvo.getAttribute('data-ed');
+  var tipo = campo === 'foto:hero' ? 'foto' : campo === 'abertura.botaoHero' ? 'botao' : campo === 'citacao.frase' ? 'citacao' : null;
+  if (!tipo) return;
+  if (getComputedStyle(alvo).position === 'static') alvo.style.position = 'relative';
+  var a = document.createElement('div');
+  a.className = 'ed-alca';
+  a.setAttribute('data-resize', tipo);
+  a.textContent = '↕';
+  a.title = 'Arrastar para redimensionar';
+  alvo.appendChild(a);
+}
 document.addEventListener('click',function(e){
-  var alvo=e.target.closest('[data-ed]');
+  if (edSuprimirClique) { edSuprimirClique = false; e.preventDefault(); e.stopPropagation(); return; }
+  var item = e.target.closest('[data-ed-item]');
   document.querySelectorAll('.ed-sel').forEach(function(el){el.classList.remove('ed-sel')});
-  if(alvo){alvo.classList.add('ed-sel');edMostrarTag(alvo);parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');}
+  document.querySelectorAll('.ed-secao-sel').forEach(function(el){el.classList.remove('ed-secao-sel')});
+  var secPai = e.target.closest('[data-ed-secao]'); if (secPai) secPai.classList.add('ed-secao-sel');
+  if (item && !e.target.closest('.ed-item-alca')) {
+    item.classList.add('ed-sel');
+    edPrepararResize(null);
+    var partes = item.getAttribute('data-ed-item').split(':');
+    parent.postMessage({tipo:'ed-clique',campo:'item:' + item.getAttribute('data-ed-item')},'*');
+    edPostarSelecao(null, { caminho: partes[0], indice: Number(partes[1]) });
+    e.preventDefault();
+    return;
+  }
+  var alvo=e.target.closest('[data-ed]');
+  if(alvo){alvo.classList.add('ed-sel');edMostrarTag(alvo);edPrepararResize(alvo);parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');edPostarSelecao(alvo.getAttribute('data-ed'), null);}
+  else { edPrepararResize(null); parent.postMessage({tipo:'ed-selecao',campo:'',migalhas:[]},'*'); }
   e.preventDefault();
 },true);
 /* Clique duplo SÓ em bloco de foto: vazio → adicionar foto; com foto →
@@ -383,11 +467,221 @@ document.addEventListener('dblclick',function(e){
     e.preventDefault();
   }
 },true);
+
+/* ————— Alças injetadas (só na prévia) ————— */
+function edInjetarAlcas(){
+  document.querySelectorAll('[data-ed-ordem]').forEach(function(sec){
+    if (sec.querySelector(':scope > .ed-rotulo-arrastar')) return;
+    var h = document.createElement('div');
+    h.className = 'ed-rotulo-arrastar';
+    h.textContent = '⠿ ' + (ED_SECOES_ID[sec.getAttribute('data-ed-secao')] || 'Seção');
+    h.title = 'Arrastar para reordenar a seção';
+    sec.appendChild(h);
+  });
+  var secoes = [].slice.call(document.querySelectorAll('[data-ed-secao]'));
+  secoes.forEach(function(sec, i){
+    if (i === 0 || sec.querySelector(':scope > .ed-respiro')) return;
+    var r = document.createElement('div');
+    r.className = 'ed-respiro';
+    r.textContent = '↕ respiros';
+    r.title = 'Arrastar para ajustar os respiros entre as seções';
+    sec.appendChild(r);
+  });
+  document.querySelectorAll('[data-ed-item]').forEach(function(it){
+    if (it.querySelector(':scope > .ed-item-alca')) return;
+    var a = document.createElement('div');
+    a.className = 'ed-item-alca';
+    a.textContent = '⠿';
+    a.title = 'Arrastar para reordenar';
+    it.appendChild(a);
+  });
+}
+edInjetarAlcas();
+
+/* ————— Motor dos gestos ————— */
+var edGesto = null;
+var edSuprimirClique = false;
+function edAparelhoAtual(){ return ED_CFG.aparelho === 'mobile' ? 'mobile' : 'desktop'; }
+function edLimparGesto(){
+  if (!edGesto) return;
+  if (edGesto.fantasma) edGesto.fantasma.remove();
+  if (edGesto.linha) edGesto.linha.remove();
+  if (edGesto.fonte) edGesto.fonte.classList.remove('ed-arrastando');
+  if (edGesto.restaurar) edGesto.restaurar();
+  edGesto = null;
+  edEsconderTag();
+}
+function edCancelar(){ if (!edGesto) return; edLimparGesto(); edSuprimirClique = true; }
+function edComecarReordenar(fonte, kind, e){
+  var pares, chave = null;
+  if (kind === 'secao') {
+    pares = [].slice.call(document.querySelectorAll('[data-ed-ordem]'));
+  } else {
+    chave = fonte.getAttribute('data-ed-item').split(':')[0];
+    pares = [].slice.call(fonte.parentElement.querySelectorAll('[data-ed-item]')).filter(function(el){ return el.getAttribute('data-ed-item').split(':')[0] === chave; });
+  }
+  var de = pares.indexOf(fonte);
+  if (de < 0 || pares.length < 2) return;
+  var r = fonte.getBoundingClientRect();
+  var fantasma = fonte.cloneNode(true);
+  fantasma.querySelectorAll('.ed-rotulo-arrastar,.ed-respiro,.ed-item-alca,.ed-alca').forEach(function(a){ a.remove(); });
+  fantasma.classList.add('ed-fantasma');
+  fantasma.style.width = r.width + 'px';
+  fantasma.style.left = r.left + 'px';
+  fantasma.style.top = r.top + 'px';
+  document.body.appendChild(fantasma);
+  var linha = document.createElement('div');
+  linha.className = 'ed-linha';
+  document.body.appendChild(linha);
+  fonte.classList.add('ed-arrastando');
+  edGesto = { tipo: 'reordenar', kind: kind, chave: chave, fonte: fonte, pares: pares, de: de, para: de, fantasma: fantasma, linha: linha, dy: e.clientY - r.top, rotulo: kind === 'secao' ? (ED_SECOES_ID[fonte.getAttribute('data-ed-secao')] || 'Seção') : ((ED_ITENS[chave] || 'Item') + ' ' + (de + 1)) };
+  edMoverReordenar(e);
+}
+function edMoverReordenar(e){
+  var g = edGesto; if (!g || g.tipo !== 'reordenar') return;
+  g.fantasma.style.top = (e.clientY - g.dy) + 'px';
+  var outros = g.pares.filter(function(el){ return el !== g.fonte; });
+  var p = outros.length;
+  for (var i = 0; i < outros.length; i++) {
+    var r = outros[i].getBoundingClientRect();
+    if (e.clientY < r.top + r.height / 2) { p = i; break; }
+  }
+  g.para = p;
+  var yLinha, xLinha = 8, wLinha = window.innerWidth - 16;
+  if (p < outros.length) { var ra = outros[p].getBoundingClientRect(); yLinha = ra.top - 2; xLinha = ra.left; wLinha = ra.width; }
+  else { var ru = outros[outros.length - 1].getBoundingClientRect(); yLinha = ru.bottom - 2; xLinha = ru.left; wLinha = ru.width; }
+  g.linha.style.left = xLinha + 'px';
+  g.linha.style.top = yLinha + 'px';
+  g.linha.style.width = wLinha + 'px';
+  edMostrarValor(g.rotulo + ' → posição ' + (p + 1) + ' de ' + g.pares.length, e.clientX, e.clientY);
+}
+function edComecarRespiro(e){
+  var ap = edAparelhoAtual();
+  var base = ap === 'mobile' ? (ED_CFG.respirosMobile != null ? ED_CFG.respirosMobile : ED_CFG.respirosDesktop) : ED_CFG.respirosDesktop;
+  var antResp = document.documentElement.style.getPropertyValue('--resp');
+  edGesto = { tipo: 'respiro', y0: e.clientY, base: base, atual: base, aparelho: ap,
+    restaurar: function(){ if (antResp) document.documentElement.style.setProperty('--resp', antResp); else document.documentElement.style.removeProperty('--resp'); } };
+  edMostrarValor(edTextoRespiro(base, ap), e.clientX, e.clientY);
+}
+function edTextoRespiro(i, ap){
+  return 'Respiros' + (ap === 'mobile' ? ' (mobile)' : '') + ': ' + ED_CFG.respirosNomes[i] + ' · ' + String(ED_CFG.respirosParadas[i]).replace('.', ',') + '×';
+}
+function edComecarResize(alca, e){
+  var tipo = alca.getAttribute('data-resize');
+  var el = alca.parentElement;
+  var ap = edAparelhoAtual();
+  var g = { tipo: 'resize', subtipo: tipo, el: el, x0: e.clientX, y0: e.clientY, aparelho: ap, restaurar: null };
+  if (tipo === 'foto') {
+    var ordem = ED_CFG.alturaOrdem;
+    var baseChave = ap === 'mobile' ? (ED_CFG.alturaMobile || ED_CFG.alturaDesktop) : ED_CFG.alturaDesktop;
+    g.ordem = ordem; g.base = Math.max(0, ordem.indexOf(baseChave)); g.atual = g.base;
+    var arAnt = el.style.aspectRatio;
+    g.restaurar = function(){ el.style.aspectRatio = arAnt; };
+    edMostrarValor(edTextoFoto(g.atual, ap), e.clientX, e.clientY);
+  } else if (tipo === 'botao') {
+    g.paradas = ED_CFG.botaoParadas; g.nomes = ED_CFG.botaoNomes;
+    var baseF = ED_CFG.botaoFator;
+    var bi = 0, bd = 1e9;
+    g.paradas.forEach(function(v, i){ var d = Math.abs(v - baseF); if (d < bd) { bd = d; bi = i; } });
+    g.base = bi; g.atual = bi; g.baseFator = baseF;
+    var trAnt = el.style.transform;
+    g.restaurar = function(){ el.style.transform = trAnt; };
+    edMostrarValor(edTextoBotao(g.atual), e.clientX, e.clientY);
+  } else if (tipo === 'citacao') {
+    g.base = ED_CFG.citacaoTamanho; g.atual = g.base;
+    var fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+    g.fonteBase = fs;
+    var fsAnt = el.style.fontSize;
+    g.restaurar = function(){ el.style.fontSize = fsAnt; };
+    edMostrarValor(edTextoCitacao(g.atual), e.clientX, e.clientY);
+  }
+  edGesto = g;
+}
+function edTextoFoto(i, ap){ var chave = ED_CFG.alturaOrdem[i]; return 'Altura da foto' + (ap === 'mobile' ? ' (mobile)' : '') + ': ' + ED_CFG.alturaRotulos[chave] + ' · ' + ED_CFG.alturaRazoes[chave]; }
+function edTextoBotao(i){ return 'Tamanho do botão (deste site): ' + ED_CFG.botaoNomes[i] + ' · ' + String(ED_CFG.botaoParadas[i]).replace('.', ',') + '×'; }
+function edTextoCitacao(v){ return 'Tamanho da citação: ' + String(Math.round(v * 100) / 100).replace('.', ',') + '×'; }
+function edMoverResize(e){
+  var g = edGesto; if (!g || g.tipo !== 'resize') return;
+  if (g.subtipo === 'foto') {
+    var idx = Math.min(g.ordem.length - 1, Math.max(0, g.base + Math.round((e.clientY - g.y0) / 30)));
+    if (idx !== g.atual) { g.atual = idx; g.el.style.aspectRatio = ED_CFG.alturaRazoes[g.ordem[idx]]; }
+    edMostrarValor(edTextoFoto(g.atual, g.aparelho), e.clientX, e.clientY);
+  } else if (g.subtipo === 'botao') {
+    var ib = Math.min(g.paradas.length - 1, Math.max(0, g.base + Math.round((e.clientY - g.y0) / 24)));
+    if (ib !== g.atual) { g.atual = ib; g.el.style.transform = 'scale(' + (g.paradas[ib] / g.baseFator) + ')'; }
+    edMostrarValor(edTextoBotao(g.atual), e.clientX, e.clientY);
+  } else if (g.subtipo === 'citacao') {
+    var v = Math.min(1.5, Math.max(0.8, Math.round((g.base + (e.clientX - g.x0) / 220) * 20) / 20));
+    g.atual = v;
+    g.el.style.fontSize = (g.fonteBase * v / g.base) + 'px';
+    edMostrarValor(edTextoCitacao(v), e.clientX, e.clientY);
+  }
+}
+function edSoltar(){
+  var g = edGesto; if (!g) return;
+  var eraResize = g.tipo === 'resize';
+  if (g.tipo === 'reordenar') {
+    if (g.para !== g.de) {
+      if (g.kind === 'secao') parent.postMessage({ tipo: 'ed-reordenar', alvo: 'secao', de: g.de, para: g.para }, '*');
+      else parent.postMessage({ tipo: 'ed-reordenar', alvo: 'item', caminho: g.chave, de: g.de, para: g.para }, '*');
+    }
+  } else if (g.tipo === 'respiro') {
+    if (g.atual !== g.base) parent.postMessage({ tipo: 'ed-respiro', aparelho: g.aparelho, indice: g.atual }, '*');
+  } else if (eraResize) {
+    if (g.subtipo === 'foto' && g.atual !== g.base) parent.postMessage({ tipo: 'ed-altura-foto', aparelho: g.aparelho, valor: g.ordem[g.atual] }, '*');
+    if (g.subtipo === 'botao' && g.atual !== g.base) parent.postMessage({ tipo: 'ed-botao-fator', valor: g.paradas[g.atual] }, '*');
+    if (g.subtipo === 'citacao' && g.atual !== g.base) parent.postMessage({ tipo: 'ed-citacao-tamanho', valor: g.atual }, '*');
+  }
+  if (eraResize && g.restaurar) { var r = g.restaurar; g.restaurar = null; r(); }
+  edLimparGesto();
+  edSuprimirClique = true;
+}
+document.addEventListener('pointerdown', function(e){
+  var alca = e.target.closest('.ed-alca');
+  if (alca) { edComecarResize(alca, e); e.preventDefault(); return; }
+  var resp = e.target.closest('.ed-respiro');
+  if (resp) { edComecarRespiro(e); e.preventDefault(); return; }
+  var rot = e.target.closest('.ed-rotulo-arrastar');
+  if (rot) { var sec = rot.closest('[data-ed-ordem]'); if (sec) { edComecarReordenar(sec, 'secao', e); e.preventDefault(); } return; }
+  var ia = e.target.closest('.ed-item-alca');
+  if (ia) { var it = ia.closest('[data-ed-item]'); if (it) { edComecarReordenar(it, 'item', e); e.preventDefault(); } return; }
+}, true);
+window.addEventListener('pointermove', function(e){
+  if (!edGesto) return;
+  if (edGesto.tipo === 'reordenar') edMoverReordenar(e);
+  else if (edGesto.tipo === 'resize') edMoverResize(e);
+  else if (edGesto.tipo === 'respiro') {
+    var g = edGesto;
+    var idx = Math.min(3, Math.max(0, g.base + Math.round((e.clientY - g.y0) / 26)));
+    g.atual = idx;
+    document.documentElement.style.setProperty('--resp', ED_CFG.respirosParadas[idx]);
+    edMostrarValor(edTextoRespiro(idx, g.aparelho), e.clientX, e.clientY);
+  }
+  e.preventDefault();
+}, { passive: false });
+window.addEventListener('pointerup', function(){ if (edGesto) edSoltar(); });
+window.addEventListener('pointercancel', function(){ if (edGesto) edCancelar(); });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && edGesto) edCancelar(); });
 </script><style>[data-ed]{cursor:pointer}[data-ed]:hover{outline:2px dashed #b4552d;outline-offset:2px}.ed-sel{outline:2px solid #b4552d !important;outline-offset:2px}.ed-tag{position:fixed;z-index:9999;display:none;background:#1c1a17;color:#f5efe6;font:600 12px/1.35 system-ui,-apple-system,sans-serif;padding:5px 9px;border-radius:6px;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:82vw}
 /* Bloco de foto VAZIO na prévia: sinaliza que está vazio e é clicável
    (affordance) — só na prévia; o site publicado não muda. */
 [data-ed].foto-ph{position:relative;cursor:pointer}
-[data-ed].foto-ph::after{content:'Sem foto · clique duas vezes para adicionar';position:absolute;left:50%;bottom:.6rem;transform:translateX(-50%);white-space:nowrap;font-size:.78rem;font-weight:600;color:var(--suave);background:var(--papel);border:1px solid var(--linha);border-radius:999px;padding:.3rem .7rem}</style>` : ''}
+[data-ed].foto-ph::after{content:'Sem foto · clique duas vezes para adicionar';position:absolute;left:50%;bottom:.6rem;transform:translateX(-50%);white-space:nowrap;font-size:.78rem;font-weight:600;color:var(--suave);background:var(--papel);border:1px solid var(--linha);border-radius:999px;padding:.3rem .7rem}
+/* Manipulação direta (v19) — alças, fantasma e linha de inserção.
+   Tudo isto vive SÓ na prévia; o publicado não recebe nada. */
+[data-ed-secao]{position:relative}
+.ed-rotulo-arrastar{position:absolute;top:.45rem;left:.45rem;z-index:60;background:#1c1a17;color:#f5efe6;font:600 11.5px/1 system-ui,-apple-system,sans-serif;padding:.42rem .6rem;border-radius:999px;cursor:grab;opacity:0;transition:opacity .15s;box-shadow:0 2px 8px rgba(0,0,0,.3);touch-action:none;user-select:none;-webkit-user-select:none}
+[data-ed-secao]:hover>.ed-rotulo-arrastar,.ed-secao-sel>.ed-rotulo-arrastar{opacity:1}
+.ed-respiro{position:absolute;top:-.55rem;left:50%;transform:translateX(-50%);z-index:60;background:#1c1a17;color:#f5efe6;font:600 11px/1 system-ui,-apple-system,sans-serif;padding:.34rem .55rem;border-radius:999px;cursor:ns-resize;opacity:0;transition:opacity .15s;box-shadow:0 2px 8px rgba(0,0,0,.3);touch-action:none;user-select:none;-webkit-user-select:none}
+[data-ed-secao]:hover>.ed-respiro,.ed-secao-sel>.ed-respiro{opacity:1}
+.ed-item-alca{position:absolute;top:.35rem;right:.35rem;z-index:60;background:#1c1a17;color:#f5efe6;font:600 12px/1 system-ui,-apple-system,sans-serif;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:grab;opacity:0;transition:opacity .15s;box-shadow:0 2px 8px rgba(0,0,0,.3);touch-action:none;user-select:none;-webkit-user-select:none}
+[data-ed-item]{position:relative}
+[data-ed-item]:hover>.ed-item-alca,.ed-sel>.ed-item-alca{opacity:1}
+.ed-alca{position:absolute;bottom:-.55rem;left:50%;transform:translateX(-50%);z-index:61;background:#b4552d;color:#fff;font:700 12px/1 system-ui,-apple-system,sans-serif;padding:.34rem .6rem;border-radius:999px;cursor:ns-resize;box-shadow:0 2px 8px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
+.ed-fantasma{position:fixed;z-index:9998;pointer-events:none;opacity:.88;max-height:130px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);border-radius:10px}
+.ed-linha{position:fixed;z-index:9997;height:3px;background:#b4552d;border-radius:2px;pointer-events:none;box-shadow:0 0 0 1px rgba(180,85,45,.35)}
+.ed-arrastando{opacity:.4}</style>` : ''}
+
 </body>
 </html>`;
 }

@@ -210,7 +210,7 @@ const ROTULOS_FORMATO = {
   'galeria': 'Galeria de fotografia', 'linha-do-tempo': 'Linha do tempo',
   'dois-atos': 'Dois atos', 'triptico': 'Tríptico', 'capitulos': 'Capítulos',
   'botoes': 'Página de links', 'redirecionamento': 'Redirecionamento',
-  'preservada': 'Página preservada'
+  'preservada': 'Página preservada', 'livre': 'Estrutura livre'
 };
 export function rotuloFormato(formato) {
   return ROTULOS_FORMATO[formato] || formato;

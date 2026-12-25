@@ -51,8 +51,8 @@ ok(!app.includes("localStorage.setItem('editor-sites:blocos"), 'o estado do acor
 ok(app.includes('function pintarBlocosPainel()'), 'a pintura dos blocos é função própria');
 ok(app.includes('contasBlocosPainel'), 'os cabeçalhos mostram a contagem de cada bloco');
 ok(css.includes('.bloco-cab{') && css.includes('min-height:56px'), 'o cabeçalho do bloco tem alvo ≥44px (56px)');
-ok(sw.includes('editor-sites-v18'), 'cache do service worker na v18');
-ok(app.includes('Studio v18'), 'o rodapé do Painel diz v18');
+ok(/editor-sites-v\d+/.test(sw), 'cache do service worker versionado');
+ok(/Studio v\d+/.test(app), 'o rodapé do Painel traz a versão do Studio');
 
 // ——— Bloco 1b: contêiner largo ———
 console.log('Bloco 1b — contêiner do Painel (Frente 1, item do print):');

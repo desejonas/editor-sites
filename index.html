@@ -49,9 +49,12 @@
 <div id="view-painel">
   <header class="topo-painel">
     <div>
-      <p class="sobretitulo">Editor — Sites para Psicólogos</p>
       <h1>Studio</h1>
-      <p class="sub">Seus sites de cliente, num programa só — edita e publica sem depender de IA.</p>
+      <!-- Cabeçalho limpo a pedido do Jonas (v19): saíram a linha
+           (a linha de sobretítulo) e a tagline
+           (a frase que ficava sob o título). O
+           cabeçalho do Painel é só o título e as ações. A classe
+           .sobretitulo segue viva no portão ("Área restrita"). -->
     </div>
     <div class="topo-acoes">
       <button class="btn-laranja" id="btn-novo-site">+ Novo site</button>
@@ -141,6 +144,10 @@
     </div>
   </header>
 
+  <!-- Migalhas (v19): onde ele está na página — raiz → seção →
+       bloco, com os pais clicáveis levando o painel ao nível. -->
+  <nav class="migalhas" id="migalhas" aria-label="Posição na página" hidden></nav>
+
   <div class="editor-corpo">
     <!-- Trilho esquerdo: seções -->
     <nav class="trilho" id="trilho-secoes" aria-label="Seções da página"></nav>
@@ -179,6 +186,26 @@
       <button data-nav="publicar" class="destaque-nav">Publicar</button>
     </div>
   </nav>
+
+  <!-- Barra flutuante da seleção (v19, referência Wix Studio Two):
+       pílula sobre o rodapé do canvas com as ações do que está
+       selecionado na prévia e o "Mais ações" com os atalhos
+       escritos ao lado de cada item. -->
+  <div class="barra-selecao" id="barra-selecao" hidden>
+    <span class="bs-rotulo" id="bs-rotulo"></span>
+    <button type="button" class="bs-btn" id="bs-subir" title="Mover para cima (↑)">↑</button>
+    <button type="button" class="bs-btn" id="bs-descer" title="Mover para baixo (↓)">↓</button>
+    <button type="button" class="bs-btn" id="bs-duplicar" title="Duplicar (⌘D)">Duplicar</button>
+    <button type="button" class="bs-btn bs-perigo" id="bs-remover" title="Remover">Remover</button>
+    <span class="bs-sep" aria-hidden="true"></span>
+    <button type="button" class="bs-btn" id="bs-mais" aria-haspopup="true">Mais ações ▾</button>
+    <div class="bs-menu" id="bs-menu" hidden>
+      <button type="button" data-bs-acao="desfazer">Desfazer <kbd>⌘Z</kbd></button>
+      <button type="button" data-bs-acao="refazer">Refazer <kbd>⌘⇧Z</kbd></button>
+      <button type="button" data-bs-acao="salvar">Salvar agora <kbd>⌘S</kbd></button>
+      <button type="button" data-bs-acao="publicar">Publicar <kbd>⌘⏎</kbd></button>
+    </div>
+  </div>
 </div>
 
 <!-- ══════════ ENQUADRAMENTO (foto) ══════════ -->

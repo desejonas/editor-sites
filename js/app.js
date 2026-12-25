@@ -2,8 +2,9 @@
 // Sem IA no uso: tudo aqui é código determinístico sobre o arquivo de
 // estado. A prévia é o HTML gerado pelo mesmo gerador da publicação.
 import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GALERIA_MODELO } from './presets.js';
-import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao, DOCUMENTOS_SERVICO, documentosDoEstado, midiaBancoDoEstado } from './estado.js';
+import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao, DOCUMENTOS_SERVICO, documentosDoEstado, midiaBancoDoEstado, estadoLivreNovo, estadoLivreJonas, blocoLivreNovo, TIPOS_BLOCO_LIVRE, PARADAS_TAMANHO_LIVRE, moverNaLista } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
+import { gerarPaginaLivreHTML } from './gerador-livre.js';
 import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarEstadoPublicadoCandidatos, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario } from './intermediario.js';
 import { tipoDeMidia, nomeDeMidia, coletarMidiasDoSite, coletarMidiasDaPaginaJonas, juntarBanco } from './midia.js';
 import { gerarPaginaJonasHTML } from './gerador-jonas.js';
@@ -215,6 +216,10 @@ function modeloEfetivo(id) {
 // antiga do intermediário = vale o local, nada quebra.
 const ehJonas = e => !!e && (e.tipo === 'jonas' || e.tipo === 'servico');
 const ehServico = e => !!e && e.tipo === 'servico';
+// Páginas do zero (v19): formato 'livre' — cliente (formato no topo
+// do estado) ou página dele (pagina.formato). A árvore vive em
+// secoesLivre nos dois casos.
+const ehLivre = e => !!e && (e.formato === 'livre' || (e.pagina && e.pagina.formato === 'livre'));
 const nomeQualquer = e => ehJonas(e) ? nomePaginaJonas(e) : nomeExibicao(e);
 const CHAVE_GLOBAIS = 'editor-sites:globais';
 let globais = carregarGlobais();
@@ -804,18 +809,20 @@ function renderPainel() {
         if (!e.cabeca.descricao) anotarPendencia(nomePaginaJonas(e), 'falta a descrição (meta)');
       }
       const dominioPagina = ehServico(e) ? 'sites.jonasaraujo.com' : 'jonasaraujo.com';
+      const ehLivreJonas = e.pagina.formato === 'livre';
       const cardJ = document.createElement('article');
       cardJ.className = 'cartao-site';
       cardJ.innerHTML = `
       <h3>${escHTML(nomePaginaJonas(e))}</h3>
-      <p class="meta">${rotuloFormato(e.pagina.formato)} · ${dominioPagina}/${escHTML(e.pagina.caminho)}<br>migrada do site no ar · editada ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
+      <p class="meta">${rotuloFormato(e.pagina.formato)} · ${dominioPagina}/${escHTML(e.pagina.caminho)}<br>${ehLivreJonas ? 'criada no Studio' : 'migrada do site no ar'} · editada ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
       <div class="selos">
-        <span class="selo ok">No ar (cópia editável)</span>
-        ${reg.publicado ? '' : '<span class="selo">Nada republicado pelo Studio</span>'}
+        ${ehLivreJonas
+          ? (reg.publicado ? '<span class="selo ok">Publicada pelo Studio</span>' : '<span class="selo">Rascunho — ainda não publicada</span>')
+          : `<span class="selo ok">No ar (cópia editável)</span>${reg.publicado ? '' : '<span class="selo">Nada republicado pelo Studio</span>'}`}
       </div>
       <div class="acoes">
         <button class="btn-laranja" data-acao="abrir">Abrir no editor</button>
-        <a class="btn-neutro link-acao" href="${escHTML(e.pagina.url)}" target="_blank" rel="noopener">Abrir no navegador</a>
+        ${ehLivreJonas && !reg.publicado ? '' : `<a class="btn-neutro link-acao" href="${escHTML(e.pagina.url)}" target="_blank" rel="noopener">Abrir no navegador</a>`}
         <button class="btn-neutro" data-acao="exportar">Exportar estado</button>
         <button class="btn-neutro" data-acao="arquivar">Arquivar</button>
         <button class="btn-neutro perigo" data-acao="apagar">Apagar…</button>
@@ -842,7 +849,7 @@ function renderPainel() {
     card.className = 'cartao-site';
     card.innerHTML = `
       <h3>${nomeExibicao(e)}</h3>
-      <p class="meta">Modelo ${M.id} · ${M.nome}<br>${e.ficha.dominio || e.publicacao.endereco || 'sem domínio'} · editado ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
+      <p class="meta">${e.formato === 'livre' ? `Estrutura livre — sem modelo (base: ${M.nome})` : `Modelo ${M.id} · ${M.nome}`}<br>${e.ficha.dominio || e.publicacao.endereco || 'sem domínio'} · editado ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
       <div class="selos">
         <span class="selo ${publicado ? 'ok' : 'alerta'}">${publicado ? 'Publicado' : 'Não publicado'}</span>
         ${alterado ? '<span class="selo alerta">Rascunho com alterações</span>' : ''}
@@ -872,6 +879,30 @@ function renderPainel() {
   });
   pintarSubgruposClientes(subgrupos);
   pintarGruposJonas(gruposJonas);
+  // Nova página dele do zero (v19): o mesmo "Do zero — estrutura
+  // livre" dos sites de cliente, no fluxo das páginas dele.
+  if (listaJ0) {
+    const acaoNova = document.createElement('div');
+    acaoNova.className = 'acao-nova-pagina';
+    acaoNova.innerHTML = '<button type="button" class="btn-neutro" id="btn-nova-pagina-livre">+ Nova página do zero — estrutura livre</button><small class="dica" style="display:block;margin-top:.45rem">Nasce como rascunho com uma seção vazia para compor com blocos. Publicar páginas suas pelo Studio é a rodada v21.</small>';
+    acaoNova.querySelector('#btn-nova-pagina-livre').onclick = () => {
+      abrirModal('Nova página do zero', `
+        <label class="campo"><span>Nome da página</span><input type="text" id="nova-pagina-nome" placeholder="Ex.: Oficina de escrita"></label>
+        <label class="campo"><span>Endereço (arquivo no jonasaraujo.com)</span><input type="text" id="nova-pagina-caminho" placeholder="Ex.: oficina.html"></label>
+        <small class="dica">A página nasce rascunho no Studio, com uma seção vazia. O endereço é o nome do arquivo onde ela vai morar quando for publicada (v21).</small>`,
+        [{ rotulo: 'Cancelar' }, {
+          rotulo: 'Criar rascunho', primario: true, manterAberto: true, acao: () => {
+            const nome = $('#nova-pagina-nome').value.trim();
+            const caminho = $('#nova-pagina-caminho').value.trim().replace(/^\/+/, '');
+            if (!nome) { toast('Dê um nome à página.'); return; }
+            const e = estadoLivreJonas(nome, caminho);
+            salvarRegistro(e.id, { rascunho: e, publicado: null, historico: [], histIdx: -1 });
+            fecharModal(); renderPainel(); abrirEditor(e.id);
+          }
+        }]);
+    };
+    listaJ0.appendChild(acaoNova);
+  }
   pintarModelos();
   contasBlocosPainel = { clientes: totalClientes, paginas: totalPaginas, modelos: MODELOS.length, arquivados: arquivadosJonas };
   pintarBlocosPainel();
@@ -908,7 +939,7 @@ let pingEmAndamento = false;
 function pintarRodapePainel() {
   const el = $('#modo-intermediario');
   if (!el) return;
-  let texto = 'Studio v18 · ' + (lerSessao()
+  let texto = 'Studio v19 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -977,7 +1008,10 @@ function nomeSecaoExibicao(id) {
 function abrirEditor(id) {
   const reg = carregarRegistro(id); if (!reg) return;
   atual = { id, reg };
-  if (ehJonas(reg.rascunho)) { secaoAtual = 'pagina'; abaAtual = 'conteudo'; garantirAssetsVivos(reg.rascunho); }
+  definirSelecaoPrevia(null);
+  ancoraRolagemPrevia = null; // trocar de site abre no topo (v19)
+  if (ehLivre(reg.rascunho)) { secaoAtual = 'livre:0'; abaAtual = 'conteudo'; }
+  else if (ehJonas(reg.rascunho)) { secaoAtual = 'pagina'; abaAtual = 'conteudo'; garantirAssetsVivos(reg.rascunho); }
   mobileConferida = false;
   $('#view-painel').hidden = true; $('#view-editor').hidden = false;
   renderTrilho(); renderBarra(); renderPainelLateral(); renderPreview(true);
@@ -1013,6 +1047,23 @@ function renderTrilho() {
   // Fechar visível — a folha inferior sem affordance de fechar era
   // o "não consigo voltar" do Jonas (v17).
   const folhaCab = '<div class="folha-cab"><span class="folha-alca" aria-hidden="true"></span><button type="button" class="folha-fechar" data-fechar-folha aria-label="Fechar lista de seções">Fechar ✕</button></div>';
+  if (ehLivre(estado())) {
+    // Trilho da árvore (v19): uma entrada por seção + a Página.
+    // As seções reordenam ARRASTANDO pela alça (⠿) — o mesmo gesto
+    // da prévia, no trilho.
+    trilho.innerHTML = folhaCab + '<h4>Seções da página</h4>' +
+      (estado().secoesLivre || []).map((s, i) => `<button data-secao="livre:${i}" class="${secaoAtual === 'livre:' + i ? 'ativo' : ''}"><span class="trilho-alca" data-alca-trilho title="Arrastar para reordenar a seção">⠿</span>Seção ${i + 1} · ${s.blocos.length} bloco(s)</button>`).join('') +
+      `<button data-secao="livre-pagina" class="${secaoAtual === 'livre-pagina' ? 'ativo' : ''}">Página — nome, endereço, crédito</button>`;
+    trilho.querySelectorAll('button[data-secao]').forEach(b => b.onclick = () => {
+      if (Date.now() - ultimoArrastoTrilho < 300) return; // foi arrasto, não clique
+      secaoAtual = b.dataset.secao; abaAtual = 'conteudo';
+      document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+      renderTrilho(); renderPainelLateral();
+      $('#trilho-secoes').classList.remove('aberto');
+    });
+    ligarArrastoTrilhoLivre();
+    return;
+  }
   if (ehJonas(estado())) {
     trilho.innerHTML = folhaCab + '<h4>Seções da página</h4>' + secoesDaPagina(estado())
       .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${s.nome}</button>`).join('');
@@ -1027,12 +1078,75 @@ function renderTrilho() {
   const temEspaco = estado().ficha.modalidade !== 'online';
   trilho.innerHTML = folhaCab + '<h4>Seções da página</h4>' + SECOES
     .filter(s => s.id !== 'espaco' || temEspaco)
-    .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${nomeSecaoExibicao(s.id)}</button>`).join('');
+    .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${estado().design.ordem.includes(s.id) ? '<span class="trilho-alca" data-alca-trilho title="Arrastar para mudar a posição da seção na página">⠿</span>' : ''}${nomeSecaoExibicao(s.id)}</button>`).join('');
   trilho.querySelectorAll('button[data-secao]').forEach(b => b.onclick = () => {
+    if (Date.now() - ultimoArrastoTrilho < 300) return; // foi arrasto, não clique
     secaoAtual = b.dataset.secao; abaAtual = 'conteudo';
     document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
     renderTrilho(); renderPainelLateral();
     $('#trilho-secoes').classList.remove('aberto');
+  });
+  ligarArrastoTrilhoCliente();
+}
+
+// ————————————————— v19: arrastar para reordenar no trilho —————————————————
+// A alça (⠿) de um botão do trilho arrasta a seção: o destino é o
+// botão sob o ponteiro ao soltar, e a seção toma o lugar dele na
+// ordem da página (moverNaLista). Vale para as seções do meio dos
+// sites de cliente (design.ordem) e para as seções da árvore livre.
+let ultimoArrastoTrilho = 0;
+function ligarArrastoTrilho(itens, aoConfirmar) {
+  itens.forEach(({ el, alca, de }) => {
+    if (!alca) return;
+    alca.addEventListener('pointerdown', ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const botoes = itens.map(x => x.el);
+      let alvo = null;
+      const mover = e2 => {
+        const b = botoes.find(x => { const r = x.getBoundingClientRect(); return e2.clientY >= r.top && e2.clientY <= r.bottom; });
+        botoes.forEach(x => x.classList.remove('trilho-destino'));
+        alvo = b || null;
+        if (b) b.classList.add('trilho-destino');
+      };
+      const soltar = () => {
+        window.removeEventListener('pointermove', mover);
+        window.removeEventListener('pointerup', soltar);
+        botoes.forEach(x => x.classList.remove('trilho-destino'));
+        ultimoArrastoTrilho = Date.now();
+        if (alvo && alvo !== el) aoConfirmar(de, alvo);
+      };
+      window.addEventListener('pointermove', mover);
+      window.addEventListener('pointerup', soltar);
+    });
+  });
+}
+function ligarArrastoTrilhoCliente() {
+  const itens = [];
+  document.querySelectorAll('#trilho-secoes button[data-secao]').forEach(b => {
+    const alca = b.querySelector('[data-alca-trilho]');
+    if (alca) itens.push({ el: b, alca, de: estado().design.ordem.indexOf(b.dataset.secao) });
+  });
+  ligarArrastoTrilho(itens, (de, alvoEl) => {
+    const para = estado().design.ordem.indexOf(alvoEl.dataset.secao);
+    if (para < 0 || para === de) return;
+    mudou('design.ordem', moverNaLista([...estado().design.ordem], de, para));
+    renderPainelLateral();
+    toast('Seção movida para a posição ' + (para + 1) + ' da página.');
+  });
+}
+function ligarArrastoTrilhoLivre() {
+  const itens = [];
+  document.querySelectorAll('#trilho-secoes button[data-secao^="livre:"]').forEach(b => {
+    const alca = b.querySelector('[data-alca-trilho]');
+    if (alca) itens.push({ el: b, alca, de: Number(b.dataset.secao.slice(6)) });
+  });
+  ligarArrastoTrilho(itens, (de, alvoEl) => {
+    const para = Number(alvoEl.dataset.secao.slice(6));
+    if (para === de) return;
+    mudou('secoesLivre', moverNaLista([...(estado().secoesLivre || [])], de, para));
+    secaoAtual = 'livre:' + para;
+    renderTrilho(); renderPainelLateral();
+    toast('Seção movida para a posição ' + (para + 1) + '.');
   });
 }
 
@@ -1081,13 +1195,81 @@ function rotulosPreviaJonas(e) {
   return mapa;
 }
 
+// ——— Rolagem da prévia preservada (v19) ———
+// Defeito relatado pelo Jonas editando os cartões de "Para quem é":
+// a cada edição no painel, a prévia regenerava e voltava ao TOPO,
+// obrigando a descer de novo até a seção em edição. A troca de
+// srcdoc nasce sempre com a rolagem zerada; a correção captura a
+// posição ANTES de trocar o documento — com âncora: o elemento que
+// cruza a linha do topo da prévia e o quanto dele está acima dela —
+// e restaura no load do documento novo (a âncora absorve a mudança
+// de altura que a própria edição causa). Vale para edição vinda do
+// painel e da própria prévia, em qualquer aparelho. Trocar de site
+// zera (abrirEditor limpa a âncora): abrir outro site no topo é o
+// comportamento certo. Família do defeito da v13 (o clique que
+// rolava o PAINEL) — mas esta é a rolagem DA PRÉVIA.
+let ancoraRolagemPrevia = null; // { chave, y, relTopo }
+function capturarRolagemPrevia(iframe) {
+  try {
+    const w = iframe.contentWindow;
+    if (!w || !w.document || !w.document.body) return null;
+    const y = w.scrollY || 0;
+    if (y <= 0) return { chave: null, y: 0, relTopo: 0 };
+    const candidatos = w.document.querySelectorAll('[data-ed-secao], [data-ed], section, footer');
+    let ancora = null;
+    candidatos.forEach((el, i) => {
+      if (ancora) return;
+      const r = el.getBoundingClientRect();
+      if (r.bottom > 2 && r.top < w.innerHeight) {
+        ancora = {
+          chave: el.getAttribute('data-ed-secao') || el.getAttribute('data-ed') || el.id || ('idx:' + i),
+          y, relTopo: r.top
+        };
+      }
+    });
+    return ancora || { chave: null, y, relTopo: 0 };
+  } catch (e) { return null; }
+}
+function restaurarRolagemPrevia(iframe) {
+  const a = ancoraRolagemPrevia;
+  if (!a || !(a.y > 0)) return;
+  try {
+    const w = iframe.contentWindow;
+    if (!w || !w.document) return;
+    let destino = a.y;
+    if (a.chave) {
+      let el = null;
+      if (a.chave.startsWith('idx:')) el = w.document.querySelectorAll('[data-ed-secao], [data-ed], section, footer')[Number(a.chave.slice(4))];
+      else el = w.document.querySelector(`[data-ed-secao="${a.chave}"], [data-ed="${a.chave}"], #${CSS.escape(a.chave)}`);
+      if (el) destino = el.getBoundingClientRect().top + w.scrollY - a.relTopo;
+    }
+    w.scrollTo(0, Math.max(0, destino));
+  } catch (e) { /* prévia sem documento acessível: nada a restaurar */ }
+}
+
 function renderPreview(imediato) {
   clearTimeout(timerPreview);
   const montar = () => {
-    const html = ehJonas(estado())
-      ? gerarPaginaJonasHTML(estado(), globais, { editor: true, assetsHTML: assetsVivosPorCaminho[estado().pagina.caminho] || undefined, rotulosPrevia: rotulosPreviaJonas(estado()) })
-      : gerarSiteHTML(estado(), { editor: true, ajustesModelos: ajustesModelos.modelos });
     const iframe = $('#canvas');
+    // Captura a rolagem do documento atual ANTES de trocá-lo.
+    const captura = capturarRolagemPrevia(iframe);
+    if (captura) ancoraRolagemPrevia = captura;
+    const eAtual = estado();
+    const html = ehLivre(eAtual)
+      ? gerarPaginaLivreHTML(eAtual, { editor: true, ajustesModelos: ajustesModelos.modelos, aparelho })
+      : ehJonas(eAtual)
+      ? gerarPaginaJonasHTML(eAtual, globais, { editor: true, assetsHTML: assetsVivosPorCaminho[eAtual.pagina.caminho] || undefined, rotulosPrevia: rotulosPreviaJonas(eAtual) })
+      : gerarSiteHTML(eAtual, { editor: true, ajustesModelos: ajustesModelos.modelos, aparelho });
+    if (ancoraRolagemPrevia && ancoraRolagemPrevia.y > 0) {
+      const aoCarregar = () => {
+        iframe.removeEventListener('load', aoCarregar);
+        restaurarRolagemPrevia(iframe);
+        // Segunda passada curta: fontes/imagens tardias podem
+        // empurrar o layout depois do load — a âncora se reancora.
+        setTimeout(() => restaurarRolagemPrevia(iframe), 90);
+      };
+      iframe.addEventListener('load', aoCarregar);
+    }
     iframe.srcdoc = html;
     const moldura = $('#canvas-moldura');
     const larguras = { desktop: '100%', tablet: '768px', mobile: '390px' };
@@ -1173,10 +1355,181 @@ function grupo(titulo, corpoHTML, seloFixo) {
   return `<div class="grupo"><button class="cab" type="button" aria-expanded="true">${titulo}${seloFixo ? '<span class="fixo-selo">FIXO DO MODELO</span>' : ''}<span>›</span></button><div class="corpo">${corpoHTML}</div></div>`;
 }
 
+// ————————————————— v19: painel das páginas do zero (formato 'livre') —————————————————
+// Conteúdo = a ÁRVORE: a seção escolhida no trilho, com os blocos
+// dela (campos por tipo, subir/descer/duplicar/remover) e os botões
+// de compor (adicionar bloco/seção). Design = os dados da Página
+// (nome, endereço, título da aba, crédito). Tudo escreve pelos
+// caminhos de sempre (mudou → Desfazer + salvamento automático).
+function indiceSecaoLivre() {
+  const m = /^livre:(\d+)$/.exec(secaoAtual || '');
+  const total = (estado().secoesLivre || []).length;
+  return m ? Math.min(Number(m[1]), Math.max(0, total - 1)) : 0;
+}
+function htmlLivreConteudo() {
+  const e = estado();
+  const i = indiceSecaoLivre();
+  const s = (e.secoesLivre || [])[i] || { respiro: 1, blocos: [] };
+  const nomesRespiro = ['Justo', 'Padrão', 'Solto', 'Amplo'];
+  const campoBloco = (j, rotulo, inner) => `<label class="campo"><span>${rotulo}</span>${inner}</label>`;
+  const blocoHTML = (b, j) => {
+    let campos = '';
+    if (b.tipo === 'titulo') {
+      campos = campoBloco(j, 'Texto do título', `<textarea data-livre-campo="texto" data-livre-bloco="${j}" rows="2">${escHTML(b.texto || '')}</textarea>`) +
+        campoBloco(j, 'Tamanho', `<select data-livre-campo="tamanho" data-livre-bloco="${j}">${PARADAS_TAMANHO_LIVRE.map(v => `<option value="${v}" ${Number(b.tamanho || 1) === v ? 'selected' : ''}>${v === 0.85 ? 'Menor' : v === 1 ? 'Padrão' : v === 1.2 ? 'Maior' : 'Máximo'} (${String(v).replace('.', ',')}×)</option>`).join('')}</select>`);
+    } else if (b.tipo === 'texto') {
+      campos = campoBloco(j, 'Texto (parágrafos separados por linha em branco)', `<textarea data-livre-campo="texto" data-livre-bloco="${j}" rows="5">${escHTML(b.texto || '')}</textarea>`);
+    } else if (b.tipo === 'imagem') {
+      const f = b.foto || {};
+      campos = `<div class="foto-previa">${f.src ? `<img src="${escHTML(f.src)}" alt="">` : '<span>Sem foto</span>'}</div>
+        <div style="display:flex;gap:.5rem;margin:.5rem 0"><button type="button" class="btn-neutro mini" data-livre-foto="${j}">${f.src ? 'Trocar foto' : 'Adicionar foto'}</button></div>` +
+        campoBloco(j, 'Altura da imagem', `<select data-livre-campo="altura" data-livre-bloco="${j}">${Object.entries(ALTURAS_FOTO).map(([v, r]) => `<option value="${v}" ${(b.altura || 'padrao') === v ? 'selected' : ''}>${{ baixa: 'Baixa', padrao: 'Padrão', alta: 'Alta' }[v]} (${r})</option>`).join('')}</select>`) +
+        campoBloco(j, 'Legenda (opcional)', `<input type="text" data-livre-campo="legenda" data-livre-bloco="${j}" value="${escHTML(b.legenda || '')}">`);
+    } else if (b.tipo === 'botao') {
+      campos = campoBloco(j, 'Texto do botão', `<input type="text" data-livre-campo="texto" data-livre-bloco="${j}" value="${escHTML(b.texto || '')}">`) +
+        campoBloco(j, 'Destino (vazio = WhatsApp da ficha, em site de cliente)', `<input type="text" data-livre-campo="href" data-livre-bloco="${j}" value="${escHTML(b.href || '')}" placeholder="https://…">`);
+    } else if (b.tipo === 'citacao') {
+      campos = campoBloco(j, 'Frase', `<textarea data-livre-campo="frase" data-livre-bloco="${j}" rows="3">${escHTML(b.frase || '')}</textarea>`) +
+        campoBloco(j, 'Autoria (opcional)', `<input type="text" data-livre-campo="autoria" data-livre-bloco="${j}" value="${escHTML(b.autoria || '')}">`) +
+        campoBloco(j, 'Tamanho', `<select data-livre-campo="tamanho" data-livre-bloco="${j}">${PARADAS_TAMANHO_LIVRE.map(v => `<option value="${v}" ${Number(b.tamanho || 1) === v ? 'selected' : ''}>${v === 0.85 ? 'Menor' : v === 1 ? 'Padrão' : v === 1.2 ? 'Maior' : 'Máximo'} (${String(v).replace('.', ',')}×)</option>`).join('')}</select>`);
+    } else if (b.tipo === 'espacador') {
+      campos = campoBloco(j, 'Altura do respiro', `<select data-livre-campo="altura" data-livre-bloco="${j}">${[1, 2, 3, 4, 6, 8, 10, 12].map(u => `<option value="${u}" ${Number(b.altura || 4) === u ? 'selected' : ''}>${u * 8}px</option>`).join('')}</select>`);
+    }
+    return `<div class="faq-item-ed" data-livre-bloco="${j}">
+      <div class="topo"><strong>${ROTULOS_BLOCO_LIVRE[b.tipo] || 'Bloco'} ${j + 1}</strong><span>
+        <button class="btn-neutro mini" data-livre-op="subir" data-livre-bloco="${j}">↑</button>
+        <button class="btn-neutro mini" data-livre-op="descer" data-livre-bloco="${j}">↓</button>
+        <button class="btn-neutro mini" data-livre-op="duplicar" data-livre-bloco="${j}">Duplicar</button>
+        <button class="btn-neutro mini perigo" data-livre-op="remover" data-livre-bloco="${j}">Remover</button></span></div>
+      ${campos}</div>`;
+  };
+  return grupo(`Seção ${i + 1}`,
+    `<div class="linha"><span class="rotulo">Respiro da seção</span><span class="segmentado">${nomesRespiro.map((n, k) => `<button data-livre-respiro="${k}" class="${(s.respiro ?? 1) === k ? 'ativo' : ''}">${n}</button>`).join('')}</span></div>
+     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.4rem 0 .8rem">
+       <button type="button" class="btn-neutro mini" data-livre-secao-op="subir">↑ Seção</button>
+       <button type="button" class="btn-neutro mini" data-livre-secao-op="descer">↓ Seção</button>
+       <button type="button" class="btn-neutro mini perigo" data-livre-secao-op="remover">Remover seção</button>
+     </div>
+     <small class="dica">Reordenar também arrastando: a seção, pelo rótulo dela na prévia ou pela alça no trilho; os blocos, pela alça de cada um na prévia.</small>`, true) +
+    (s.blocos.length ? s.blocos.map((b, j) => blocoHTML(b, j)).join('') : '<p class="sub" style="margin:.5rem 0">Seção vazia — ela ensina pelo vazio: adicione o primeiro bloco abaixo e a prévia mostra na hora.</p>') +
+    grupo('Adicionar bloco', `<div style="display:flex;flex-wrap:wrap;gap:.5rem">${TIPOS_BLOCO_LIVRE.map(([t, r]) => `<button type="button" class="btn-neutro" data-livre-add="${t}">+ ${r}</button>`).join('')}</div>
+     <p style="margin-top:.9rem"><button type="button" class="btn-neutro" data-livre-add-secao>+ Adicionar seção</button></p>`, true);
+}
+function htmlLivrePagina() {
+  const e = estado();
+  if (ehJonas(e)) {
+    return grupo('Página', `
+      ${campo('pagina.nome', 'Nome da página')}
+      ${campo('pagina.caminho', 'Endereço (arquivo no site, ex.: nova-pagina.html)')}
+      ${campo('pagina.tituloAba', 'Título da aba (vazio = Nome | Jonas Araújo)')}
+      ${campo('pagina.credito', 'Crédito do rodapé (vazio = sem crédito)')}
+      <label class="campo"><span>Modelo-base (cores e tipografia)</span><select data-campo="pagina.modeloBase">${MODELOS.map(m => `<option value="${m.id}" ${Number(e.pagina.modeloBase || 3) === m.id ? 'selected' : ''}>${m.id} · ${m.nome}</option>`).join('')}</select></label>
+      <small class="dica">Página sua em estrutura livre: nasce rascunho no Studio. Publicar páginas suas pelo Studio é a rodada v21 — por enquanto, o botão Publicar segue no desenho atual.</small>`, true);
+  }
+  return grupo('Página e ficha', `
+    <label class="campo"><span>Modelo-base (cores e tipografia)</span><select data-campo="modelo">${MODELOS.map(m => `<option value="${m.id}" ${Number(e.modelo || 3) === m.id ? 'selected' : ''}>${m.id} · ${m.nome}</option>`).join('')}</select></label>
+    ${campo('ficha.nomeCompleto', 'Nome completo')}
+    ${campo('ficha.nomeProfissional', 'Nome profissional (cabeçalho e rodapé)')}
+    ${campo('ficha.crp', 'CRP')}
+    ${campo('ficha.whatsapp', 'WhatsApp (só números, com DDI)')}
+    ${campo('ficha.dominio', 'Domínio')}
+    ${campo('publicacao.endereco', 'Endereço de publicação')}
+    ${campo('publicacao.tituloAba', 'Título da aba (vazio = padrão Psicóloga | Nome)')}
+    ${campo('publicacao.creditoTexto', 'Crédito do rodapé')}
+    <small class="dica">Site de estrutura livre: publica pelo intermediário como os sites de modelo (mesmo repositório, mesmo fluxo). O modelo escolhido na criação é a base de cores e tipografia — os Ajustes do modelo e os Seus ajustes valem como nos outros sites.</small>`, true);
+}
+function htmlLivreAjustes() {
+  return grupo('Seus ajustes nesta página', `<small class="dica">Numa página de estrutura livre, os parâmetros moram nos blocos e nas seções (Conteúdo) e nos dados da página (Design). As cores livres deste site, quando existirem, se ajustam trocando o modelo-base ou pelos Ajustes do modelo — a cascata é a mesma dos sites de modelo.</small>`, true);
+}
+function ligarEventosLivre() {
+  const corpo = $('#painel-corpo');
+  const i = indiceSecaoLivre();
+  const caminhoSecao = `secoesLivre.${i}`;
+  corpo.querySelectorAll('.grupo > .cab').forEach(cab => cab.onclick = () => {
+    const c = cab.nextElementSibling; c.style.display = c.style.display === 'none' ? '' : 'none';
+    cab.setAttribute('aria-expanded', c.style.display === 'none' ? 'false' : 'true');
+  });
+  corpo.querySelectorAll('[data-campo]').forEach(el => {
+    el.addEventListener('input', () => {
+      let v = el.value;
+      if (el.dataset.campo === 'pagina.modeloBase' || el.dataset.campo === 'modelo') v = Number(v);
+      mudou(el.dataset.campo, v);
+    });
+    el.addEventListener('change', () => { if (el.dataset.campo === 'pagina.modeloBase' || el.dataset.campo === 'modelo') renderPreview(true); });
+  });
+  corpo.querySelectorAll('[data-livre-campo]').forEach(el => {
+    el.addEventListener('input', () => {
+      const j = Number(el.dataset.livreBloco);
+      let v = el.value;
+      if (el.dataset.livreCampo === 'tamanho') v = Number(v);
+      if (el.dataset.livreCampo === 'altura' && (lerCaminho(estado(), `${caminhoSecao}.blocos.${j}`) || {}).tipo === 'espacador') v = Number(v);
+      mudou(`${caminhoSecao}.blocos.${j}.${el.dataset.livreCampo}`, v);
+    });
+  });
+  corpo.querySelectorAll('[data-livre-respiro]').forEach(b => b.onclick = () => { mudou(`${caminhoSecao}.respiro`, Number(b.dataset.livreRespiro)); renderPainelLateral(); });
+  corpo.querySelectorAll('[data-livre-op]').forEach(b => b.onclick = () => {
+    const j = Number(b.dataset.livreBloco);
+    const caminho = `${caminhoSecao}.blocos`;
+    const arr = [...(lerCaminho(estado(), caminho) || [])];
+    if (b.dataset.livreOp === 'subir' && j > 0) [arr[j - 1], arr[j]] = [arr[j], arr[j - 1]];
+    else if (b.dataset.livreOp === 'descer' && j < arr.length - 1) [arr[j + 1], arr[j]] = [arr[j], arr[j + 1]];
+    else if (b.dataset.livreOp === 'duplicar') arr.splice(j + 1, 0, clone(arr[j]));
+    else if (b.dataset.livreOp === 'remover') arr.splice(j, 1);
+    else return;
+    mudou(caminho, arr); renderTrilho(); renderPainelLateral();
+  });
+  corpo.querySelectorAll('[data-livre-secao-op]').forEach(b => b.onclick = () => {
+    if (b.dataset.livreSecaoOp === 'remover') { definirSelecaoPrevia(selecaoSecaoLivre(i)); const sel = selecaoPrevia; if (sel && sel.remover) sel.remover(); return; }
+    const dir = b.dataset.livreSecaoOp === 'subir' ? -1 : 1;
+    if (trocarEmLista('secoesLivre', i, dir)) { secaoAtual = 'livre:' + (i + dir); renderTrilho(); renderPainelLateral(); }
+  });
+  const addBloco = corpo.querySelectorAll('[data-livre-add]');
+  addBloco.forEach(b => b.onclick = () => {
+    const caminho = `${caminhoSecao}.blocos`;
+    const arr = [...(lerCaminho(estado(), caminho) || []), blocoLivreNovo(b.dataset.livreAdd)];
+    mudou(caminho, arr); renderTrilho(); renderPainelLateral();
+    toast('Bloco adicionado à Seção ' + (i + 1) + '.');
+  });
+  const addSecao = corpo.querySelector('[data-livre-add-secao]');
+  if (addSecao) addSecao.onclick = () => {
+    const arr = [...(estado().secoesLivre || []), { respiro: 1, blocos: [] }];
+    mudou('secoesLivre', arr);
+    secaoAtual = 'livre:' + (arr.length - 1);
+    renderTrilho(); renderPainelLateral();
+    toast('Seção ' + arr.length + ' criada — vazia, pronta para compor.');
+  };
+  corpo.querySelectorAll('[data-livre-foto]').forEach(b => b.onclick = () => {
+    const j = Number(b.dataset.livreFoto);
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const arq = inp.files && inp.files[0]; if (!arq) return;
+      try {
+        const dados = await comprimirFoto(arq);
+        mudou(`${caminhoSecao}.blocos.${j}.foto`, { src: dados, foco: { x: 50, y: 20 }, focoMobile: null, zoom: 1, pb: false });
+        renderPainelLateral();
+      } catch (err) { toast('Não consegui ler essa foto.'); }
+    };
+    inp.click();
+  });
+}
+
 function renderPainelLateral() {
   const corpo = $('#painel-corpo');
   document.querySelectorAll('.painel-abas button').forEach(x => x.setAttribute('aria-selected', x.dataset.aba === abaAtual ? 'true' : 'false'));
   const trilhoNomes = { conteudo: 'Conteúdo', design: 'Design', ajustes: 'Seus ajustes' };
+  if (ehLivre(estado())) {
+    // Painel da árvore (v19): Conteúdo = seção e blocos; Design =
+    // dados da Página; Seus ajustes = a nota de onde os parâmetros
+    // moram neste formato.
+    const secaoNome = secaoAtual === 'livre-pagina' ? 'Página' : 'Seção ' + (indiceSecaoLivre() + 1);
+    $('#painel-trilha').textContent = abaAtual === 'conteudo' ? secaoNome : trilhoNomes[abaAtual];
+    if (abaAtual === 'conteudo') corpo.innerHTML = secaoAtual === 'livre-pagina' ? htmlLivrePagina() : htmlLivreConteudo();
+    else if (abaAtual === 'design') corpo.innerHTML = htmlLivrePagina();
+    else corpo.innerHTML = htmlLivreAjustes();
+    ligarEventosLivre();
+    return;
+  }
   const secaoNome = nomeSecaoExibicao(secaoAtual);
   $('#painel-trilha').textContent = abaAtual === 'conteudo' ? secaoNome : trilhoNomes[abaAtual];
   if (ehJonas(estado())) {
@@ -1639,7 +1992,7 @@ function htmlConteudo() {
     case 'para-quem': return grupo(e.paraQuem.tituloSecao || 'Para quem é',
       campo('paraQuem.tituloSecao', 'Título da seção') +
       campo('paraQuem.intro', 'Texto de introdução', 'textarea') +
-      e.paraQuem.cartoes.map((c, i) => `<div class="faq-item-ed"><div class="topo"><strong>Cartão ${i + 1}</strong><span><button class="btn-neutro mini" data-listaop="paraQuem.cartoes" data-op="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-listaop="paraQuem.cartoes" data-op="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-listaop="paraQuem.cartoes" data-op="remover" data-i="${i}">Remover</button></span></div>${campo(`paraQuem.cartoes.${i}.frase`, 'Frase de abertura')}${campo(`paraQuem.cartoes.${i}.titulo`, 'Título')}${campo(`paraQuem.cartoes.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
+      e.paraQuem.cartoes.map((c, i) => `<div class="faq-item-ed" data-item-painel="paraQuem.cartoes:${i}"><div class="topo"><strong>Cartão ${i + 1}</strong><span><button class="btn-neutro mini" data-listaop="paraQuem.cartoes" data-op="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-listaop="paraQuem.cartoes" data-op="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-listaop="paraQuem.cartoes" data-op="remover" data-i="${i}">Remover</button></span></div>${campo(`paraQuem.cartoes.${i}.frase`, 'Frase de abertura')}${campo(`paraQuem.cartoes.${i}.titulo`, 'Título')}${campo(`paraQuem.cartoes.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
       `<button class="btn-neutro" data-listaop="paraQuem.cartoes" data-op="adicionar" data-novo='{"frase":"","titulo":"","texto":""}'>+ Adicionar cartão</button>` +
       campo('paraQuem.disposicao', 'Disposição dos cartões', 'select', { valores: [['grade', 'Grade'], ['lista', 'Lista']] }));
     case 'citacao': return grupo('Citação',
@@ -1647,7 +2000,7 @@ function htmlConteudo() {
       `<label class="campo"><span>Tamanho da citação</span><input type="range" min="0.8" max="1.3" step="0.05" data-campo="design.citacaoTamanho" value="${e.design.citacaoTamanho || 1}"></label>`);
     case 'como-funciona': return grupo(e.comoFunciona.tituloSecao || 'Como funciona',
       campo('comoFunciona.tituloSecao', 'Título da seção') +
-      e.comoFunciona.passos.map((p, i) => `<div class="faq-item-ed"><div class="topo"><strong>Passo ${i + 1}</strong><span><button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-listaop="comoFunciona.passos" data-op="remover" data-i="${i}">Remover</button></span></div>${campo(`comoFunciona.passos.${i}.titulo`, 'Título')}${campo(`comoFunciona.passos.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
+      e.comoFunciona.passos.map((p, i) => `<div class="faq-item-ed" data-item-painel="comoFunciona.passos:${i}"><div class="topo"><strong>Passo ${i + 1}</strong><span><button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-listaop="comoFunciona.passos" data-op="remover" data-i="${i}">Remover</button></span></div>${campo(`comoFunciona.passos.${i}.titulo`, 'Título')}${campo(`comoFunciona.passos.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
       `<button class="btn-neutro" data-listaop="comoFunciona.passos" data-op="adicionar" data-novo='{"titulo":"","texto":""}'>+ Adicionar passo</button>` +
       campo('comoFunciona.botaoMeio', 'Texto do botão intermediário'));
     case 'espaco': return grupo(e.espaco.titulo || 'O espaço',
@@ -1659,7 +2012,7 @@ function htmlConteudo() {
       fotoCampo('sobre', 'Foto da seção (aparece no Como funciona)'));
     case 'faq': return grupo(e.faqTitulo || 'Perguntas frequentes',
       campo('faqTitulo', 'Título da seção') +
-      e.faq.map((item, i) => `<div class="faq-item-ed"><div class="topo"><strong>Pergunta ${i + 1}</strong><span><button class="btn-neutro mini" data-faq="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-faq="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-faq="remover" data-i="${i}">Remover</button></span></div>${campo(`faq.${i}.p`, 'Pergunta')}${campo(`faq.${i}.r`, 'Resposta (linha maior)')}${campo(`faq.${i}.r2`, 'Complemento (linha menor)')}</div>`).join('') +
+      e.faq.map((item, i) => `<div class="faq-item-ed" data-item-painel="faq:${i}"><div class="topo"><strong>Pergunta ${i + 1}</strong><span><button class="btn-neutro mini" data-faq="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-faq="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-faq="remover" data-i="${i}">Remover</button></span></div>${campo(`faq.${i}.p`, 'Pergunta')}${campo(`faq.${i}.r`, 'Resposta (linha maior)')}${campo(`faq.${i}.r2`, 'Complemento (linha menor)')}</div>`).join('') +
       `<button class="btn-neutro" data-faq="adicionar">+ Adicionar pergunta</button>
        <small class="dica">Acordeão fixo do sistema: um aberto por vez, hover no desktop e toque no mobile.</small>`);
     case 'convite': return grupo('Convite final e rodapé',
@@ -2356,7 +2709,8 @@ function abrirAjustesModelo() {
     <p style="margin:.75rem 0 .25rem"><strong>Cores do modelo</strong></p>
     ${corAjm('papel', 'Papel')}${corAjm('tinta', 'Tinta')}${corAjm('suave', 'Suave')}${corAjm('linha', 'Linha')}${corAjm('destaque', 'Destaque')}${corAjm('cartao', 'Cartão')}
     <p style="margin:.75rem 0 0"><strong>Par tipográfico do modelo:</strong> títulos em ${nomeFonte(base.fonteTitulo)}, texto em ${nomeFonte(base.fonteTexto)} <span style="color:var(--suave)">(identidade do preset — trocar o par de um site específico é em Seus ajustes).</span></p>
-    <p style="margin-top:1rem"><button type="button" class="btn-neutro" data-ajm-restaurar>Restaurar o modelo (voltar ao preset)</button></p>`);
+    <p style="margin-top:1rem"><button type="button" class="btn-neutro" data-ajm-restaurar>Restaurar o modelo (voltar ao preset)</button></p>
+    <small class="dica">Restaurar apaga os ajustes <strong>deste modelo</strong> (acima) <strong>e</strong> as sobreposições <strong>deste site</strong> que escondem o modelo: a cor de destaque do Design e os Seus ajustes (cores livres, par tipográfico, cantos, forma da foto e tamanho do botão). O conteúdo, a escala de fonte, os respiros e a ordem das seções deste site ficam como estão. Dá para desfazer com ⌘Z.</small>`);
   const aplicar = () => { salvarAjustesModelos(); renderPreview(true); renderPainelLateral(); };
   document.querySelectorAll('[data-ajm]').forEach(el => el.addEventListener('change', () => {
     const reg = { ...(ajustesModelos.modelos[base.id] || {}) };
@@ -2378,9 +2732,30 @@ function abrirAjustesModelo() {
   });
   const btnRest = document.querySelector('[data-ajm-restaurar]');
   if (btnRest) btnRest.onclick = () => {
+    // v19 — restauração com efeito visível e persistente. O defeito
+    // relatado ("a opção de restaurar o preset não funcionou"):
+    // a restauração antiga limpava SÓ a camada dos ajustes do
+    // modelo — com qualquer sobreposição no site aberto
+    // (design.destaque ou design.livre), a prévia não mudava nada;
+    // e o modal, que não repintava, seguia mostrando os valores
+    // afastados. Agora: limpa o modelo E as sobreposições deste
+    // site que o mascaram (via mudou: entra no Desfazer e salva),
+    // e o modal reabre mostrando os valores do preset.
     delete ajustesModelos.modelos[base.id];
-    aplicar(); fecharModal();
-    toast('Modelo ' + base.nome + ' restaurado ao preset.');
+    salvarAjustesModelos();
+    const e2 = estado();
+    if (e2 && e2.design) {
+      if (e2.design.destaque) mudou('design.destaque', '');
+      const livre = { ...(e2.design.livre || {}) };
+      let mexeu = false;
+      for (const k of ['papel', 'tinta', 'suave', 'linha', 'destaque', 'cartao', 'parTipografico', 'cantos', 'formaFoto', 'botaoFator']) {
+        if (livre[k]) { livre[k] = ''; mexeu = true; }
+      }
+      if (mexeu) mudou('design.livre', livre);
+    }
+    renderPreview(true); renderPainelLateral();
+    fecharModal(); abrirAjustesModelo();
+    toast('Modelo ' + base.nome + ' restaurado ao preset — ajustes do modelo e sobreposições deste site apagados.');
   };
 }
 
@@ -2413,7 +2788,7 @@ async function executarPublicacao() {
     $('#modal-corpo').innerHTML = `<p>Não foi possível publicar. ${explicarErro(erroDeSessao())}</p>`;
     return;
   }
-  const html = gerarSiteHTML(e, { ajustesModelos: ajustesModelos.modelos });
+  const html = ehLivre(e) ? gerarPaginaLivreHTML(e, { ajustesModelos: ajustesModelos.modelos }) : gerarSiteHTML(e, { ajustesModelos: ajustesModelos.modelos });
   try {
     $('#modal-corpo').innerHTML = '<p>Publicando pelo intermediário…</p>';
     await publicarSite(e, html);
@@ -2429,7 +2804,7 @@ async function executarPublicacao() {
 }
 
 // ————————————————— Barra / navegação / atalhos —————————————————
-$('#btn-voltar').addEventListener('click', () => { atual = null; renderPainel(); });
+$('#btn-voltar').addEventListener('click', () => { atual = null; definirSelecaoPrevia(null); renderPainel(); });
 $('#btn-desfazer').addEventListener('click', desfazer);
 $('#btn-refazer').addEventListener('click', refazer);
 $('#btn-publicar').addEventListener('click', abrirPublicarQualquer);
@@ -2455,8 +2830,227 @@ document.querySelectorAll('.nav-inferior button').forEach(b => b.addEventListene
   if (b.dataset.nav === 'midia') abrirBancoMidia();
   if (b.dataset.nav === 'publicar') abrirPublicarQualquer();
 }));
+// ————————————————— v19: seleção da prévia, migalhas e barra flutuante —————————————————
+// A seleção nasce do clique na prévia (as pontes postam ed-clique).
+// As MIGALHAS (faixa sob a barra do editor) dizem onde ele está na
+// página, com os pais clicáveis levando o painel ao nível escolhido.
+// A BARRA FLUTUANTE (pílula sobre o rodapé do canvas, como no Wix
+// Studio Two) traz as ações do selecionado — mover, duplicar,
+// remover — e o "Mais ações" com os atalhos escritos ao lado de
+// cada item (só atalhos que funcionam de verdade neste programa).
+let selecaoPrevia = null; // { migalhas, rotulo, irNivel, mover, duplicar, remover }
+function definirSelecaoPrevia(sel) {
+  selecaoPrevia = sel;
+  pintarMigalhas(); pintarBarraSelecao();
+}
+function pintarMigalhas() {
+  const nav = $('#migalhas'); if (!nav) return;
+  if (!atual || !selecaoPrevia || !selecaoPrevia.migalhas || !selecaoPrevia.migalhas.length) { nav.hidden = true; nav.innerHTML = ''; return; }
+  nav.hidden = false;
+  const raiz = ehJonas(estado()) ? nomePaginaJonas(estado()) : nomeExibicao(estado());
+  nav.innerHTML = '<span class="mig-raiz">' + escHTML(raiz) + '</span>' + selecaoPrevia.migalhas.map((m, i) =>
+    `<span class="mig-sep" aria-hidden="true">›</span><button type="button" class="mig-item" data-mig="${i}">${escHTML(m)}</button>`).join('');
+  nav.querySelectorAll('[data-mig]').forEach(b => b.onclick = () => {
+    if (selecaoPrevia && selecaoPrevia.irNivel) selecaoPrevia.irNivel(Number(b.dataset.mig));
+  });
+}
+function pintarBarraSelecao() {
+  const barra = $('#barra-selecao'); if (!barra) return;
+  const tem = !!(atual && selecaoPrevia && selecaoPrevia.rotulo);
+  barra.hidden = !tem;
+  if (!tem) { const menu = $('#bs-menu'); if (menu) menu.hidden = true; return; }
+  $('#bs-rotulo').textContent = selecaoPrevia.rotulo;
+  $('#bs-subir').disabled = !selecaoPrevia.mover;
+  $('#bs-descer').disabled = !selecaoPrevia.mover;
+  $('#bs-duplicar').disabled = !selecaoPrevia.duplicar;
+  $('#bs-remover').disabled = !selecaoPrevia.remover;
+}
+function trocarEmLista(caminho, i, dir) {
+  const arr = [...(lerCaminho(estado(), caminho) || [])];
+  const j = i + dir;
+  if (j < 0 || j >= arr.length) return false;
+  [arr[i], arr[j]] = [arr[j], arr[i]];
+  mudou(caminho, arr);
+  return true;
+}
+const NOMES_ITEM_CLIENTE = { 'paraQuem.cartoes': ['Para quem é', 'Cartão', 'para-quem'], 'comoFunciona.passos': ['Como funciona', 'Passo', 'como-funciona'], 'faq': ['Perguntas frequentes', 'Pergunta', 'faq'] };
+function selecaoItemCliente(caminho, i) {
+  const [nomeSecao, nomeItem, idSecao] = NOMES_ITEM_CLIENTE[caminho] || ['Seção', 'Item', 'conteudo'];
+  const total = (lerCaminho(estado(), caminho) || []).length;
+  return {
+    migalhas: [nomeSecao, nomeItem + ' ' + (i + 1)], rotulo: nomeItem + ' ' + (i + 1) + ' de ' + total,
+    irNivel: n => { if (n === 0) { secaoAtual = idSecao; abaAtual = 'conteudo'; renderTrilho(); renderPainelLateral(); } },
+    mover: dir => { if (trocarEmLista(caminho, i, dir)) { renderPainelLateral(); definirSelecaoPrevia(selecaoItemCliente(caminho, i + dir)); } },
+    duplicar: () => { const arr = [...(lerCaminho(estado(), caminho) || [])]; arr.splice(i + 1, 0, clone(arr[i])); mudou(caminho, arr); renderPainelLateral(); definirSelecaoPrevia(selecaoItemCliente(caminho, i + 1)); toast(nomeItem + ' duplicado.'); },
+    remover: () => { const arr = [...(lerCaminho(estado(), caminho) || [])]; arr.splice(i, 1); mudou(caminho, arr); renderPainelLateral(); definirSelecaoPrevia(arr.length ? selecaoItemCliente(caminho, Math.min(i, arr.length - 1)) : null); toast(nomeItem + ' removido. Desfazer: ⌘Z.'); }
+  };
+}
+const NOMES_SECAO_CLIENTE = { 'para-quem': 'Para quem é', 'citacao': 'Citação', 'como-funciona': 'Como funciona', 'espaco': 'O espaço', 'sobre': 'Sobre', 'faq': 'Perguntas frequentes', 'abertura': 'Abertura', 'convite': 'Convite' };
+const SECAO_DO_CAMPO = { paraQuem: 'para-quem', citacao: 'citacao', comoFunciona: 'como-funciona', espaco: 'espaco', sobre: 'sobre', faq: 'faq', abertura: 'abertura', convite: 'convite' };
+function selecaoSecaoCliente(idSecao) {
+  const ordem = estado().design.ordem;
+  const idx = ordem.indexOf(idSecao);
+  return {
+    migalhas: [NOMES_SECAO_CLIENTE[idSecao] || idSecao], rotulo: NOMES_SECAO_CLIENTE[idSecao] || idSecao,
+    irNivel: () => {},
+    mover: idx >= 0 ? dir => { const o = [...ordem]; const j = idx + dir; if (j < 0 || j >= o.length) return; [o[idx], o[j]] = [o[j], o[idx]]; mudou('design.ordem', o); renderPainelLateral(); definirSelecaoPrevia(selecaoSecaoCliente(idSecao)); } : null,
+    duplicar: null, remover: null
+  };
+}
+function selecaoSecaoLivre(i) {
+  const total = (estado().secoesLivre || []).length;
+  const nBlocos = ((estado().secoesLivre || [])[i] || { blocos: [] }).blocos.length;
+  return {
+    migalhas: ['Seção ' + (i + 1)], rotulo: 'Seção ' + (i + 1) + ' de ' + total,
+    irNivel: () => {},
+    mover: dir => { if (trocarEmLista('secoesLivre', i, dir)) { secaoAtual = 'livre:' + (i + dir); renderTrilho(); renderPainelLateral(); definirSelecaoPrevia(selecaoSecaoLivre(i + dir)); } },
+    duplicar: null,
+    remover: () => abrirModal('Remover a Seção ' + (i + 1) + '?',
+      `<p>${nBlocos ? `A seção tem ${nBlocos} bloco(s) — eles saem junto.` : 'A seção está vazia.'} Dá para desfazer com ⌘Z.</p>`,
+      [{ rotulo: 'Cancelar' }, { rotulo: 'Remover seção', primario: true, acao: () => {
+        const arr = [...(estado().secoesLivre || [])];
+        arr.splice(i, 1);
+        if (!arr.length) arr.push({ respiro: 1, blocos: [] });
+        mudou('secoesLivre', arr);
+        secaoAtual = 'livre:' + Math.min(i, arr.length - 1);
+        renderTrilho(); renderPainelLateral(); definirSelecaoPrevia(null);
+        toast('Seção removida. Desfazer: ⌘Z.');
+      } }])
+  };
+}
+const ROTULOS_BLOCO_LIVRE = { titulo: 'Título', texto: 'Texto', imagem: 'Imagem', botao: 'Botão', citacao: 'Citação', espacador: 'Espaçador' };
+function selecaoBlocoLivre(i, j) {
+  const caminho = `secoesLivre.${i}.blocos`;
+  const blocos = lerCaminho(estado(), caminho) || [];
+  const b = blocos[j] || {};
+  const nome = ROTULOS_BLOCO_LIVRE[b.tipo] || 'Bloco';
+  return {
+    migalhas: ['Seção ' + (i + 1), nome + ' ' + (j + 1)], rotulo: nome + ' ' + (j + 1) + ' de ' + blocos.length,
+    irNivel: n => { if (n === 0) { secaoAtual = 'livre:' + i; abaAtual = 'conteudo'; renderTrilho(); renderPainelLateral(); } },
+    mover: dir => { if (trocarEmLista(caminho, j, dir)) { renderPainelLateral(); definirSelecaoPrevia(selecaoBlocoLivre(i, j + dir)); } },
+    duplicar: () => { const arr = [...blocos]; arr.splice(j + 1, 0, clone(arr[j])); mudou(caminho, arr); renderPainelLateral(); definirSelecaoPrevia(selecaoBlocoLivre(i, j + 1)); toast('Bloco duplicado.'); },
+    remover: () => { const arr = [...blocos]; arr.splice(j, 1); mudou(caminho, arr); renderPainelLateral(); definirSelecaoPrevia(arr.length ? selecaoBlocoLivre(i, Math.min(j, arr.length - 1)) : selecaoSecaoLivre(i)); toast('Bloco removido. Desfazer: ⌘Z.'); }
+  };
+}
+// Fiação da barra flutuante (uma vez, na abertura do programa).
+(function ligarBarraSelecao() {
+  const barra = $('#barra-selecao'); if (!barra) return;
+  $('#bs-subir').onclick = () => { if (selecaoPrevia && selecaoPrevia.mover) selecaoPrevia.mover(-1); };
+  $('#bs-descer').onclick = () => { if (selecaoPrevia && selecaoPrevia.mover) selecaoPrevia.mover(1); };
+  $('#bs-duplicar').onclick = () => { if (selecaoPrevia && selecaoPrevia.duplicar) selecaoPrevia.duplicar(); };
+  $('#bs-remover').onclick = () => { if (selecaoPrevia && selecaoPrevia.remover) selecaoPrevia.remover(); };
+  const menu = $('#bs-menu');
+  $('#bs-mais').onclick = ev => { ev.stopPropagation(); menu.hidden = !menu.hidden; };
+  document.addEventListener('click', ev => { if (!menu.hidden && !ev.target.closest('#barra-selecao')) menu.hidden = true; });
+  menu.querySelectorAll('[data-bs-acao]').forEach(b => b.onclick = () => {
+    menu.hidden = true;
+    const acao = b.dataset.bsAcao;
+    if (acao === 'desfazer') desfazer();
+    else if (acao === 'refazer') refazer();
+    else if (acao === 'salvar') { commit(); toast('Rascunho salvo agora.'); }
+    else if (acao === 'publicar') abrirPublicarQualquer();
+  });
+})();
+
+// ————————————————— v19: confirmações dos gestos da prévia —————————————————
+// A ponte só manda a confirmação ao SOLTAR; quem escreve no estado
+// é o programa, pelo caminho de sempre (mudou → Desfazer + salvar).
+function tratarGestosCliente(d) {
+  const e = estado();
+  if (d.tipo === 'ed-reordenar' && d.alvo === 'secao') {
+    const ordem = moverNaLista([...e.design.ordem], d.de, d.para);
+    if (JSON.stringify(ordem) !== JSON.stringify(e.design.ordem)) { mudou('design.ordem', ordem); renderPainelLateral(); toast('Ordem das seções atualizada.'); }
+  } else if (d.tipo === 'ed-reordenar' && d.alvo === 'item') {
+    mudou(d.caminho, moverNaLista([...(lerCaminho(e, d.caminho) || [])], d.de, d.para));
+    renderPainelLateral();
+    definirSelecaoPrevia(selecaoItemCliente(d.caminho, d.para));
+    toast('Item movido para a posição ' + (d.para + 1) + '.');
+  } else if (d.tipo === 'ed-respiro') {
+    if (d.aparelho === 'mobile') mudou('aparelho.mobile.respiros', d.indice); else mudou('design.respiros', d.indice);
+    renderPainelLateral();
+  } else if (d.tipo === 'ed-altura-foto') {
+    if (d.aparelho === 'mobile') mudou('aparelho.mobile.alturaFoto', d.valor); else mudou('design.alturaFoto', d.valor);
+    renderPainelLateral();
+  } else if (d.tipo === 'ed-botao-fator') {
+    mudou('design.livre.botaoFator', d.valor);
+    toast('Tamanho do botão (deste site) ajustado.');
+  } else if (d.tipo === 'ed-citacao-tamanho') {
+    mudou('design.citacaoTamanho', d.valor);
+  }
+}
+function tratarCliqueItemCliente(spec) {
+  const k = spec.lastIndexOf(':');
+  const caminho = spec.slice(0, k), i = Number(spec.slice(k + 1));
+  const info = NOMES_ITEM_CLIENTE[caminho];
+  if (!info) return;
+  secaoAtual = info[2]; abaAtual = 'conteudo';
+  document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+  renderTrilho(); renderPainelLateral();
+  rolarPainelAte(document.querySelector(`[data-item-painel="${caminho}:${i}"]`));
+  definirSelecaoPrevia(selecaoItemCliente(caminho, i));
+  if (innerWidth <= 900) $('#painel').classList.add('aberto');
+  $('#painel-trilha').textContent = 'Selecionado na prévia: ' + info[1] + ' ' + (i + 1);
+}
+function tratarMensagensLivre(d) {
+  const e = estado();
+  if (d.tipo === 'ed-clique') {
+    const c = String(d.campo || '');
+    if (c.startsWith('livre-secao:')) {
+      const i = Number(c.slice('livre-secao:'.length));
+      secaoAtual = 'livre:' + i; abaAtual = 'conteudo';
+      document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+      renderTrilho(); renderPainelLateral();
+      definirSelecaoPrevia(selecaoSecaoLivre(i));
+      if (innerWidth <= 900) $('#painel').classList.add('aberto');
+    } else if (c.startsWith('livre:')) {
+      const partes = c.split(':');
+      const si = Number(partes[1]), bi = Number(partes[2]);
+      secaoAtual = 'livre:' + si; abaAtual = 'conteudo';
+      document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+      renderTrilho(); renderPainelLateral();
+      rolarPainelAte(document.querySelector(`[data-livre-bloco="${bi}"]`));
+      definirSelecaoPrevia(selecaoBlocoLivre(si, bi));
+      if (innerWidth <= 900) $('#painel').classList.add('aberto');
+    }
+    return;
+  }
+  if (d.tipo === 'ed-reordenar' && d.alvo === 'livre-secoes') {
+    mudou('secoesLivre', moverNaLista([...(e.secoesLivre || [])], d.de, d.para));
+    secaoAtual = 'livre:' + d.para; renderTrilho(); renderPainelLateral();
+    definirSelecaoPrevia(selecaoSecaoLivre(d.para));
+    toast('Seção movida para a posição ' + (d.para + 1) + '.');
+  } else if (d.tipo === 'ed-reordenar' && d.alvo === 'livre-blocos') {
+    const caminho = `secoesLivre.${d.secao}.blocos`;
+    mudou(caminho, moverNaLista([...(lerCaminho(e, caminho) || [])], d.de, d.para));
+    renderPainelLateral();
+    definirSelecaoPrevia(selecaoBlocoLivre(d.secao, d.para));
+    toast('Bloco movido para a posição ' + (d.para + 1) + '.');
+  } else if (d.tipo === 'ed-respiro-secao') {
+    mudou(`secoesLivre.${d.secao}.respiro`, d.indice);
+  } else if (d.tipo === 'ed-imagem-altura') {
+    mudou(`secoesLivre.${d.secao}.blocos.${d.bloco}.altura`, d.valor);
+  } else if (d.tipo === 'ed-espacador-altura') {
+    mudou(`secoesLivre.${d.secao}.blocos.${d.bloco}.altura`, d.valor);
+  } else if (d.tipo === 'ed-bloco-tamanho') {
+    mudou(`secoesLivre.${d.secao}.blocos.${d.bloco}.tamanho`, d.valor);
+  }
+}
+
 window.addEventListener('message', ev => {
   if (!ev.data || !atual) return;
+  const d = ev.data;
+  // Seleção (v19): limpar a seleção vale para todos os geradores;
+  // nas páginas dele (formatos fixos), a migalha nasce da ed-selecao
+  // — a ponte dele não tem itens nem gestos, só blocos nomeados.
+  if (d.tipo === 'ed-selecao') {
+    if (!d.campo) definirSelecaoPrevia(null);
+    else if (ehJonas(estado()) && !ehLivre(estado())) definirSelecaoPrevia({ migalhas: d.migalhas || [], rotulo: (d.migalhas || []).slice(-1)[0] || '', irNivel: null, mover: null, duplicar: null, remover: null });
+    return;
+  }
+  // Páginas do zero (v19): cliques e gestos têm tratamento próprio.
+  if (ehLivre(estado())) { tratarMensagensLivre(d); return; }
+  // Gestos da prévia de cliente (v19): reordenar, respiros, tamanhos.
+  if (d.tipo === 'ed-reordenar' || d.tipo === 'ed-respiro' || d.tipo === 'ed-altura-foto' || d.tipo === 'ed-botao-fator' || d.tipo === 'ed-citacao-tamanho') { tratarGestosCliente(d); return; }
   // Páginas do Jonas (Fase 2): a ponte da prévia fala 'secao:<id>' —
   // o clique só troca a seção do painel. Clique duplo em foto não se
   // aplica às galerias dele (a gestão de fotos é no painel).
@@ -2481,6 +3075,10 @@ window.addEventListener('message', ev => {
   }
   if (ev.data.tipo !== 'ed-clique') return;
   const campoMsg = ev.data.campo;
+  // Clique num ITEM de lista (v19): seleciona o item — o painel vai
+  // à seção e ao cartão dele, e a barra flutuante ganha as ações do
+  // item (mover, duplicar, remover).
+  if (campoMsg.startsWith('item:')) { tratarCliqueItemCliente(campoMsg.slice(5)); return; }
   // Clique SIMPLES numa foto só seleciona (v13): leva o painel à seção
   // e ao campo da foto, sem abrir nada — antes ele abria o
   // enquadramento na hora. O gesto de abrir é o clique duplo.
@@ -2494,6 +3092,8 @@ window.addEventListener('message', ev => {
       rolarPainelAte(document.querySelector(`[data-foto="${slot}"]`));
       if (innerWidth <= 900) $('#painel').classList.add('aberto');
       $('#painel-trilha').textContent = 'Selecionado na prévia: foto ' + slot + ' (clique duas vezes na foto: adicionar ou enquadrar)';
+      const rotuloFoto = { hero: 'Foto principal', sobre: 'Foto da seção Sobre', espaco1: 'Foto do espaço 1', espaco2: 'Foto do espaço 2', og: 'Imagem de compartilhamento' }[slot] || 'Foto';
+      definirSelecaoPrevia({ migalhas: [rotuloFoto], rotulo: rotuloFoto, irNivel: null, mover: null, duplicar: null, remover: null });
     }
     return;
   }
@@ -2505,6 +3105,7 @@ window.addEventListener('message', ev => {
     rolarPainelAte(document.querySelector(`[data-campo="${campoMsg}"]`));
     if (innerWidth <= 900) $('#painel').classList.add('aberto');
     $('#painel-trilha').textContent = 'Selecionado na prévia: ' + campoMsg;
+    definirSelecaoPrevia(selecaoSecaoCliente(secaoId));
   }
 });
 
@@ -2533,17 +3134,34 @@ document.addEventListener('keydown', ev => {
   else if (mod && ev.key.toLowerCase() === 'z' && ev.shiftKey) { ev.preventDefault(); refazer(); }
   else if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); commit(); toast('Rascunho salvo agora.'); }
   else if (mod && ev.key === 'Enter') { ev.preventDefault(); abrirPublicarQualquer(); }
+  // ——— v19: a seleção da prévia pelo teclado ———
+  // ⌘D duplica a seleção; ↑/↓ movem a seleção (só fora de campos,
+  // onde as setas têm outro trabalho); Esc limpa a seleção. Os
+  // atalhos também estão escritos no "Mais ações" da barra
+  // flutuante.
+  else if (selecaoPrevia && mod && ev.key.toLowerCase() === 'd' && selecaoPrevia.duplicar) { ev.preventDefault(); selecaoPrevia.duplicar(); }
+  else if (selecaoPrevia && selecaoPrevia.mover && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+    const t = ev.target;
+    const editando = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    if (!editando) { ev.preventDefault(); selecaoPrevia.mover(ev.key === 'ArrowUp' ? -1 : 1); }
+  }
+  else if (selecaoPrevia && ev.key === 'Escape') {
+    const t = ev.target;
+    const editando = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    if (!editando) definirSelecaoPrevia(null);
+  }
 });
 
 // ————————————————— Painel: novo site e configurações —————————————————
 $('#btn-novo-site').addEventListener('click', () => {
   abrirModal('Novo site', `
     <label class="campo"><span>Nome completo da cliente</span><input type="text" id="novo-nome"></label>
-    <label class="campo"><span>Modelo</span><select id="novo-modelo">${MODELOS.map(m => `<option value="${m.id}">${m.id} · ${m.nome}</option>`).join('')}</select></label>
-    <small class="dica">O site nasce como rascunho com a espinha do modelo — conteúdo vazio, pronto para preencher (ou importar do briefing).</small>`,
+    <label class="campo"><span>Modelo</span><select id="novo-modelo">${MODELOS.map(m => `<option value="${m.id}">${m.id} · ${m.nome}</option>`).join('')}<option value="livre">Do zero — estrutura livre (sem modelo)</option></select></label>
+    <small class="dica">Com um modelo, o site nasce como rascunho com a espinha dele — conteúdo vazio, pronto para preencher (ou importar do briefing). <strong>Do zero</strong>, a página nasce com UMA seção vazia para compor com blocos (título, texto, imagem, botão, citação, espaçador); a base de cores é o modelo Claro e acolhedor, trocável depois em Design → Página.</small>`,
     [{ rotulo: 'Cancelar' }, {
       rotulo: 'Criar rascunho', primario: true, acao: () => {
-        const e = estadoNovo(Number($('#novo-modelo').value));
+        const escolha = $('#novo-modelo').value;
+        const e = escolha === 'livre' ? estadoLivreNovo(3) : estadoNovo(Number(escolha));
         e.ficha.nomeCompleto = $('#novo-nome').value.trim();
         salvarRegistro(e.id, { rascunho: e, publicado: null, historico: [], histIdx: -1 });
         renderPainel(); abrirEditor(e.id);

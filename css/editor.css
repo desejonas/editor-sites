@@ -429,3 +429,55 @@ a.link-acao{text-decoration:none; color:var(--texto)}
   .folha-fechar{position:absolute; right:.45rem; top:50%; transform:translateY(-50%); min-height:44px; padding:.45rem .8rem; border-radius:999px; background:var(--superficie2); border:1px solid var(--linha); color:var(--texto); font-size:.88rem; font-weight:600}
   .trilho.aberto .folha-cab{margin:-.25rem -.25rem .25rem}
 }
+
+/* ——— Topo no app instalado (v19 — defeito "a barra cortando") ———
+   A página usa viewport-fit=cover: no app instalado (standalone) o
+   conteúdo pode nascer sob a faixa da janela, e nenhuma regra somava
+   o inset da área segura no topo — o cabeçalho do Painel ficava
+   colado/cortado na borda superior da janela. A correção soma
+   env(safe-area-inset-top) ao respiro de TODAS as superfícies de
+   topo (Painel, barra do editor, portão e modal). Na aba do
+   navegador o inset é 0 e nada muda; no standalone há ainda um piso
+   de respiro extra (.75rem), para a faixa da janela nunca encostar
+   no conteúdo mesmo quando o sistema reporta inset 0. */
+#view-painel{padding-top:calc(2.25rem + env(safe-area-inset-top, 0px))}
+.barra{padding-top:calc(.5rem + env(safe-area-inset-top, 0px))}
+#gate{padding-top:calc(1rem + env(safe-area-inset-top, 0px))}
+#modal{padding-top:calc(1rem + env(safe-area-inset-top, 0px))}
+@media (display-mode: standalone){
+  #view-painel{padding-top:calc(2.25rem + max(env(safe-area-inset-top, 0px), .75rem))}
+  .barra{padding-top:calc(.5rem + max(env(safe-area-inset-top, 0px), .75rem))}
+}
+
+/* ————— v19: migalhas, barra flutuante da seleção, alças do trilho —————
+   A referência é o Wix Studio Two (dossiê): seleção com pais
+   clicáveis no rodapé do canvas e a pílula de ações do elemento
+   selecionado. Tema por variáveis, como o resto do programa. */
+.migalhas{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;padding:.4rem 1rem;background:var(--painel);border-bottom:1px solid var(--linha);font-size:.82rem;color:var(--suave)}
+.migalhas[hidden]{display:none}
+.mig-raiz{color:var(--suave)}
+.mig-item{border:0;background:transparent;color:var(--texto);font:inherit;font-size:.82rem;cursor:pointer;padding:.2rem .35rem;border-radius:6px;min-height:32px}
+button.mig-item:hover{background:var(--fundo-2,rgba(127,127,127,.14))}
+.mig-atual{font-weight:600;color:var(--texto)}
+.mig-sep{color:var(--suave)}
+.barra-selecao{position:fixed;left:50%;transform:translateX(-50%);bottom:1rem;z-index:60;display:flex;align-items:center;gap:.3rem;background:var(--painel);color:var(--texto);border:1px solid var(--linha);border-radius:999px;padding:.35rem .5rem;box-shadow:0 10px 32px rgba(0,0,0,.35);max-width:calc(100vw - 1.5rem)}
+.barra-selecao[hidden]{display:none}
+.bs-rotulo{font-size:.85rem;font-weight:600;padding:0 .45rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
+.bs-btn{border:0;background:transparent;color:var(--texto);font:inherit;font-size:.85rem;cursor:pointer;padding:.35rem .55rem;border-radius:999px;min-height:36px;white-space:nowrap}
+.bs-btn:hover:not(:disabled){background:var(--fundo-2,rgba(127,127,127,.14))}
+.bs-btn:disabled{opacity:.38;cursor:default}
+.bs-btn.bs-perigo{color:var(--perigo)}
+.bs-sep{width:1px;align-self:stretch;background:var(--linha);margin:.2rem .15rem}
+.bs-menu{position:absolute;right:.4rem;bottom:calc(100% + .5rem);background:var(--painel);border:1px solid var(--linha);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:.35rem;min-width:210px;display:flex;flex-direction:column}
+.bs-menu[hidden]{display:none}
+.bs-menu button{display:flex;justify-content:space-between;align-items:center;gap:1rem;border:0;background:transparent;color:var(--texto);font:inherit;font-size:.88rem;text-align:left;padding:.5rem .6rem;border-radius:8px;cursor:pointer;min-height:40px}
+.bs-menu button:hover{background:var(--fundo-2,rgba(127,127,127,.14))}
+.bs-menu kbd{font:inherit;font-size:.75rem;color:var(--suave);border:1px solid var(--linha);border-radius:5px;padding:.05rem .35rem}
+.trilho-alca{cursor:grab;touch-action:none;padding:.1rem .3rem;margin-right:.15rem;color:var(--suave);border-radius:5px;user-select:none}
+.trilho-alca:active{cursor:grabbing}
+#trilho-secoes button.trilho-destino{outline:2px solid var(--destaque);outline-offset:-2px}
+.acao-nova-pagina{margin-top:1rem}
+@media (max-width:900px){
+  .barra-selecao{bottom:calc(4.2rem + env(safe-area-inset-bottom, 0px))}
+  .bs-rotulo{max-width:26vw}
+}

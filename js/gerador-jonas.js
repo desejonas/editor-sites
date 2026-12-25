@@ -824,7 +824,8 @@ document.addEventListener('scroll', edEsconderTag, true);
 document.addEventListener('click',function(e){
   var alvo=e.target.closest('[data-ed]');
   document.querySelectorAll('.ed-sel').forEach(function(el){el.classList.remove('ed-sel')});
-  if(alvo){alvo.classList.add('ed-sel');edMostrarTag(alvo);parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');}
+  if(alvo){alvo.classList.add('ed-sel');edMostrarTag(alvo);parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');parent.postMessage({tipo:'ed-selecao',campo:alvo.getAttribute('data-ed'),migalhas:[edRotuloDe(alvo).split(' · ')[0]]},'*');}
+  else parent.postMessage({tipo:'ed-selecao',campo:'',migalhas:[]},'*');
   e.preventDefault();
 },true);
 document.addEventListener('dblclick',function(e){

@@ -172,6 +172,25 @@ export function nomeExibicao(estado) {
   return estado.ficha.nomeProfissional || estado.ficha.nomeCompleto || 'Novo site';
 }
 
+// Mover um item dentro de uma lista (v19 — manipulação direta):
+// função PURA que devolve uma lista nova com o item de `de` na
+// posição `para` (os demais deslizam). É a operação por trás de
+// TODOS os gestos de reordenar da v19 — arrastar na prévia, arrastar
+// no painel, arrastar no trilho e os botões ↑ ↓ quando passam por
+// aqui — para o gesto e o botão nunca divergirem no resultado.
+// Índices fora da faixa são presos às pontas; de === para devolve
+// uma cópia igual (quem chama decide se vale gravar).
+export function moverNaLista(arr, de, para) {
+  const lista = [...(arr || [])];
+  if (!lista.length) return lista;
+  const d = Math.max(0, Math.min(lista.length - 1, de));
+  const p = Math.max(0, Math.min(lista.length - 1, para));
+  if (d === p) return lista;
+  const [item] = lista.splice(d, 1);
+  lista.splice(p, 0, item);
+  return lista;
+}
+
 // ————————————————— Fase 3: documentos por cliente —————————————————
 // Os quatro documentos do serviço, cada um com a sua situação:
 // para-enviar | enviado | assinado | nao-se-aplica. As datas guardam
@@ -236,4 +255,57 @@ export function checklistPublicacao(estado, previaMobileConferida) {
     { id: 'mobile', rotulo: 'Prévia mobile conferida', ok: !!previaMobileConferida, bloqueia: false,
       dica: 'Ícone do celular na barra da prévia — abra a prévia em formato de celular para conferir.' }
   ];
+}
+
+// ————————————————— v19: páginas do zero (formato 'livre') —————————————————
+// Estado = ÁRVORE de seções; cada seção guarda blocos em ordem. A
+// árvore nasce seção → blocos, preparada para receber contêineres
+// na v21 sem migração. Cada bloco tem os parâmetros que o gerador
+// livre (js/gerador-livre.js) sabe emitir — nada decorativo.
+export const TIPOS_BLOCO_LIVRE = [
+  ['titulo', 'Título'], ['texto', 'Texto'], ['imagem', 'Imagem'],
+  ['botao', 'Botão'], ['citacao', 'Citação'], ['espacador', 'Espaçador']
+];
+export const PARADAS_TAMANHO_LIVRE = [0.85, 1, 1.2, 1.45];
+
+export function blocoLivreNovo(tipo) {
+  switch (tipo) {
+    case 'titulo': return { tipo, texto: '', tamanho: 1 };
+    case 'texto': return { tipo, texto: '' };
+    case 'imagem': return { tipo, foto: fotoVazia(), altura: 'padrao', legenda: '' };
+    case 'botao': return { tipo, texto: 'Fale comigo', href: '' };
+    case 'citacao': return { tipo, frase: '', autoria: '', tamanho: 1 };
+    case 'espacador': return { tipo, altura: 4 }; // unidades de 8px
+    default: return { tipo: 'texto', texto: '' };
+  }
+}
+
+export function secaoLivreNova() {
+  return { respiro: 1, blocos: [] }; // respiro: índice em RESPIROS
+}
+
+// Site de cliente do zero: a ficha/publicação de sempre (o fluxo de
+// publicar é o mesmo dos modelos) + a árvore no lugar da espinha.
+export function estadoLivreNovo(modeloId = 3) {
+  const e = estadoNovo(modeloId);
+  e.formato = 'livre';
+  e.secoesLivre = [secaoLivreNova()];
+  return e;
+}
+
+// Página dele do zero: mesmo esqueleto das páginas do Jonas
+// (pagina/cabeca), formato 'livre', sem globais — cabeçalho simples
+// e rodapé próprios do gerador livre.
+export function estadoLivreJonas(nome, caminho) {
+  return {
+    versaoEstado: 2, tipo: 'jonas',
+    id: 'jonas-livre-' + Date.now().toString(36),
+    atualizadoEm: new Date().toISOString(),
+    pagina: {
+      nome: nome || 'Nova página', caminho: caminho || '', url: '',
+      formato: 'livre', tituloAba: '', credito: '', modeloBase: 3
+    },
+    cabeca: { titulo: '', descricao: '', ogImagem: '' },
+    secoesLivre: [secaoLivreNova()]
+  };
 }
