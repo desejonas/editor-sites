@@ -1,0 +1,392 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-fotografia-retrato",
+ "pagina": {
+  "nome": "Fotografia — Retrato",
+  "caminho": "fotografia/retrato.html",
+  "formato": "galeria",
+  "familia": "fotografia",
+  "profundidade": 1,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/fotografia/retrato"
+ },
+ "cabeca": {
+  "tituloAba": "Retrato | Fotografia — Jonas Araújo",
+  "ogTitulo": "Retrato | Fotografia — Jonas Araújo",
+  "descricao": "Retrato: fotografias de Jonas Araújo — Recife e on-line.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/fotografia/retrato",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"../assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"../assets/fotografia-9TKoFnhM.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Retrato",
+  "blocos": [
+   {
+    "tipo": "grade",
+    "colunas": "7",
+    "proporcao": "c45",
+    "rotulo": "",
+    "grupo": "retratos",
+    "fotos": [
+     {
+      "src": "../fotografia/004.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/005.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/006.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/007.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/008.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/009.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/010.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/011.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/012.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/013.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/014.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/015.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/016.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/017.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/018.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/019.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/020.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/021.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/022.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/023.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/024.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "retratos",
+      "preguicosa": true
+     }
+    ]
+   },
+   {
+    "tipo": "grade",
+    "colunas": "6",
+    "proporcao": "c45",
+    "rotulo": "",
+    "grupo": "serie",
+    "fotos": [
+     {
+      "src": "../fotografia/043.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/044.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/043.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/005.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/047.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/048.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2249,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/049.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/050.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2249,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/051.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/052.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/053.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/011.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "serie",
+      "preguicosa": true
+     }
+    ]
+   }
+  ],
+  "parametros": {
+   "lightbox": true,
+   "protecaoImagens": true
+  }
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

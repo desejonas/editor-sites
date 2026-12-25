@@ -1,0 +1,41 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-psicologia",
+ "pagina": {
+  "nome": "Psicologia (endereço antigo)",
+  "caminho": "psicologia.html",
+  "formato": "redirecionamento",
+  "familia": "",
+  "profundidade": 0,
+  "usaGlobais": false,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/psicologia"
+ },
+ "cabeca": {
+  "tituloAba": "Psicoterapia on-line | Jonas Araújo",
+  "ogTitulo": "",
+  "descricao": "",
+  "ogImagem": "",
+  "ogUrl": "",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "destino": "./psicoterapia",
+  "canonico": "https://jonasaraujo.com/psicoterapia",
+  "tituloAba": "Psicoterapia on-line | Jonas Araújo",
+  "textoLink": "Psicoterapia on-line — Jonas Araújo"
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

@@ -1,0 +1,39 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-lente",
+ "pagina": {
+  "nome": "Lente (teste)",
+  "caminho": "lente.html",
+  "formato": "preservada",
+  "familia": "",
+  "profundidade": 0,
+  "usaGlobais": false,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/lente"
+ },
+ "cabeca": {
+  "tituloAba": "Lente (teste) | Jonas Araújo",
+  "ogTitulo": "Lente (teste) | Jonas Araújo",
+  "descricao": "Teste da animação da lente sobre a marca de Jonas Araújo: uma gota de vidro cai, vira um ladrilho que amplia e curva a marca, e some — fica o logo.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/lente",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"./assets/lente-CLok7MCS.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"./assets/lente-DUSVBzKl.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "lente"
+ },
+ "conteudo": {
+  "corpoHTML": "\n    <p class=\"lente__rotulo\">Teste — a lente sobre a marca</p>\n\n    <!-- o palco: o canvas desenha a cena (fundo + marca) e a lente por cima, em WebGL.\n         O SVG embaixo é a marca parada: aparece se o WebGL não ligar, e é o que os\n         leitores de tela enxergam. A geometria é a da logo dele, medida do favicon:\n         um polígono simétrico, tudo em diagonais de 45°. -->\n    <div class=\"lente__palco\" id=\"palco\" data-cena=\"amarelo\">\n      <svg class=\"lente__marca\" viewBox=\"0 0 270 178\" role=\"img\" aria-label=\"Marca de Jonas Araújo\" focusable=\"false\" aria-hidden=\"true\">\n        <path d=\"M135 0 L270 132 L227 178 L181 132 L135 178 L89 132 L43 178 L0 132 Z\" />\n      </svg>\n      <canvas class=\"lente__canvas\" id=\"lenteCanvas\" role=\"img\" aria-label=\"Animação: uma gota de vidro cai sobre a marca, vira um ladrilho que a amplia e curva com franjas de cor, e some — fica o logo limpo.\"></canvas>\n    </div>\n\n    <div class=\"lente__controles\">\n      <div class=\"lente__cenas\" role=\"group\" aria-label=\"Fundo da cena\">\n        <button type=\"button\" class=\"pilula pilula--tinta\" data-cena=\"amarelo\" aria-pressed=\"true\">Amarelo</button>\n        <button type=\"button\" class=\"pilula\" data-cena=\"papel\" aria-pressed=\"false\">Papel quente</button>\n      </div>\n      <button type=\"button\" class=\"pilula\" id=\"repetir\">Repetir a animação</button>\n    </div>\n    <p class=\"lente__dica\">Toque na marca para ver de novo.</p>\n    <a class=\"lente__volta\" href=\"./#topo\">Voltar ao portfólio</a>\n  ",
+  "nota": "Página de teste da marca (WebGL). Corpo preservado integralmente; só os metadados do head são editáveis nesta fase."
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

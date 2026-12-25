@@ -1,0 +1,57 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-escrita",
+ "pagina": {
+  "nome": "Escrita",
+  "caminho": "escrita.html",
+  "formato": "capitulos",
+  "familia": "",
+  "profundidade": 0,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/escrita"
+ },
+ "cabeca": {
+  "tituloAba": "Escrita | Jonas Araújo",
+  "ogTitulo": "Escrita | Jonas Araújo",
+  "descricao": "Escrita de Jonas Araújo: Desejo Instinto, a newsletter sobre corpo, silêncio e linguagem, desde 2024 — no Substack.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/escrita",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"./assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"./assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"./assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"./assets/frente-DbL6Tb_l.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Escrita",
+  "intro": "Na escrita, mantenho desde 2024 uma newsletter sobre corpo, silêncio e linguagem: o Desejo Instinto.",
+  "capitulos": [
+   {
+    "periodo": "Desde 2024 · On-line",
+    "titulo": "Desejo Instinto",
+    "textoHTML": "A newsletter no <a href=\"https://desejoinstinto.substack.com\" target=\"_blank\" rel=\"noopener\">Substack</a>: corpo, silêncio e linguagem.",
+    "foto": {
+     "src": "./trabalhos/escrita.webp",
+     "alt": "",
+     "largura": 1200,
+     "altura": 900,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "escrita",
+     "preguicosa": true
+    }
+   }
+  ],
+  "destino": "https://desejoinstinto.substack.com"
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

@@ -88,6 +88,36 @@ export async function gravarAjustesModelos(documento) {
   return post('gravar-ajustes-modelos', { documento });
 }
 
+// ————————————————— Fase 2: páginas do próprio Jonas —————————————————
+// Elementos globais: um documento (globais.json) no repositório de
+// documentos do Studio, pela mesma máquina dos ajustes de modelo.
+// Se a implantação do intermediário ainda não conhece estes tipos,
+// a chamada volta erro e quem chama segue com o que há no aparelho.
+export async function buscarGlobais() {
+  return post('ler-globais', {});
+}
+export async function gravarGlobais(documento) {
+  return post('gravar-globais', { documento });
+}
+
+// Publicação de UMA página do jonasaraujo.com: o repositório dele é
+// um só, com várias páginas — o intermediário commita a página no
+// CAMINHO dela (ex.: psicoterapia.html) e o estado ao lado
+// (psicoterapia.estado.json). DESENHO PRONTO, SEM USO ATIVO: o
+// Studio só chama isto quando o Jonas mandar publicar uma página
+// dele, caso a caso — nunca por rotina.
+export async function publicarPaginaJonas(estado, html) {
+  return post('publicar-pagina', {
+    dono: estado.pagina.dono, repo: estado.pagina.repo,
+    caminho: estado.pagina.caminho, estado, html
+  });
+}
+export async function buscarPaginaEstadoJonas(estado) {
+  return post('ler-pagina-estado', {
+    dono: estado.pagina.dono, repo: estado.pagina.repo, caminho: estado.pagina.caminho
+  });
+}
+
 // IA opcional, SÓ textos: pede uma sugestão de adaptação ao intermediário
 // (a chave da IA mora lá). Devolve o texto sugerido; quem decide é o Jonas.
 export async function adaptarTextoIA(texto, instrucao) {

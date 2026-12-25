@@ -4,7 +4,9 @@
 import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GALERIA_MODELO } from './presets.js';
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
-import { publicarSite, repoDoSite, lerSessao, buscarAjustesModelos, gravarAjustesModelos } from './intermediario.js';
+import { publicarSite, repoDoSite, lerSessao, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais } from './intermediario.js';
+import { gerarPaginaJonasHTML } from './gerador-jonas.js';
+import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas } from './estado-jonas.js';
 import { explicarErro, ehErroCota, erroDeSessao } from './mensagens.js';
 
 const $ = s => document.querySelector(s);
@@ -111,6 +113,82 @@ function modeloEfetivo(id) {
   return M;
 }
 
+// ————————————————— Fase 2: páginas do Jonas + elementos globais —————————————————
+// Os estados dele têm tipo 'jonas' (esquema pagina/cabeca/conteudo) e
+// convivem no mesmo índice/registros dos sites de cliente. Os
+// elementos globais (menu, rodapé, transições, categorias da
+// Fotografia) são UM documento à parte: mora neste aparelho e
+// sincroniza pelo intermediário (tipos ler-globais/gravar-globais),
+// com o mesmo padrão silencioso dos ajustes de modelo — implantação
+// antiga do intermediário = vale o local, nada quebra.
+const ehJonas = e => !!e && e.tipo === 'jonas';
+const nomeQualquer = e => ehJonas(e) ? nomePaginaJonas(e) : nomeExibicao(e);
+const CHAVE_GLOBAIS = 'editor-sites:globais';
+let globais = carregarGlobais();
+let timerSyncGlobais = null;
+function carregarGlobais() {
+  try {
+    const j = JSON.parse(localStorage.getItem(CHAVE_GLOBAIS));
+    if (j && j.menu && j.rodape) return j;
+  } catch (e) { /* cai na reserva migrada */ }
+  return clone(GLOBAIS_RESERVA);
+}
+function salvarGlobais() {
+  globais.atualizadoEm = new Date().toISOString();
+  try { localStorage.setItem(CHAVE_GLOBAIS, JSON.stringify(globais)); } catch (e) { /* cota: vale em memória */ }
+  clearTimeout(timerSyncGlobais);
+  timerSyncGlobais = setTimeout(() => {
+    if (!lerSessao()) return;
+    gravarGlobais(globais).catch(() => { /* intermediário antigo ou sem rede: fica local */ });
+  }, 800);
+  if (atual && ehJonas(estado())) renderPreview(true);
+}
+function sincronizarGlobais() {
+  if (!lerSessao()) return;
+  buscarGlobais().then(j => {
+    if (j && j.documento && j.documento.menu &&
+        (!globais.atualizadoEm || (j.documento.atualizadoEm || '') > globais.atualizadoEm)) {
+      globais = j.documento;
+      try { localStorage.setItem(CHAVE_GLOBAIS, JSON.stringify(globais)); } catch (e) { /* idem */ }
+      if (atual && ehJonas(estado())) renderPreview(true);
+    }
+  }).catch(() => { /* intermediário antigo ou sem rede: segue o local */ });
+}
+
+// Semeadura das páginas dele: os estados migrados moram em
+// estados/jonas/*.json, servidos com o programa. Cada página entra
+// UMA vez (a lista de semeados persiste — arquivar não ressuscita);
+// edição posterior é sempre do rascunho local, nunca do arquivo.
+const ARQUIVOS_JONAS = ['inicio', 'psicoterapia', 'fotografia', 'fotografia-retrato', 'fotografia-ensaio',
+  'fotografia-evento', 'fotografia-moda', 'fotografia-natureza', 'fotografia-produto', 'fotografia-rua',
+  'musica', 'artes-cenicas', 'artes-visuais', 'escrita', 'links', 'psicologia', 'lente'];
+async function semearJonas() {
+  let semeados = [];
+  try { semeados = JSON.parse(localStorage.getItem('editor-sites:jonas-semeados')) || []; } catch (e) { /* lista nova */ }
+  if (!localStorage.getItem(CHAVE_GLOBAIS)) {
+    try {
+      const g = await (await fetch('estados/jonas/globais.json')).json();
+      if (g && g.menu) { globais = g; try { localStorage.setItem(CHAVE_GLOBAIS, JSON.stringify(g)); } catch (e) { /* idem */ } }
+    } catch (e) { /* sem o arquivo, vale a reserva embutida */ }
+  }
+  let entrou = false;
+  for (const nome of ARQUIVOS_JONAS) {
+    try {
+      const est = await (await fetch('estados/jonas/' + nome + '.json')).json();
+      if (!est || !est.id) continue;
+      if (!semeados.includes(est.id)) {
+        semeados.push(est.id);
+        if (!carregarRegistro(est.id)) {
+          salvarRegistro(est.id, { rascunho: est, publicado: null, historico: [], histIdx: -1 });
+          entrou = true;
+        }
+      }
+    } catch (e) { /* arquivo ausente neste aparelho: segue */ }
+  }
+  try { localStorage.setItem('editor-sites:jonas-semeados', JSON.stringify(semeados)); } catch (e) { /* idem */ }
+  if (entrou && !atual) renderPainel();
+}
+
 // ————————————————— Estado da sessão —————————————————
 let atual = null;        // { id, reg } — reg = { rascunho, publicado, historico, histIdx }
 let abaAtual = 'conteudo';
@@ -182,10 +260,43 @@ function renderPainel() {
   $('#view-editor').hidden = true; $('#view-painel').hidden = false;
   const idx = carregarIndice() || [];
   const lista = $('#lista-sites'); lista.innerHTML = '';
+  const listaJ0 = $('#lista-jonas'); if (listaJ0) listaJ0.innerHTML = '';
   let pendentes = [];
   idx.forEach(id => {
     const reg = carregarRegistro(id); if (!reg) return;
-    const e = reg.rascunho, M = modeloPorId(e.modelo);
+    const e = reg.rascunho;
+    if (ehJonas(e)) {
+      // Cartão de página do próprio Jonas (Fase 2): grupo separado,
+      // sem modelo/cliente — é o jonasaraujo.com migrado do ar.
+      if (!e.cabeca.ogImagem) pendentes.push(`${nomePaginaJonas(e)}: falta a imagem de compartilhamento`);
+      if (!e.cabeca.descricao) pendentes.push(`${nomePaginaJonas(e)}: falta a descrição (meta)`);
+      const cardJ = document.createElement('article');
+      cardJ.className = 'cartao-site';
+      cardJ.innerHTML = `
+      <h3>${escHTML(nomePaginaJonas(e))}</h3>
+      <p class="meta">${rotuloFormato(e.pagina.formato)} · jonasaraujo.com/${escHTML(e.pagina.caminho)}<br>migrada do site no ar · editada ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
+      <div class="selos">
+        <span class="selo ok">No ar (cópia editável)</span>
+        ${reg.publicado ? '' : '<span class="selo">Nada republicado pelo Studio</span>'}
+      </div>
+      <div class="acoes">
+        <button class="btn-laranja" data-acao="abrir">Abrir no editor</button>
+        <button class="btn-neutro" data-acao="exportar">Exportar estado</button>
+        <button class="btn-neutro perigo" data-acao="arquivar">Arquivar</button>
+      </div>`;
+      cardJ.querySelector('[data-acao="abrir"]').onclick = () => abrirEditor(id);
+      cardJ.querySelector('[data-acao="exportar"]').onclick = () => baixarJSON(e, 'estado-' + id + '.json');
+      cardJ.querySelector('[data-acao="arquivar"]').onclick = () => {
+        if (!confirm('Arquivar esta página? O rascunho sai da lista (o site no ar não é afetado).')) return;
+        localStorage.removeItem(chaveSite(id));
+        localStorage.setItem(CHAVE_INDICE, JSON.stringify((carregarIndice() || []).filter(x => x !== id)));
+        renderPainel();
+      };
+      const listaJ = $('#lista-jonas');
+      if (listaJ) listaJ.appendChild(cardJ);
+      return;
+    }
+    const M = modeloPorId(e.modelo);
     const publicado = !!reg.publicado;
     const alterado = publicado && JSON.stringify(reg.rascunho) !== JSON.stringify(reg.publicado);
     if (e.aprovacao.status === 'aguardando' && publicado) pendentes.push(`${nomeExibicao(e)}: aprovação da cliente aguardando`);
@@ -222,7 +333,7 @@ function renderPainel() {
     faixa.hidden = false;
     $('#faixa-texto').textContent = pendentes.join(' · ');
   } else faixa.hidden = true;
-  $('#modo-intermediario').textContent = 'Studio v13 · ' + (lerSessao()
+  $('#modo-intermediario').textContent = 'Studio v14 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
 }
@@ -254,6 +365,10 @@ const SECOES = [
 // Publicação são áreas do editor e mantêm o nome fixo.
 function nomeSecaoExibicao(id) {
   const e = estado();
+  if (ehJonas(e)) {
+    const s = secoesDaPagina(e).find(x => x.id === id);
+    return s ? s.nome : id;
+  }
   const titulos = {
     'para-quem': e.paraQuem.tituloSecao || 'Para quem é',
     'como-funciona': e.comoFunciona.tituloSecao || 'Como funciona',
@@ -268,6 +383,7 @@ function nomeSecaoExibicao(id) {
 function abrirEditor(id) {
   const reg = carregarRegistro(id); if (!reg) return;
   atual = { id, reg };
+  if (ehJonas(reg.rascunho)) { secaoAtual = 'pagina'; abaAtual = 'conteudo'; }
   mobileConferida = false;
   $('#view-painel').hidden = true; $('#view-editor').hidden = false;
   renderTrilho(); renderBarra(); renderPainelLateral(); renderPreview(true);
@@ -276,18 +392,40 @@ function abrirEditor(id) {
 
 function renderBarra() {
   const e = estado();
+  const selo = $('#selo-rascunho');
+  if (ehJonas(e)) {
+    $('#barra-nome').textContent = nomePaginaJonas(e);
+    $('#barra-endereco').textContent = e.pagina.url || '';
+    const ponto = $('#ponto-saude');
+    ponto.className = 'ponto-saude ok';
+    ponto.title = 'Página do jonasaraujo.com migrada do site no ar. Editar aqui não muda nada no ar — publicar uma página sua é ato separado, só com a sua ordem.';
+    if (!atual.reg.publicado) { selo.hidden = false; selo.textContent = 'Cópia editável — o site no ar não foi tocado'; }
+    else if (sujo()) { selo.hidden = false; selo.textContent = 'Rascunho · alterações não publicadas'; }
+    else selo.hidden = true;
+    return;
+  }
   $('#barra-nome').textContent = nomeExibicao(e);
   $('#barra-endereco').textContent = e.ficha.dominio || e.publicacao.endereco || '';
   const ponto = $('#ponto-saude');
   ponto.className = 'ponto-saude' + (e.saude.dominioConectado && e.saude.https ? ' ok' : '');
   ponto.title = `Saúde: domínio ${e.saude.dominioConectado ? 'conectado' : 'pendente'} · HTTPS ${e.saude.https ? 'ativo' : 'pendente'} · última publicação: ${e.saude.ultimaPublicacao ? new Date(e.saude.ultimaPublicacao).toLocaleString('pt-BR') : 'nunca'}`;
-  const selo = $('#selo-rascunho');
   if (sujo()) { selo.hidden = false; selo.textContent = 'Rascunho · alterações não publicadas'; }
   else selo.hidden = true;
 }
 
 function renderTrilho() {
   const trilho = $('#trilho-secoes');
+  if (ehJonas(estado())) {
+    trilho.innerHTML = '<h4>Seções da página</h4>' + secoesDaPagina(estado())
+      .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${s.nome}</button>`).join('');
+    trilho.querySelectorAll('button').forEach(b => b.onclick = () => {
+      secaoAtual = b.dataset.secao; abaAtual = 'conteudo';
+      document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+      renderTrilho(); renderPainelLateral();
+      $('#trilho-secoes').classList.remove('aberto');
+    });
+    return;
+  }
   const temEspaco = estado().ficha.modalidade !== 'online';
   trilho.innerHTML = '<h4>Seções da página</h4>' + SECOES
     .filter(s => s.id !== 'espaco' || temEspaco)
@@ -303,7 +441,9 @@ function renderTrilho() {
 function renderPreview(imediato) {
   clearTimeout(timerPreview);
   const montar = () => {
-    const html = gerarSiteHTML(estado(), { editor: true, ajustesModelos: ajustesModelos.modelos });
+    const html = ehJonas(estado())
+      ? gerarPaginaJonasHTML(estado(), globais, { editor: true })
+      : gerarSiteHTML(estado(), { editor: true, ajustesModelos: ajustesModelos.modelos });
     const iframe = $('#canvas');
     iframe.srcdoc = html;
     const moldura = $('#canvas-moldura');
@@ -396,6 +536,13 @@ function renderPainelLateral() {
   const trilhoNomes = { conteudo: 'Conteúdo', design: 'Design', ajustes: 'Seus ajustes' };
   const secaoNome = nomeSecaoExibicao(secaoAtual);
   $('#painel-trilha').textContent = abaAtual === 'conteudo' ? secaoNome : trilhoNomes[abaAtual];
+  if (ehJonas(estado())) {
+    if (abaAtual === 'conteudo') corpo.innerHTML = htmlConteudoJonas();
+    else if (abaAtual === 'design') corpo.innerHTML = htmlDesignJonas();
+    else corpo.innerHTML = htmlAjustesJonas();
+    ligarEventosJonas();
+    return;
+  }
   if (abaAtual === 'conteudo') corpo.innerHTML = htmlConteudo();
   else if (abaAtual === 'design') corpo.innerHTML = htmlDesign();
   else corpo.innerHTML = htmlAjustes();
@@ -658,7 +805,7 @@ function trocarFoto(slot) {
     }]);
 }
 
-const ROTULOS_SLOT = { hero: 'foto principal', sobre: 'foto da seção', espaco1: 'foto 1 do espaço', espaco2: 'foto 2 do espaço', og: 'imagem de compartilhamento' };
+const ROTULOS_SLOT = { hero: 'foto principal', sobre: 'foto da seção', espaco1: 'foto 1 do espaço', espaco2: 'foto 2 do espaço', og: 'imagem de compartilhamento', capa: 'foto de capa (Links)', retrato: 'foto de perfil (Links)' };
 
 function definirFoto(slot, src) {
   mudou(`fotos.${slot}.src`, src);
@@ -676,7 +823,7 @@ function fotosDoBanco(excluirSrc) {
     [reg.rascunho, reg.publicado].forEach(est => {
       if (!est || !est.fotos) return;
       Object.values(est.fotos).forEach(foto => {
-        if (foto && foto.src && !vistos.has(foto.src)) vistos.set(foto.src, { src: foto.src, rotulo: nomeExibicao(est) });
+        if (foto && foto.src && !vistos.has(foto.src)) vistos.set(foto.src, { src: foto.src, rotulo: nomeQualquer(est) });
       });
     });
   });
@@ -723,6 +870,7 @@ let cropAtual = null; // { slot, aparelho, foco, zoom, pb }
 // desktop → mobile), 4/3 (fotos do espaço) e 1/1 (compartilhamento).
 function proporcaoDoSlot(slot, ap) {
   const e = estado();
+  if (e && e.tipo === 'jonas') return slot === 'retrato' ? '1 / 1' : '16 / 10';
   if (slot === 'og') return '1 / 1';
   if (slot === 'espaco1' || slot === 'espaco2') return '4 / 3';
   if (slot === 'sobre') return ap === 'mobile' ? '4 / 3.4' : '4 / 5';
@@ -738,7 +886,7 @@ function abrirCrop(slot) {
   const foto = estado().fotos[slot];
   if (!foto.src) { toast('Troque a foto primeiro — o enquadramento precisa da imagem.'); return; }
   cropAtual = { slot, aparelho: 'desktop', foco: { ...(foto.foco || { x: 50, y: 20 }) }, zoom: foto.zoom || 1, pb: !!foto.pb };
-  $('#crop-titulo').textContent = 'Enquadrar — ' + ({ hero: 'foto principal', sobre: 'foto da seção', espaco1: 'foto 1 do espaço', espaco2: 'foto 2 do espaço', og: 'imagem de compartilhamento' })[slot];
+  $('#crop-titulo').textContent = 'Enquadrar — ' + (({ hero: 'foto principal', sobre: 'foto da seção', espaco1: 'foto 1 do espaço', espaco2: 'foto 2 do espaço', og: 'imagem de compartilhamento', capa: 'foto de capa (Links)', retrato: 'foto de perfil (Links)' })[slot] || slot);
   const img = $('#crop-img'); img.src = foto.src;
   $('#crop-zoom').value = cropAtual.zoom;
   $('#crop-pb').checked = cropAtual.pb;
@@ -982,7 +1130,7 @@ async function executarPublicacao() {
 $('#btn-voltar').addEventListener('click', () => { atual = null; renderPainel(); });
 $('#btn-desfazer').addEventListener('click', desfazer);
 $('#btn-refazer').addEventListener('click', refazer);
-$('#btn-publicar').addEventListener('click', abrirPublicar);
+$('#btn-publicar').addEventListener('click', abrirPublicarQualquer);
 $('#btn-visualizacao').addEventListener('click', () => {
   const html = gerarSiteHTML(estado(), { ajustesModelos: ajustesModelos.modelos });
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
@@ -1002,10 +1150,25 @@ document.querySelectorAll('.painel-abas button').forEach(b => b.addEventListener
 document.querySelectorAll('.nav-inferior button').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.nav === 'secoes') { $('#trilho-secoes').classList.toggle('aberto'); $('#painel').classList.remove('aberto'); }
   if (b.dataset.nav === 'propriedades') { $('#painel').classList.toggle('aberto'); $('#trilho-secoes').classList.remove('aberto'); }
-  if (b.dataset.nav === 'publicar') abrirPublicar();
+  if (b.dataset.nav === 'publicar') abrirPublicarQualquer();
 }));
 window.addEventListener('message', ev => {
   if (!ev.data || !atual) return;
+  // Páginas do Jonas (Fase 2): a ponte da prévia fala 'secao:<id>' —
+  // o clique só troca a seção do painel. Clique duplo em foto não se
+  // aplica às galerias dele (a gestão de fotos é no painel).
+  if (ehJonas(estado())) {
+    if (ev.data.tipo === 'ed-clique' && String(ev.data.campo || '').startsWith('secao:')) {
+      const idSecao = String(ev.data.campo).slice(6);
+      if (secoesDaPagina(estado()).some(s => s.id === idSecao)) {
+        secaoAtual = idSecao; abaAtual = 'conteudo';
+        document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+        renderTrilho(); renderPainelLateral();
+        if (innerWidth <= 900) $('#painel').classList.add('aberto');
+      }
+    }
+    return;
+  }
   // Clique DUPLO num bloco de foto (v13): vazio → caixa de adicionar
   // foto (três fontes); com foto → enquadramento.
   if (ev.data.tipo === 'ed-duplo-foto') {
@@ -1066,7 +1229,7 @@ document.addEventListener('keydown', ev => {
   if (mod && ev.key.toLowerCase() === 'z' && !ev.shiftKey) { ev.preventDefault(); desfazer(); }
   else if (mod && ev.key.toLowerCase() === 'z' && ev.shiftKey) { ev.preventDefault(); refazer(); }
   else if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); commit(); toast('Rascunho salvo agora.'); }
-  else if (mod && ev.key === 'Enter') { ev.preventDefault(); abrirPublicar(); }
+  else if (mod && ev.key === 'Enter') { ev.preventDefault(); abrirPublicarQualquer(); }
 });
 
 // ————————————————— Painel: novo site e configurações —————————————————
@@ -1125,7 +1288,7 @@ $('#btn-config').addEventListener('click', () => {
         if (!e || !e.id) throw new Error('sem id');
         salvarRegistro(e.id, { rascunho: e, publicado: null, historico: [], histIdx: -1 });
         fecharModal(); renderPainel();
-        toast('Estado importado: ' + nomeExibicao(e));
+        toast('Estado importado: ' + nomeQualquer(e));
       } catch (err) {
         toast('Não consegui importar: o arquivo não parece um estado.json válido do Studio.');
       }
@@ -1170,8 +1333,463 @@ $('#btn-config').addEventListener('click', () => {
   pintarBio();
 });
 
+// ————————————————— Fase 2: painel das páginas do Jonas —————————————————
+// Editores por formato. Campos simples usam o mesmo campo() dos
+// sites de cliente (caminho no estado); listas usam os botões
+// data-jop/data-jadd com fábricas de item novo em J_NOVOS.
+const J_NOVOS = {
+  'marco': () => ({ ano: '', titulo: '', textoHTML: '', foto: { src: '', alt: '' } }),
+  'marcador': () => ({ periodo: '', texto: '' }),
+  'ato': () => ({ rotulo: '', titulo: '', textosHTML: [''], foto: { src: '', alt: '' } }),
+  'painel': () => ({ periodo: '', titulo: '', textoHTML: '', botao: { rotulo: '', href: '' }, foto: { src: '', alt: '' } }),
+  'capitulo': () => ({ periodo: '', titulo: '', textoHTML: '', foto: { src: '', alt: '' } }),
+  'botao-link': () => ({ rotulo: '', via: '', href: '', destaque: false, iconeSVG: '' }),
+  'faq-item': () => ({ p: '', r: '' }),
+  'plano': () => ({ nome: '', valor: '', detalhe: '' }),
+  'passo': () => ({ num: '', titulo: '', texto: '' }),
+  'cartao': () => ({ frase: '', titulo: '', texto: '' }),
+  'caso': () => ({ num: '', meta: ['', '', ''], cliente: '', resumo: '', foto: '', alt: '', botao: '' }),
+  'indice-item': () => ({ cat: 'artes-visuais', ano: '', nome: '', frente: '', cidade: '', foto: '', descricaoHTML: '' }),
+  'foto-flutuante': () => ({ src: '', alt: '', classe: 'flutuante' }),
+  'bloco-grade': () => ({ tipo: 'grade', rotulo: '', fotos: [] }),
+  'menu-ancora': () => ({ rotulo: '', ancora: '' }),
+  'menu-frente': () => ({ rotulo: '', caminho: '' }),
+  'rede': () => ({ rotulo: '', href: '' }),
+  'categoria-foto': () => ({ rotulo: '', slug: '' }),
+  'paragrafo': () => ''
+};
+function opEmLista(caminho, op, i, alvo) {
+  const obj = alvo || estado();
+  const arr = [...(lerCaminho(obj, caminho) || [])];
+  if (op === 'remover') arr.splice(i, 1);
+  if (op === 'subir' && i > 0) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+  if (op === 'descer' && i < arr.length - 1) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+  if (alvo) { gravarCaminho(obj, caminho, arr); salvarGlobais(); fecharModal(); abrirGlobais(); }
+  else { mudou(caminho, arr); renderPainelLateral(); }
+}
+function editorLista(caminho, itens, camposHTML, opcoes = {}) {
+  return (itens || []).map((item, i) => `<div class="faq-item-ed"><div class="topo"><strong>${opcoes.rotulo ? opcoes.rotulo(item, i) : 'Item ' + (i + 1)}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="${caminho}" data-i="${i}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${caminho}" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${caminho}" data-i="${i}">Remover</button></span></div>${camposHTML(item, i, `${caminho}.${i}`)}</div>`).join('') +
+    (opcoes.semAdicionar ? '' : `<button class="btn-neutro" data-jadd="${opcoes.fabrica}" data-caminho="${caminho}">+ Adicionar</button>`);
+}
+function editorFotosBloco(bi, bloco) {
+  const cam = `conteudo.blocos.${bi}.fotos`;
+  const linhas = (bloco.fotos || []).map((f, fi) => `<div class="foto-linha">
+    <img src="${escHTML(f.src)}" alt="">
+    <div class="foto-linha-campos">
+      <input type="text" data-jfoto="src" data-caminho="${cam}.${fi}.src" value="${escHTML(f.src)}" aria-label="Endereço da foto">
+      <input type="text" data-jfoto="alt" data-caminho="${cam}.${fi}.alt" value="${escHTML(f.alt || '')}" placeholder="Texto alternativo" aria-label="Texto alternativo da foto">
+    </div>
+    <span class="foto-linha-ops"><button class="btn-neutro mini" data-jop="subir" data-caminho="${cam}" data-i="${fi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${cam}" data-i="${fi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${cam}" data-i="${fi}">✕</button></span>
+  </div>`).join('');
+  return `${linhas}
+  <label class="campo"><span>Adicionar várias fotos (um endereço por linha)</span><textarea id="lote-${bi}" rows="3" placeholder="fotografia/retrato/22.jpg"></textarea></label>
+  <button class="btn-neutro" data-jlote="${bi}">Adicionar fotos em lote</button>
+  <small class="dica" style="display:block;margin-top:.5rem">Endereços relativos à raiz do site, como estão no ar (ex.: fotografia/retrato/22.jpg). O enquadramento fino por foto destas galerias fica para a Fase 3 (banco de mídia).</small>`;
+}
+const ROTULOS_BLOCO = { grade: 'Grade de fotos', galeria: 'Galeria', justa: 'Par justo', carrossel: 'Carrossel', mergulhe: 'Mergulhe (convite + fotos)', manifesto: 'Manifesto', fecho: 'Fecho', hero: 'Foto de abertura', citacaoFoto: 'Citação', html: 'Trecho preservado' };
+
+function htmlConteudoJonas() {
+  const e = estado(), c = e.conteudo || {};
+  switch (secaoAtual) {
+    case 'pagina': {
+      const checks = checklistPaginaJonas(e).map(i => `<div class="check ${i.ok ? 'ok' : 'aviso'}"><span>${i.ok ? '✅' : '⚠️'}</span><span>${i.rotulo}${i.ok ? '' : `<br><small class="check-dica">${i.dica}</small>`}</span></div>`).join('');
+      return grupo('Página — descoberta e compartilhamento',
+        `<p class="meta" style="margin-bottom:.75rem">${escHTML(rotuloFormato(e.pagina.formato))} · endereço no ar: <strong>${escHTML(e.pagina.url || '')}</strong> · arquivo: ${escHTML(e.pagina.caminho)} (repositório ${escHTML(e.pagina.dono || '')}/${escHTML(e.pagina.repo || '')})</p>` +
+        campo('cabeca.tituloAba', 'Título da aba') +
+        campo('cabeca.ogTitulo', 'Título de compartilhamento (vazio = o da aba)') +
+        campo('cabeca.descricao', 'Descrição (meta)', 'textarea') +
+        campo('cabeca.ogImagem', 'Imagem de compartilhamento (URL)') +
+        campo('cabeca.ogUrl', 'Endereço canônico (og:url)') +
+        campo('cabeca.temaCor', 'Cor do tema (theme-color)') +
+        (e.pagina.formato === 'redirecionamento' ? `<small class="dica" style="display:block;margin-top:.5rem">Esta página é hoje um redirecionamento para a Psicoterapia — a frente Psicologia foi reunida a ela em 2026-12-21. Os capítulos antigos estão guardados fora do ar; aqui só os metadados se editam.</small>` : '') +
+        (e.pagina.formato === 'preservada' ? `<small class="dica" style="display:block;margin-top:.5rem">Página preservada como está no ar (experimento WebGL “Lente”): o corpo é mantido integral e só os metadados acima são editáveis.</small>` : '') +
+        `<div style="margin-top:1rem">${checks}</div>`);
+    }
+    case 'globais':
+      return grupo('Elementos globais',
+        `<p>Menu, cabeçalho, rodapé, transições entre frentes e as categorias da Fotografia vivem num documento só: editou aqui, vale para <strong>todas</strong> as suas páginas ao regenerar.</p>
+         <p style="margin-top:.75rem"><button class="btn-laranja" data-abrir-globais>Editar elementos globais</button></p>
+         <small class="dica" style="display:block;margin-top:.5rem">Frentes do menu hoje: ${globais.menu.frentes.map(f => escHTML(f.rotulo)).join(' · ')}. Transições: ${globais.transicoes.ativa ? 'ligadas' : 'desligadas'} (${globais.transicoes.duracaoMs} ms).</small>`);
+    case 'tunel': {
+      const t = c.tunel;
+      return grupo('Túnel — a abertura',
+        campo('conteudo.tunel.fraseHTML', 'Frase do túnel (aceita <em> para itálico)', 'textarea') +
+        campo('conteudo.tunel.fundoFrase', 'Frase do fundo (fim do túnel)') +
+        campo('conteudo.tunel.dica', 'Dica de rolagem') +
+        campo('conteudo.tunel.local', 'Local (canto da abertura)') +
+        `<small class="dica" style="display:block;margin:.5rem 0">${escHTML(t.nota || '')}</small>`) +
+        grupo('Casos do túnel', editorLista('conteudo.tunel.casos', t.casos, (caso, i, cam) =>
+          campo(`${cam}.num`, 'Número (ex.: 01 / 04)') +
+          campo(`${cam}.meta.0`, 'Meta 1 (ano)') + campo(`${cam}.meta.1`, 'Meta 2 (tipo)') + campo(`${cam}.meta.2`, 'Meta 3 (local)') +
+          campo(`${cam}.cliente`, 'Título do caso') +
+          campo(`${cam}.resumo`, 'Resumo', 'textarea') +
+          campo(`${cam}.foto`, 'Foto (endereço)') + campo(`${cam}.alt`, 'Foto (texto alternativo)') +
+          campo(`${cam}.botao`, 'Botão do caso (texto, vazio = sem botão)'),
+          { fabrica: 'caso', rotulo: (caso, i) => 'Caso ' + (i + 1) + (caso.cliente ? ' — ' + escHTML(caso.cliente) : '') }));
+    }
+    case 'estudio':
+      return grupo('O estúdio (sobre)',
+        campo('conteudo.estudioHTML', 'Seção inteira (HTML preservado)', 'textarea', { dica: 'Esta seção guarda links e marcação próprios do site; é editável como HTML para a migração não perder nada. Mexa com o mesmo cuidado de um texto com links.' }));
+    case 'metodo':
+      return grupo('Como eu trabalho',
+        campo('conteudo.metodo.titulo', 'Título da seção') +
+        editorLista('conteudo.metodo.quadros', c.metodo.quadros, (q, i, cam) =>
+          campo(`${cam}.foto`, 'Foto do quadro (endereço)') + campo(`${cam}.alt`, 'Texto alternativo') + campo(`${cam}.href`, 'Link do quadro'),
+          { fabrica: 'cartao', rotulo: (q, i) => 'Quadro ' + (i + 1), semAdicionar: true }) +
+        `<p style="margin:.75rem 0 .25rem"><strong>Etapas</strong></p>` +
+        editorLista('conteudo.metodo.etapas', c.metodo.etapas, (et, i, cam) =>
+          campo(`${cam}.nome`, 'Nome da etapa') + campo(`${cam}.frase`, 'Frase'),
+          { fabrica: 'cartao', rotulo: (et, i) => 'Etapa ' + (i + 1), semAdicionar: true }));
+    case 'indice':
+      return grupo('Índice de trabalhos',
+        `<small class="dica" style="display:block;margin-bottom:.5rem">${escHTML(c.indice.notaConta || '')}</small>` +
+        campo('conteudo.indice.conta.visiveis', 'Contador — visíveis (número exibido)', 'numero') +
+        campo('conteudo.indice.conta.total', 'Contador — total (número exibido)', 'numero') +
+        editorLista('conteudo.indice.itens', c.indice.itens, (it, i, cam) =>
+          campo(`${cam}.ano`, 'Ano') + campo(`${cam}.nome`, 'Nome') +
+          campo(`${cam}.frente`, 'Frente') + campo(`${cam}.cidade`, 'Cidade') +
+          campo(`${cam}.cat`, 'Categoria do filtro (data-cat)') +
+          campo(`${cam}.foto`, 'Miniatura (endereço, vazio = sem foto)') +
+          campo(`${cam}.descricaoHTML`, 'Descrição (aceita links em HTML)', 'textarea'),
+          { fabrica: 'indice-item', rotulo: (it, i) => (i + 1) + ' — ' + escHTML(it.nome || 'sem nome') }));
+    case 'contato':
+      return grupo('Contato',
+        campo('conteudo.contato.citacaoHTML', 'Citação do contato (HTML da figura)', 'textarea') +
+        `<p style="margin:.5rem 0 .25rem"><strong>Fotos flutuantes do céu do contato</strong></p>` +
+        editorLista('conteudo.contato.fotosFlutuantes', c.contato.fotosFlutuantes, (f, i, cam) =>
+          campo(`${cam}.src`, 'Foto (endereço)') + campo(`${cam}.alt`, 'Texto alternativo') + campo(`${cam}.classe`, 'Classe (posição no céu)'),
+          { fabrica: 'foto-flutuante', rotulo: (f, i) => 'Foto ' + (i + 1) }) +
+        `<small class="dica" style="display:block;margin-top:.5rem">O rodapé desta página é o global — edite em Elementos globais.</small>`);
+    case 'hero': {
+      const h = c.hero;
+      return grupo('Abertura da campanha',
+        `<div class="prot-box">Página de campanha: o WhatsApp, o valor do FAQ e a tag do Ads moram na seção <strong>Campos protegidos</strong> — confira lá antes de qualquer mudança.</div>` +
+        campo('conteudo.hero.rotulo', 'Rótulo (públicos, separados por ·)') +
+        campo('conteudo.hero.titulo', 'Título') +
+        campo('conteudo.hero.texto', 'Texto de abertura', 'textarea') +
+        campo('conteudo.hero.valorExibido', 'Valor exibido na abertura') +
+        campo('conteudo.hero.foto.src', 'Foto (endereço)') +
+        campo('conteudo.hero.foto.alt', 'Foto (texto alternativo)'));
+    }
+    case 'protegido': {
+      return grupo('Campos protegidos — não mexer sem conferir',
+        `<div class="prot-box"><strong>Estes campos sustentam a campanha.</strong> O WhatsApp recebe os contatos, o valor do FAQ é o preço público e a tag mede a conversão do Google Ads. Mudou um deles, confira o efeito fora do Studio (número ativo, anúncio, conta do Ads) antes de publicar.</div>` +
+        campo('conteudo.protegido.whatsapp', 'WhatsApp da campanha (com DDI, só números)') +
+        campo('conteudo.protegido.mensagemWhats', 'Mensagem inicial do WhatsApp', 'textarea') +
+        campo('conteudo.protegido.valorFaq', 'Valor no FAQ (1ª resposta)') +
+        campo('conteudo.protegido.valorFaqComplemento', 'Complemento do valor no FAQ') +
+        campo('conteudo.protegido.adsId', 'Google Ads — ID da conta') +
+        campo('conteudo.protegido.adsRotulo', 'Google Ads — rótulo da conversão') +
+        `<small class="dica" style="display:block;margin-top:.5rem">A 1ª pergunta do FAQ é montada a partir do valor protegido — editar aqui atualiza o FAQ junto.</small>`);
+    }
+    case 'faq':
+      return grupo('Perguntas frequentes',
+        campo('conteudo.faqTitulo', 'Título da seção') +
+        `<small class="dica" style="display:block;margin-bottom:.5rem">A resposta da pergunta 1 (o valor) vem dos Campos protegidos e não se edita aqui — é de propósito.</small>` +
+        editorLista('conteudo.faq', c.faq, (it, i, cam) =>
+          campo(`${cam}.p`, 'Pergunta') + (i === 0
+            ? `<label class="campo"><span>Resposta</span><input type="text" value="${escHTML(c.protegido.valorFaq + ' ' + c.protegido.valorFaqComplemento)}" disabled></label>`
+            : campo(`${cam}.r`, 'Resposta', 'textarea')),
+          { fabrica: 'faq-item', rotulo: (it, i) => 'Pergunta ' + (i + 1) }));
+    case 'valor':
+      return grupo('Pacotes e valor',
+        campo('conteudo.valor.titulo', 'Título da seção') +
+        campo('conteudo.valor.texto', 'Texto', 'textarea') +
+        editorLista('conteudo.valor.planos', c.valor.planos, (p, i, cam) =>
+          campo(`${cam}.nome`, 'Nome do plano') + campo(`${cam}.valor`, 'Valor') + campo(`${cam}.detalhe`, 'Detalhe (por sessão)'),
+          { fabrica: 'plano', rotulo: (p, i) => 'Plano ' + (i + 1), semAdicionar: true }) +
+        campo('conteudo.valor.selo', 'Selo (ex.: o que os pacotes garantem)', 'textarea'));
+    case 'secoes': {
+      const pq = c.paraQuem, cf = c.comoFunciona, pil = c.pilares, esp = c.espaco, sb = c.sobre, aj = c.ajuda;
+      return grupo('Para quem é',
+          campo('conteudo.paraQuem.titulo', 'Título da seção') + campo('conteudo.paraQuem.intro', 'Introdução', 'textarea') +
+          editorLista('conteudo.paraQuem.cartoes', pq.cartoes, (it, i, cam) =>
+            campo(`${cam}.frase`, 'Frase de abertura') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
+            { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true }) +
+          campo('conteudo.paraQuem.notaFinal', 'Nota final da seção', 'textarea')) +
+        grupo('Citação', campo('conteudo.citacao.frase', 'Frase', 'textarea') + campo('conteudo.citacao.autoria', 'Autoria')) +
+        grupo('Como funciona',
+          campo('conteudo.comoFunciona.titulo', 'Título da seção') +
+          editorLista('conteudo.comoFunciona.passos', cf.passos, (p, i, cam) =>
+            campo(`${cam}.num`, 'Número') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
+            { fabrica: 'passo', rotulo: (p, i) => 'Passo ' + (i + 1), semAdicionar: true })) +
+        grupo('Psicanálise', campo('conteudo.psicanalise.titulo', 'Título da seção') + campo('conteudo.psicanalise.texto', 'Texto', 'textarea')) +
+        grupo('Pilares',
+          campo('conteudo.pilares.titulo', 'Título da seção') +
+          editorLista('conteudo.pilares.itens', pil.itens, (it, i, cam) =>
+            campo(`${cam}.num`, 'Numeral') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
+            { fabrica: 'cartao', rotulo: (it, i) => 'Pilar ' + (i + 1), semAdicionar: true })) +
+        grupo('O espaço',
+          campo('conteudo.espaco.titulo', 'Título da seção') + campo('conteudo.espaco.texto', 'Texto', 'textarea') +
+          campo('conteudo.espaco.fotos.0.src', 'Foto 1 (endereço)') + campo('conteudo.espaco.fotos.0.alt', 'Foto 1 (texto alternativo)') +
+          campo('conteudo.espaco.fotos.1.src', 'Foto 2 (endereço)') + campo('conteudo.espaco.fotos.1.alt', 'Foto 2 (texto alternativo)') +
+          campo('conteudo.espaco.endereco', 'Linha do endereço')) +
+        grupo('Sobre',
+          campo('conteudo.sobre.titulo', 'Título da seção') +
+          (sb.paragrafos || []).map((p, i) => campo(`conteudo.sobre.paragrafos.${i}`, 'Parágrafo ' + (i + 1), 'textarea')).join('') +
+          `<button class="btn-neutro" data-jadd="paragrafo" data-caminho="conteudo.sobre.paragrafos">+ Adicionar parágrafo</button>` +
+          campo('conteudo.sobre.botao', 'Texto do botão') +
+          campo('conteudo.sobre.foto.src', 'Foto (endereço)') + campo('conteudo.sobre.foto.alt', 'Foto (texto alternativo)')) +
+        grupo('Ajuda',
+          campo('conteudo.ajuda.titulo', 'Título da seção') +
+          editorLista('conteudo.ajuda.cartoes', aj.cartoes, (it, i, cam) =>
+            campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
+            { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true })) +
+        grupo('Convite e rodapé próprio',
+          campo('conteudo.convite.titulo', 'Título do convite') + campo('conteudo.convite.texto', 'Texto do convite', 'textarea') +
+          campo('conteudo.rodapeHTML', 'Rodapé da campanha (HTML)', 'textarea', { dica: 'Esta página tem rodapé próprio (não usa o global).' }) +
+          campo('conteudo.botaoFixo', 'Texto do botão fixo de WhatsApp')) +
+        grupo('Bastidores da página',
+          campo('conteudo.cssInline', 'CSS embutido da página', 'textarea', { dica: 'A Psicoterapia é autossuficiente: o CSS mora na própria página. Mexer aqui muda o visual inteiro dela.' }) +
+          campo('conteudo.adsHTML', 'HTML da tag do Ads (cabeça)', 'textarea', { dica: 'Os códigos {{ADS_ID}} e {{ROTULO_CONVERSAO}} são preenchidos a partir dos Campos protegidos.' }));
+    }
+  }
+  return htmlConteudoJonas2();
+}
+
+function htmlConteudoJonas2() {
+  const e = estado(), c = e.conteudo || {};
+  switch (secaoAtual) {
+    case 'conteudo': { // galeria
+      const blocosHTML = (c.blocos || []).map((b, bi) => {
+        const cam = `conteudo.blocos.${bi}`;
+        let corpo = '';
+        if (b.tipo === 'manifesto' || b.tipo === 'fecho') {
+          corpo = campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea');
+        } else if (b.tipo === 'citacaoFoto') {
+          corpo = campo(`${cam}.frase`, 'Frase', 'textarea') + campo(`${cam}.autoria`, 'Autoria');
+        } else if (b.tipo === 'html') {
+          corpo = campo(`${cam}.html`, 'Trecho (HTML preservado)', 'textarea');
+        } else if (b.tipo === 'mergulhe') {
+          corpo = campo(`${cam}.convite`, 'Convite') + campo(`${cam}.texto`, 'Texto', 'textarea') + editorFotosBloco(bi, b);
+        } else if (b.tipo === 'carrossel') {
+          corpo = campo(`${cam}.grupo`, 'Grupo (data-grupo)') + editorFotosBloco(bi, b);
+        } else {
+          corpo = editorFotosBloco(bi, b);
+        }
+        return `<div class="faq-item-ed"><div class="topo"><strong>${bi + 1} · ${ROTULOS_BLOCO[b.tipo] || b.tipo}${b.rotulo ? ' — ' + escHTML(b.rotulo) : ''}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="conteudo.blocos" data-i="${bi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="conteudo.blocos" data-i="${bi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="conteudo.blocos" data-i="${bi}">Remover</button></span></div>${corpo}</div>`;
+      }).join('');
+      return grupo('Galeria — blocos e fotos',
+        campo('conteudo.titulo', 'Título da página') +
+        blocosHTML +
+        `<button class="btn-neutro" data-jadd="bloco-grade" data-caminho="conteudo.blocos">+ Adicionar bloco de grade</button>
+         <small class="dica" style="display:block;margin-top:.5rem">Gestão em lote: cole vários endereços de foto de uma vez em qualquer bloco. Reordenar é pelos botões ↑ ↓ de cada foto e de cada bloco.</small>`);
+    }
+    case 'marcos':
+      return grupo('Linha do tempo',
+        campo('conteudo.titulo', 'Título da página') +
+        campo('conteudo.intro', 'Introdução', 'textarea') +
+        editorLista('conteudo.marcos', c.marcos, (m, i, cam) =>
+          campo(`${cam}.ano`, 'Ano/período') + campo(`${cam}.titulo`, 'Título') +
+          campo(`${cam}.textoHTML`, 'Texto (aceita links em HTML)', 'textarea') +
+          campo(`${cam}.foto.src`, 'Foto (endereço)') + campo(`${cam}.foto.alt`, 'Foto (texto alternativo)'),
+          { fabrica: 'marco', rotulo: (m, i) => escHTML(m.ano || 'Marco ' + (i + 1)) }));
+    case 'apoio':
+      return grupo('Textos de apoio',
+        campo('conteudo.apoio.titulo', 'Título do bloco de apoio') +
+        editorLista('conteudo.apoio.itens', c.apoio.itens, (m, i, cam) =>
+          campo(`${cam}.periodo`, 'Período') + campo(`${cam}.texto`, 'Texto', 'textarea'),
+          { fabrica: 'marcador', rotulo: (m, i) => escHTML(m.periodo || 'Item ' + (i + 1)) }));
+    case 'atos':
+      return grupo('Os dois atos',
+        campo('conteudo.titulo', 'Título da página') +
+        editorLista('conteudo.atos', c.atos, (a, i, cam) =>
+          campo(`${cam}.rotulo`, 'Rótulo (Ato I / Ato II)') + campo(`${cam}.titulo`, 'Título') +
+          (a.textosHTML || []).map((t, ti) => campo(`${cam}.textosHTML.${ti}`, 'Texto ' + (ti + 1) + ' (HTML)', 'textarea')).join('') +
+          `<button class="btn-neutro" data-jadd="paragrafo" data-caminho="${cam}.textosHTML">+ Adicionar texto</button>` +
+          campo(`${cam}.foto.src`, 'Foto principal (endereço)') + campo(`${cam}.foto.alt`, 'Foto principal (texto alternativo)'),
+          { fabrica: 'ato', rotulo: (a, i) => escHTML(a.rotulo || 'Ato ' + (i + 1)), semAdicionar: true }));
+    case 'paineis':
+      return grupo('Os três painéis',
+        campo('conteudo.titulo', 'Título da página') +
+        campo('conteudo.intro', 'Introdução', 'textarea') +
+        editorLista('conteudo.paineis', c.paineis, (p, i, cam) =>
+          campo(`${cam}.periodo`, 'Período') + campo(`${cam}.titulo`, 'Título') +
+          campo(`${cam}.textoHTML`, 'Texto (HTML)', 'textarea') +
+          campo(`${cam}.botao.rotulo`, 'Botão — rótulo') + campo(`${cam}.botao.href`, 'Botão — endereço') +
+          campo(`${cam}.foto.src`, 'Foto (endereço)') + campo(`${cam}.foto.alt`, 'Foto (texto alternativo)'),
+          { fabrica: 'painel', rotulo: (p, i) => escHTML(p.titulo || 'Painel ' + (i + 1)), semAdicionar: true }));
+    case 'capitulos':
+      return grupo('Capítulos',
+        campo('conteudo.titulo', 'Título da página') +
+        campo('conteudo.intro', 'Introdução', 'textarea') +
+        campo('conteudo.destino', 'Destino (endereço da newsletter)') +
+        editorLista('conteudo.capitulos', c.capitulos, (cp, i, cam) =>
+          campo(`${cam}.periodo`, 'Período') + campo(`${cam}.titulo`, 'Título') +
+          campo(`${cam}.textoHTML`, 'Texto (HTML)', 'textarea') +
+          campo(`${cam}.foto.src`, 'Foto (endereço)') + campo(`${cam}.foto.alt`, 'Foto (texto alternativo)'),
+          { fabrica: 'capitulo', rotulo: (cp, i) => escHTML(cp.titulo || 'Capítulo ' + (i + 1)) }));
+    case 'perfil':
+      return grupo('Perfil',
+        fotoCampo('capa', 'Foto de capa') +
+        fotoCampo('retrato', 'Foto de perfil (circular)') +
+        `<small class="dica" style="display:block;margin:.5rem 0">A foto de perfil é circular na página: use o Enquadrar para escolher o ponto focal — ele vale no ar ao regenerar.</small>` +
+        campo('conteudo.nome', 'Nome') +
+        campo('conteudo.sub', 'Linha sob o nome') +
+        campo('conteudo.cred', 'Créditos (linha pequena)'));
+    case 'botoes':
+      return grupo('Botões da página de links',
+        editorLista('conteudo.botoes', c.botoes, (b, i, cam) =>
+          campo(`${cam}.rotulo`, 'Rótulo') + campo(`${cam}.via`, 'Via (ex.: WhatsApp, Site)') +
+          campo(`${cam}.href`, 'Endereço (href)') +
+          `<label class="campo"><span>Destaque (botão cheio)</span><select data-campo="${cam}.destaque"><option value="false" ${!b.destaque ? 'selected' : ''}>Não</option><option value="true" ${b.destaque ? 'selected' : ''}>Sim</option></select></label>` +
+          campo(`${cam}.iconeSVG`, 'Ícone (SVG)', 'textarea'),
+          { fabrica: 'botao-link', rotulo: (b, i) => escHTML(b.rotulo || 'Botão ' + (i + 1)) }));
+  }
+  return '';
+}
+
+function htmlDesignJonas() {
+  return grupo('Design das suas páginas',
+    `<p>O visual das páginas do jonasaraujo.com mora no CSS do próprio site (pacotes em assets/), não nos modelos de cliente. O que é global e editável aqui são os <strong>elementos globais</strong> e as <strong>transições entre frentes</strong>.</p>
+     <p style="margin-top:.75rem"><button class="btn-laranja" data-abrir-globais>Editar elementos globais</button></p>
+     <small class="dica" style="display:block;margin-top:.5rem">Transições: ${globais.transicoes.ativa ? 'ligadas' : 'desligadas'} · ${globais.transicoes.duracaoMs} ms. O parâmetro fica guardado e emitido nas páginas geradas; o efeito de entrada atual mora no CSS de cada página (divergência conhecida da migração, registrada no Inventário).</small>`);
+}
+function htmlAjustesJonas() {
+  return grupo('Seus ajustes',
+    `<p>Os “Seus ajustes” (cores e forma livres por site) são dos modelos de cliente. Nas suas páginas, o equivalente é o CSS do próprio site — fora do alcance desta fase. Nada aqui muda a página aberta.</p>`);
+}
+
+function ligarEventosJonas() {
+  const corpo = $('#painel-corpo');
+  corpo.querySelectorAll('.grupo > .cab').forEach(cab => cab.onclick = () => {
+    const c = cab.nextElementSibling; c.style.display = c.style.display === 'none' ? '' : 'none';
+    cab.setAttribute('aria-expanded', c.style.display === 'none' ? 'false' : 'true');
+  });
+  corpo.querySelectorAll('[data-campo]').forEach(el => {
+    el.addEventListener('input', () => {
+      let v = el.value;
+      if (el.type === 'number') v = v === '' ? null : Number(v);
+      if (el.dataset.campo.endsWith('.destaque')) v = v === 'true';
+      mudou(el.dataset.campo, v);
+    });
+  });
+  corpo.querySelectorAll('[data-jop]').forEach(b => b.onclick = () => opEmLista(b.dataset.caminho, b.dataset.jop, Number(b.dataset.i)));
+  corpo.querySelectorAll('[data-jadd]').forEach(b => b.onclick = () => {
+    const fab = J_NOVOS[b.dataset.jadd]; if (!fab) return;
+    const arr = [...(lerCaminho(estado(), b.dataset.caminho) || []), fab()];
+    mudou(b.dataset.caminho, arr); renderPainelLateral();
+  });
+  corpo.querySelectorAll('[data-jfoto]').forEach(el => el.addEventListener('change', () => mudou(el.dataset.caminho, el.value)));
+  corpo.querySelectorAll('[data-jlote]').forEach(b => b.onclick = () => {
+    const bi = Number(b.dataset.jlote);
+    const ta = corpo.querySelector('#lote-' + bi);
+    const linhas = (ta.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+    if (!linhas.length) { toast('Cole ao menos um endereço de foto.'); return; }
+    const cam = `conteudo.blocos.${bi}.fotos`;
+    const arr = [...(lerCaminho(estado(), cam) || []), ...linhas.map(src => ({ src, alt: '' }))];
+    mudou(cam, arr); renderPainelLateral();
+    toast(linhas.length + ' foto(s) adicionada(s) ao bloco.');
+  });
+  corpo.querySelectorAll('[data-abrir-globais]').forEach(b => b.onclick = () => abrirGlobais());
+  corpo.querySelectorAll('[data-foto]').forEach(bloco => {
+    const slot = bloco.dataset.foto;
+    bloco.querySelector('[data-foto-acao="trocar"]').onclick = () => trocarFoto(slot);
+    bloco.querySelector('[data-foto-acao="enquadrar"]').onclick = () => abrirCrop(slot);
+    bloco.querySelector('[data-foto-acao="pb"]').onclick = () => { mudou(`fotos.${slot}.pb`, !estado().fotos[slot].pb); renderPainelLateral(); };
+  });
+}
+
+// ————————————————— Elementos globais (modal) —————————————————
+function gcampo(caminho, rotulo, tipo = 'text') {
+  const v = lerCaminho(globais, caminho);
+  const id = 'g-' + caminho.replace(/\./g, '-');
+  if (tipo === 'textarea') return `<label class="campo"><span>${rotulo}</span><textarea data-gcampo="${caminho}" id="${id}">${v ?? ''}</textarea></label>`;
+  if (tipo === 'numero') return `<label class="campo"><span>${rotulo}</span><input type="number" data-gcampo="${caminho}" id="${id}" value="${v ?? ''}"></label>`;
+  return `<label class="campo"><span>${rotulo}</span><input type="text" data-gcampo="${caminho}" id="${id}" value="${String(v ?? '').replace(/"/g, '&quot;')}"></label>`;
+}
+function glista(caminho, itens, camposHTML, fabrica, rotuloFn) {
+  return (itens || []).map((item, i) => `<div class="faq-item-ed"><div class="topo"><strong>${rotuloFn ? rotuloFn(item, i) : 'Item ' + (i + 1)}</strong><span><button class="btn-neutro mini" data-gop="subir" data-caminho="${caminho}" data-i="${i}">↑</button> <button class="btn-neutro mini" data-gop="descer" data-caminho="${caminho}" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-gop="remover" data-caminho="${caminho}" data-i="${i}">Remover</button></span></div>${camposHTML(item, i, `${caminho}.${i}`)}</div>`).join('') +
+    `<button class="btn-neutro" data-gadd="${fabrica}" data-caminho="${caminho}">+ Adicionar</button>`;
+}
+function gcampoEm(caminho, rotulo) {
+  const v = lerCaminho(globais, caminho);
+  return `<label class="campo"><span>${rotulo}</span><input type="text" data-gcampo="${caminho}" value="${String(v ?? '').replace(/"/g, '&quot;')}"></label>`;
+}
+function abrirGlobais() {
+  const g = globais;
+  abrirModal('Elementos globais — todas as suas páginas', `
+    <p style="margin-bottom:.75rem">Editou aqui, vale para <strong>todas</strong> as páginas do jonasaraujo.com ao regenerar. Salva neste aparelho na hora e sincroniza pelo intermediário.</p>
+    <p style="margin:.75rem 0 .25rem"><strong>Menu — antes das frentes</strong></p>
+    ${glista('menu.antes', g.menu.antes, (it, i, cam) => gcampoEm(`${cam}.rotulo`, 'Rótulo') + gcampoEm(`${cam}.ancora`, 'Âncora (sem #)'), 'menu-ancora', (it, i) => escHTML(it.rotulo || 'Item ' + (i + 1)))}
+    <p style="margin:.75rem 0 .25rem"><strong>Menu — frentes (Portfólio)</strong></p>
+    ${glista('menu.frentes', g.menu.frentes, (it, i, cam) => gcampoEm(`${cam}.rotulo`, 'Rótulo') + gcampoEm(`${cam}.caminho`, 'Caminho (ex.: psicoterapia)'), 'menu-frente', (it, i) => escHTML(it.rotulo || 'Frente ' + (i + 1)))}
+    <p style="margin:.75rem 0 .25rem"><strong>Menu — depois das frentes</strong></p>
+    ${glista('menu.depois', g.menu.depois, (it, i, cam) => gcampoEm(`${cam}.rotulo`, 'Rótulo') + gcampoEm(`${cam}.ancora`, 'Âncora (sem #)'), 'menu-ancora', (it, i) => escHTML(it.rotulo || 'Item ' + (i + 1)))}
+    ${gcampo('menu.rotuloBotao', 'Rótulo do botão do menu')}
+    ${gcampo('menu.rotuloPortfolio', 'Rótulo do grupo de frentes')}
+    <p style="margin:1rem 0 .25rem"><strong>Categorias da Fotografia</strong> (barra própria das páginas de fotografia)</p>
+    ${glista('categoriasFoto', g.categoriasFoto, (it, i, cam) => gcampoEm(`${cam}.rotulo`, 'Rótulo') + gcampoEm(`${cam}.slug`, 'Slug (ex.: retrato)'), 'categoria-foto', (it, i) => escHTML(it.rotulo || 'Categoria ' + (i + 1)))}
+    <p style="margin:1rem 0 .25rem"><strong>Rodapé</strong></p>
+    ${gcampo('rodape.convite', 'Convite (frase do rodapé)')}
+    ${gcampo('rodape.whatsRotulo', 'Botão do rodapé — rótulo')}
+    ${gcampo('rodape.whatsHref', 'Botão do rodapé — endereço (WhatsApp)')}
+    ${gcampo('rodape.emailRotulo', 'E-mail exibido')}
+    ${gcampo('rodape.emailHref', 'E-mail — endereço (mailto:)')}
+    ${gcampo('rodape.endereco', 'Endereço (linha do rodapé)')}
+    ${gcampo('rodape.curriculoRotulo', 'Currículo — rótulo')}
+    ${gcampo('rodape.curriculoHref', 'Currículo — endereço')}
+    <p style="margin:.75rem 0 .25rem"><strong>Redes do rodapé</strong></p>
+    ${glista('rodape.redes', g.rodape.redes, (it, i, cam) => gcampoEm(`${cam}.rotulo`, 'Rótulo') + gcampoEm(`${cam}.href`, 'Endereço'), 'rede', (it, i) => escHTML(it.rotulo || 'Rede ' + (i + 1)))}
+    <p style="margin:1rem 0 .25rem"><strong>Transições entre frentes</strong> (parâmetro global único)</p>
+    <label class="campo"><span>Transições ativas</span><select data-gcampo="transicoes.ativa"><option value="true" ${g.transicoes.ativa ? 'selected' : ''}>Ligadas</option><option value="false" ${!g.transicoes.ativa ? 'selected' : ''}>Desligadas</option></select></label>
+    ${gcampo('transicoes.duracaoMs', 'Duração (ms)', 'numero')}
+    <small class="dica" style="display:block">${escHTML(g.transicoes.nota || '')}</small>`,
+    [{ rotulo: 'Fechar', primario: true }]);
+  document.querySelectorAll('[data-gcampo]').forEach(el => {
+    el.addEventListener('change', () => {
+      let v = el.value;
+      if (el.type === 'number') v = v === '' ? null : Number(v);
+      if (el.dataset.gcampo === 'transicoes.ativa') v = v === 'true';
+      gravarCaminho(globais, el.dataset.gcampo, v);
+      salvarGlobais();
+    });
+  });
+  document.querySelectorAll('[data-gop]').forEach(b => b.onclick = () => opEmLista(b.dataset.caminho, b.dataset.gop, Number(b.dataset.i), globais));
+  document.querySelectorAll('[data-gadd]').forEach(b => b.onclick = () => {
+    const fab = J_NOVOS[b.dataset.gadd]; if (!fab) return;
+    const arr = [...(lerCaminho(globais, b.dataset.caminho) || []), fab()];
+    gravarCaminho(globais, b.dataset.caminho, arr);
+    salvarGlobais(); fecharModal(); abrirGlobais();
+  });
+}
+
+// ————————————————— Publicar página do Jonas: DESENHO, sem ativar —————————————————
+// O caminho de publicação das páginas dele é diferente do de
+// cliente: um repositório só (o dele), várias páginas, caminho
+// dentro do repo. O intermediário já sabe fazer (tipo
+// 'publicar-pagina' na versão nova) e o cliente já tem a função
+// (publicarPaginaJonas em intermediario.js) — mas o botão fica
+// DESABILITADO de propósito: publicar página dele só com a ordem
+// expressa dele, caso a caso. Nada aqui publica.
+function abrirPublicarJonas() {
+  const e = estado();
+  const itens = checklistPaginaJonas(e);
+  const caminhoEstado = e.pagina.caminho.replace(/\.html$/, '.estado.json');
+  abrirModal('Publicar página sua — desenho pronto, sem ativar', `
+    <div style="background:var(--superficie2);border:1px solid var(--destaque);border-radius:12px;padding:1rem;margin-bottom:1rem">
+      <small style="letter-spacing:.14em;color:var(--suave)">VOCÊ PUBLICARIA</small>
+      <p style="font-size:1.25rem;font-weight:800;margin:.2rem 0">${escHTML(nomePaginaJonas(e))}</p>
+      <p style="color:var(--suave)">${escHTML(e.pagina.url || '')} · repositório ${escHTML(e.pagina.dono)}/${escHTML(e.pagina.repo)}</p>
+    </div>
+    <p style="margin-bottom:.75rem">Como funcionaria: o Studio gera a página a partir deste estado e o intermediário faz <strong>dois commits</strong> no seu repositório — <strong>${escHTML(e.pagina.caminho)}</strong> (a página) e <strong>${escHTML(caminhoEstado)}</strong> (o estado, ao lado dela, como espelho). O GitHub Pages serve a página nova em ~1–2 min.</p>
+    ${itens.map(i => `<div class="check ${i.ok ? 'ok' : 'aviso'}"><span>${i.ok ? '✅' : '⚠️'}</span><span>${i.rotulo}${i.ok ? '' : `<br><small class="check-dica">${i.dica}</small>`}</span></div>`).join('')}
+    <p class="pub-avisos" style="margin-top:.75rem">O botão de confirmar está <strong>desabilitado de propósito</strong>: ativar a publicação das suas páginas exige a sua ordem expressa, caso a caso — e a versão nova do intermediário publicada por você (a que traz o tipo “publicar-pagina”). Até lá, editar aqui não toca em nada no ar.</p>`,
+    [{ rotulo: 'Entendi' }, {
+      rotulo: 'Publicar esta página', primario: true, desabilitado: true
+    }]);
+}
+function abrirPublicarQualquer() {
+  if (atual && ehJonas(estado())) abrirPublicarJonas();
+  else abrirPublicar();
+}
+
+$('#btn-globais')?.addEventListener('click', () => abrirGlobais());
+
 // ————————————————— Início —————————————————
 aplicarTema();
 semearSeVazio();
+semearJonas();
 sincronizarAjustesModelos();
+sincronizarGlobais();
 renderPainel();

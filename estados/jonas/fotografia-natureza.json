@@ -1,0 +1,243 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-fotografia-natureza",
+ "pagina": {
+  "nome": "Fotografia — Natureza",
+  "caminho": "fotografia/natureza.html",
+  "formato": "galeria",
+  "familia": "fotografia",
+  "profundidade": 1,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/fotografia/natureza"
+ },
+ "cabeca": {
+  "tituloAba": "Natureza | Fotografia — Jonas Araújo",
+  "ogTitulo": "Natureza | Fotografia — Jonas Araújo",
+  "descricao": "Natureza: fotografias de Jonas Araújo — Recife e on-line.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/fotografia/natureza",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"../assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"../assets/fotografia-9TKoFnhM.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Natureza",
+  "blocos": [
+   {
+    "tipo": "grade",
+    "colunas": "4",
+    "proporcao": "",
+    "rotulo": "",
+    "grupo": "natureza",
+    "fotos": [
+     {
+      "src": "../fotografia/natureza/abertura.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 666,
+      "razao": 1.502,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/01.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/02.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/03.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/04.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 666,
+      "razao": 1.502,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/05.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/06.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/07.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 1500,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/08.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/09.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/10.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/11.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/12.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/13.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/14.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/15.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/16.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 666,
+      "razao": 1.502,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/17.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 574,
+      "razao": 1.742,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/natureza/18.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 749,
+      "razao": 1.335,
+      "classeFigura": "",
+      "grupo": "natureza",
+      "preguicosa": true
+     }
+    ]
+   }
+  ],
+  "parametros": {
+   "lightbox": true,
+   "protecaoImagens": true
+  }
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

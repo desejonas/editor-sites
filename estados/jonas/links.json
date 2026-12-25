@@ -1,0 +1,124 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-links",
+ "pagina": {
+  "nome": "Links",
+  "caminho": "links.html",
+  "formato": "botoes",
+  "familia": "",
+  "profundidade": 0,
+  "usaGlobais": false,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/links"
+ },
+ "cabeca": {
+  "tituloAba": "Links | Jonas Araújo",
+  "ogTitulo": "Links | Jonas Araújo",
+  "descricao": "Links de Jonas Araújo: agendamentos pelo WhatsApp, psicologia, fotografia, a newsletter Desejo Instinto, Instagram, Spotify e YouTube.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/links",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<link rel=\"stylesheet\" crossorigin href=\"./assets/links-BjghVWwK.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "simples"
+ },
+ "conteudo": {
+  "nome": "Jonas Araújo",
+  "sub": "Psicólogo Clínico & Multiartista",
+  "cred": "CRP 02/22025 · Recife e on-line",
+  "botoes": [
+   {
+    "rotulo": "Agendamentos",
+    "via": "WhatsApp",
+    "href": "https://api.whatsapp.com/send/?phone=5581998265575&text=Ol%C3%A1%2C%20vim%20pelo%20site%20e%20gostaria%20de%20mais%20informa%C3%A7%C3%B5es%20sobre%20o%20atendimento.",
+    "destaque": true,
+    "iconeSVG": "<svg class=\"links__icone\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z\"/></svg>"
+   },
+   {
+    "rotulo": "Psicologia",
+    "via": "Site",
+    "href": "./psicoterapia",
+    "destaque": false,
+    "iconeSVG": "<svg class=\"links__icone\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M2 12h20\"/><path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"/></svg>"
+   },
+   {
+    "rotulo": "Sites para Psicólogos",
+    "via": "Serviço",
+    "href": "https://sites.jonasaraujo.com",
+    "destaque": false,
+    "iconeSVG": "<svg class=\"links__icone\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"2.5\" y=\"4.5\" width=\"19\" height=\"13\" rx=\"2\"/><path d=\"M9 21h6\"/><path d=\"M12 17.5V21\"/><path d=\"m9.5 8.5-2 2.5 2 2.5\"/><path d=\"m14.5 8.5 2 2.5-2 2.5\"/></svg>"
+   },
+   {
+    "rotulo": "Fotografia",
+    "via": "Portfólio",
+    "href": "./fotografia",
+    "destaque": false,
+    "iconeSVG": "<svg class=\"links__icone\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z\"/><circle cx=\"12\" cy=\"13\" r=\"4\"/></svg>"
+   },
+   {
+    "rotulo": "Desejo Instinto",
+    "via": "Substack",
+    "href": "https://desejoinstinto.substack.com",
+    "destaque": false,
+    "iconeSVG": "<svg class=\"links__icone\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5.5h16\"/><path d=\"M4 10.5h16\"/><path d=\"M4 15.5h5.4L12 19l2.6-3.5H20\"/></svg>"
+   },
+   {
+    "rotulo": "Instagram",
+    "via": "",
+    "href": "https://www.instagram.com/desejonas",
+    "destaque": false,
+    "iconeSVG": "<svg class=\"links__icone\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" rx=\"5\"/><path d=\"M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z\"/><path d=\"M17.5 6.5h.01\"/></svg>"
+   },
+   {
+    "rotulo": "Spotify",
+    "via": "",
+    "href": "https://open.spotify.com/artist/0ghpe9slY7x8gDmBH3iL8x",
+    "destaque": false,
+    "iconeSVG": "<svg class=\"links__icone\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.2 10.3c2.6-.8 5.3-.5 7.7.9\"/><path d=\"M8.5 13.1c2.2-.6 4.4-.3 6.4.8\"/><path d=\"M8.8 15.8c1.8-.5 3.6-.2 5.3.7\"/></svg>"
+   },
+   {
+    "rotulo": "YouTube",
+    "via": "",
+    "href": "https://www.youtube.com/@desejonas",
+    "destaque": false,
+    "iconeSVG": "<svg class=\"links__icone\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"2.5\" y=\"5.5\" width=\"19\" height=\"13\" rx=\"3.5\"/><path d=\"M10.3 9.7v4.6l4.2-2.3z\" fill=\"currentColor\" stroke=\"none\"/></svg>"
+   }
+  ]
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z",
+ "fotos": {
+  "capa": {
+   "src": "./fotografia/rua/01.jpg",
+   "alt": "Vista do Recife Antigo, com o edifício dos Correios",
+   "largura": 1000,
+   "altura": 666,
+   "foco": {
+    "x": 50,
+    "y": 50
+   },
+   "zoom": 1,
+   "pb": false
+  },
+  "retrato": {
+   "src": "./fotografia/bio.jpg",
+   "alt": "Retrato de Jonas Araújo",
+   "largura": 1000,
+   "altura": 1500,
+   "foco": {
+    "x": 50,
+    "y": 20
+   },
+   "zoom": 1,
+   "pb": false
+  }
+ }
+}

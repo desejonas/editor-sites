@@ -1,0 +1,185 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-musica",
+ "pagina": {
+  "nome": "Música",
+  "caminho": "musica.html",
+  "formato": "linha-do-tempo",
+  "familia": "",
+  "profundidade": 0,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/musica"
+ },
+ "cabeca": {
+  "tituloAba": "Música | Jonas Araújo",
+  "ogTitulo": "Música | Jonas Araújo",
+  "descricao": "Música de Jonas Araújo: orquestras, música antiga, violino no CPM, composição e o Komma — Recife.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/musica",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"./assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"./assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"./assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"./assets/frente-DbL6Tb_l.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Música",
+  "intro": "Comecei pela música. Em 2007, passei a estudar violino no Conservatório Pernambucano de Música, o CPM, com a professora Carla Cadêlha.",
+  "marcos": [
+   {
+    "ano": "2007",
+    "titulo": "Início dos estudos de violino",
+    "textoHTML": "Violino com Carla Cadêlha, no Conservatório Pernambucano de Música (CPM).",
+    "foto": {
+     "src": "./trabalhos/violino.webp",
+     "alt": "",
+     "largura": 600,
+     "altura": 800,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "musica",
+     "preguicosa": true
+    }
+   },
+   {
+    "ano": "2010–2011",
+    "titulo": "Orquestra Sinfônica Jovem do CPM",
+    "textoHTML": "Violinista na orquestra jovem do Conservatório, sob regência de José Renato Accioly.",
+    "foto": {
+     "src": "./trabalhos/orquestra.webp",
+     "alt": "",
+     "largura": 800,
+     "altura": 533,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "musica",
+     "preguicosa": true
+    }
+   },
+   {
+    "ano": "2010–2023",
+    "titulo": "Grupo Allegretto",
+    "textoHTML": "Viola da gamba no grupo de música antiga dirigido por Alberto Guerra.",
+    "foto": {
+     "src": "./trabalhos/gamba.webp",
+     "alt": "",
+     "largura": 600,
+     "altura": 800,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "musica",
+     "preguicosa": true
+    }
+   },
+   {
+    "ano": "2010–2012",
+    "titulo": "Ensemble Barroco Sonoro Ofício",
+    "textoHTML": "Música antiga, sob direção do maestro Sérgio Dias.",
+    "foto": {
+     "src": "./trabalhos/musica.webp",
+     "alt": "",
+     "largura": 1600,
+     "altura": 1067,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "musica",
+     "preguicosa": true
+    }
+   },
+   {
+    "ano": "2011–2012",
+    "titulo": "Orquestra de Câmara da UFPE",
+    "textoHTML": "Violinista; em 2012, a série de concertos de Brandemburgo com a orquestra.",
+    "foto": {
+     "src": "./trabalhos/musica.webp",
+     "alt": "",
+     "largura": 1600,
+     "altura": 1067,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "musica",
+     "preguicosa": true
+    }
+   },
+   {
+    "ano": "Desde 2026",
+    "titulo": "Komma",
+    "textoHTML": "Afinador e metrônomo de precisão, construídos por ele — as ferramentas do músico feitas com ouvido de violinista. Em construção. <a href=\"https://www.instagram.com/komma.tuner/\" target=\"_blank\" rel=\"noopener\">@komma.tuner</a>",
+    "foto": {
+     "src": "./komma-logo.webp",
+     "alt": "",
+     "largura": 1024,
+     "altura": 1024,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "musica",
+     "preguicosa": true
+    }
+   },
+   {
+    "ano": "Desde 2026",
+    "titulo": "Estudos de violino — CPM",
+    "textoHTML": "O retorno ao violino no Conservatório Pernambucano de Música, desde agosto de 2026, com a professora Denise Amorim. <a href=\"https://www.instagram.com/violinonas/\" target=\"_blank\" rel=\"noopener\">@violinonas</a>",
+    "foto": {
+     "src": "./trabalhos/violino.webp",
+     "alt": "",
+     "largura": 600,
+     "altura": 800,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "musica",
+     "preguicosa": true
+    }
+   },
+   {
+    "ano": "—",
+    "titulo": "Composição",
+    "textoHTML": "Composição autoral; obra registrada: “Híbrido” (2024), criação conjunta com Van Drunen.",
+    "foto": {
+     "src": "./trabalhos/composicao.webp",
+     "alt": "",
+     "largura": 800,
+     "altura": 800,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "musica",
+     "preguicosa": true
+    }
+   }
+  ],
+  "apoio": {
+   "titulo": "Música antiga e formação",
+   "itens": [
+    {
+     "periodo": "2010–2014",
+     "texto": "Curso Técnico em Violino — CPM, cursado e não concluído."
+    },
+    {
+     "periodo": "—",
+     "texto": "Encontros de Música Antiga, edições VII a X: violino barroco, dança barroca e viola da gamba, com Raquel Aranha, Xavier Julien-Laferrière e Mário Orlando."
+    },
+    {
+     "periodo": "—",
+     "texto": "Mostras de Instrumentos Históricos, III e IV: oficina de viola da gamba com Cecília Aprigliano e classe de violino barroco com Raquel Aranha."
+    },
+    {
+     "periodo": "2026",
+     "texto": "Semana da Música Antiga, participação no evento."
+    }
+   ]
+  },
+  "parametros": {
+   "ordem": "crescente"
+  }
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

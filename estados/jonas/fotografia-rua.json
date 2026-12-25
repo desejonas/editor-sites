@@ -1,0 +1,197 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-fotografia-rua",
+ "pagina": {
+  "nome": "Fotografia — Rua",
+  "caminho": "fotografia/rua.html",
+  "formato": "galeria",
+  "familia": "fotografia",
+  "profundidade": 1,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/fotografia/rua"
+ },
+ "cabeca": {
+  "tituloAba": "Rua | Fotografia — Jonas Araújo",
+  "ogTitulo": "Rua | Fotografia — Jonas Araújo",
+  "descricao": "Rua: fotografias de Jonas Araújo — Recife e on-line.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/fotografia/rua",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"../assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"../assets/fotografia-9TKoFnhM.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Rua",
+  "blocos": [
+   {
+    "tipo": "hero",
+    "fotos": [
+     {
+      "src": "../fotografia/rua/01.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 666,
+      "razao": null,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": false
+     }
+    ]
+   },
+   {
+    "tipo": "mergulhe",
+    "rotulo": "",
+    "convite": "MERGULHE NA MINHA HISTÓRIA",
+    "titulo": "A FOTOGRAFIA É POESIA. CADA QUADRO É UM VERSO, CADA MOMENTO UMA ESTROFE.",
+    "grupo": "rua-mergulhe",
+    "fotos": [
+     {
+      "src": "../fotografia/mergulhe.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 750,
+      "razao": null,
+      "classeFigura": "",
+      "grupo": "rua-mergulhe",
+      "preguicosa": false
+     }
+    ]
+   },
+   {
+    "tipo": "grade",
+    "colunas": "4",
+    "proporcao": "",
+    "rotulo": "",
+    "grupo": "rua",
+    "fotos": [
+     {
+      "src": "../fotografia/rua/02.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/03.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/04.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/05.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/06.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/07.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 666,
+      "razao": 1.502,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/08.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/09.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 1500,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/10.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 667,
+      "razao": 1.499,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/11.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 1500,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/rua/12.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 750,
+      "razao": 1.333,
+      "classeFigura": "",
+      "grupo": "rua",
+      "preguicosa": true
+     }
+    ]
+   }
+  ],
+  "parametros": {
+   "lightbox": true,
+   "protecaoImagens": true
+  }
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

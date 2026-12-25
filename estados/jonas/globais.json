@@ -1,0 +1,136 @@
+{
+ "versao": 1,
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z",
+ "menu": {
+  "rotuloBotao": "Menu",
+  "rotuloPortfolio": "Portfólio",
+  "antes": [
+   {
+    "rotulo": "Início",
+    "ancora": "topo"
+   },
+   {
+    "rotulo": "Sobre",
+    "ancora": "estudio"
+   }
+  ],
+  "frentes": [
+   {
+    "rotulo": "Psicologia",
+    "caminho": "psicoterapia"
+   },
+   {
+    "rotulo": "Fotografia",
+    "caminho": "fotografia"
+   },
+   {
+    "rotulo": "Música",
+    "caminho": "musica"
+   },
+   {
+    "rotulo": "Escrita",
+    "caminho": "escrita"
+   },
+   {
+    "rotulo": "Artes cênicas",
+    "caminho": "artes-cenicas"
+   },
+   {
+    "rotulo": "Artes visuais",
+    "caminho": "artes-visuais"
+   }
+  ],
+  "depois": [
+   {
+    "rotulo": "Como eu trabalho",
+    "ancora": "metodo"
+   },
+   {
+    "rotulo": "Trabalhos",
+    "ancora": "indice"
+   },
+   {
+    "rotulo": "Contato",
+    "ancora": "contato"
+   }
+  ]
+ },
+ "rodape": {
+  "conviteTitulo": "Tem um trabalho para conversar?",
+  "whatsRotulo": "Falar no WhatsApp",
+  "whatsHref": "https://api.whatsapp.com/send/?phone=5581998265575&text=Ol%C3%A1%2C%20vim%20pelo%20site%20e%20gostaria%20de%20mais%20informa%C3%A7%C3%B5es%20sobre%20o%20atendimento.",
+  "email": "contatojonasaraujo@gmail.com",
+  "endereco": "Av. Herculano Bandeira, 513 · Pina, Recife",
+  "curriculoRotulo": "Baixar currículo (pdf)",
+  "curriculoHref": "./curriculo-jonas-araujo.pdf",
+  "redes": [
+   {
+    "rotulo": "@desejonas",
+    "href": "https://www.instagram.com/desejonas/"
+   },
+   {
+    "rotulo": "@apsique",
+    "href": "https://www.instagram.com/apsique/"
+   },
+   {
+    "rotulo": "@apsique.cultura",
+    "href": "https://www.instagram.com/apsique.cultura/"
+   },
+   {
+    "rotulo": "@salvarimagem",
+    "href": "https://www.instagram.com/salvarimagem/"
+   },
+   {
+    "rotulo": "@violinonas",
+    "href": "https://www.instagram.com/violinonas/"
+   },
+   {
+    "rotulo": "@tatuapele",
+    "href": "https://www.instagram.com/tatuapele/"
+   },
+   {
+    "rotulo": "@prasinalizar",
+    "href": "https://www.instagram.com/prasinalizar/"
+   },
+   {
+    "rotulo": "@komma.tuner",
+    "href": "https://www.instagram.com/komma.tuner/"
+   }
+  ]
+ },
+ "transicoes": {
+  "ativa": true,
+  "duracaoMs": 600,
+  "nota": "Parâmetro global guardado e emitido nas páginas geradas. O efeito de entrada atual (luz-entra) mora no CSS de cada página do site; ligar/desligar de verdade pede tocar esse CSS — divergência conhecida da migração."
+ },
+ "categoriasFoto": [
+  {
+   "rotulo": "Retrato",
+   "slug": "retrato"
+  },
+  {
+   "rotulo": "Ensaio",
+   "slug": "ensaio"
+  },
+  {
+   "rotulo": "Evento",
+   "slug": "evento"
+  },
+  {
+   "rotulo": "Moda",
+   "slug": "moda"
+  },
+  {
+   "rotulo": "Produto",
+   "slug": "produto"
+  },
+  {
+   "rotulo": "Natureza",
+   "slug": "natureza"
+  },
+  {
+   "rotulo": "Rua",
+   "slug": "rua"
+  }
+ ]
+}

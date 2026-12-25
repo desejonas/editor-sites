@@ -251,3 +251,11 @@ html{overflow-x:clip}
 #toast{max-width:calc(100vw - 2rem); text-align:center}
 .modal-caixa{min-width:0}
 .topo-painel > div{min-width:0}
+
+/* ——— Fase 2: páginas do Jonas ——— */
+.prot-box{background:var(--superficie2); border:1px solid var(--destaque); border-radius:12px; padding:.8rem .9rem; margin-bottom:.9rem; font-size:.92rem; line-height:1.5}
+.foto-linha{display:flex; gap:.6rem; align-items:flex-start; padding:.5rem 0; border-bottom:1px solid var(--linha)}
+.foto-linha img{width:56px; height:56px; object-fit:cover; border-radius:8px; flex:none; background:var(--superficie2)}
+.foto-linha-campos{flex:1; display:flex; flex-direction:column; gap:.35rem; min-width:0}
+.foto-linha-campos input{width:100%}
+.foto-linha-ops{display:flex; gap:.25rem; flex:none}

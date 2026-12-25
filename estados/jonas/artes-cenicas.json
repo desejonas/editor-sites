@@ -1,0 +1,76 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-artes-cenicas",
+ "pagina": {
+  "nome": "Artes cênicas",
+  "caminho": "artes-cenicas.html",
+  "formato": "dois-atos",
+  "familia": "",
+  "profundidade": 0,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/artes-cenicas"
+ },
+ "cabeca": {
+  "tituloAba": "Artes cênicas | Jonas Araújo",
+  "ogTitulo": "Artes cênicas | Jonas Araújo",
+  "descricao": "Artes cênicas de Jonas Araújo: ator e dançarino na DIG, companhia de teatro e dança, e modelo vivo no Risco! Experimental — Recife.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/artes-cenicas",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"./assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"./assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"./assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"./assets/frente-DbL6Tb_l.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Artes cênicas",
+  "atos": [
+   {
+    "rotulo": "Ato I · desde 2013 · Recife",
+    "titulo": "DIG",
+    "textosHTML": [
+     "Ator e dançarino na Companhia de Teatro e Dança Pós-Contemporânea D'Improvizzo Gang, dirigida por Pollyanna Monteiro e Paulo Michelotto.",
+     "Espetáculos: <em>Café</em>, uma homenagem a Pina Bausch, e <em>Katastrophé</em>, a partir de Samuel Beckett. Registro recente: <em>Ophélia</em>, no Festival JGE (janeiro de 2026)."
+    ],
+    "foto": {
+     "src": "./trabalhos/ophelia.webp",
+     "alt": "",
+     "largura": 600,
+     "altura": 800,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "cenicas",
+     "preguicosa": true
+    }
+   },
+   {
+    "rotulo": "Ato II · Recife",
+    "titulo": "Risco! Experimental",
+    "textosHTML": [
+     "Modelo vivo no grupo de estudo e experimentação em desenho, modelagem e performances do corpo, dirigido por Bruna Rafaella Ferrer e Vi Brasil.",
+     "Participação documentada no SPA das Artes 2026, no Museu Murillo La Greca, com ele creditado como modelo na arte oficial do evento."
+    ],
+    "foto": {
+     "src": "./trabalhos/risco.webp",
+     "alt": "",
+     "largura": 640,
+     "altura": 800,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "cenicas",
+     "preguicosa": true
+    }
+   }
+  ]
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

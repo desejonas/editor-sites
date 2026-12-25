@@ -1,0 +1,93 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-fotografia-evento",
+ "pagina": {
+  "nome": "Fotografia — Evento",
+  "caminho": "fotografia/evento.html",
+  "formato": "galeria",
+  "familia": "fotografia",
+  "profundidade": 1,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/fotografia/evento"
+ },
+ "cabeca": {
+  "tituloAba": "Evento | Fotografia — Jonas Araújo",
+  "ogTitulo": "Evento | Fotografia — Jonas Araújo",
+  "descricao": "Evento: fotografias de Jonas Araújo — Recife e on-line.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/fotografia/evento",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"../assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"../assets/fotografia-9TKoFnhM.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Evento",
+  "blocos": [
+   {
+    "tipo": "grade",
+    "colunas": "4",
+    "proporcao": "c32",
+    "rotulo": "",
+    "grupo": "evento",
+    "fotos": [
+     {
+      "src": "../fotografia/079.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 1000,
+      "razao": 1.5,
+      "classeFigura": "",
+      "grupo": "evento",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/080.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 1000,
+      "razao": 1.5,
+      "classeFigura": "",
+      "grupo": "evento",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/081.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 1000,
+      "razao": 1.5,
+      "classeFigura": "",
+      "grupo": "evento",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/082.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 1000,
+      "razao": 1.5,
+      "classeFigura": "",
+      "grupo": "evento",
+      "preguicosa": true
+     }
+    ]
+   }
+  ],
+  "parametros": {
+   "lightbox": true,
+   "protecaoImagens": true
+  }
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

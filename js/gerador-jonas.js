@@ -1,0 +1,682 @@
+// Gerador das páginas do jonasaraujo.com — Fase 2 do Studio.
+// As páginas dele NÃO usam a espinha de conversão dos modelos de
+// cliente: cada frente tem um formato próprio (galeria, linha do
+// tempo, capítulos, dois atos, tríptico, botões, início, campanha).
+// Este gerador monta cada página a partir do seu arquivo de estado
+// (editor/estados/jonas/*.json) + os elementos GLOBAIS (cabeçalho,
+// menu e rodapé compartilhados, e o parâmetro de transições).
+// Fidelidade de migração: gerar a partir do estado reproduz a página
+// que está no ar (mesmos textos, imagens, links e classes — o CSS e
+// os pacotes JS são os do próprio site, referenciados no estado).
+// Publicar continua gated: nada aqui publica sozinho.
+
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+export const MARCA_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 214" role="img" aria-label="Jonas Araújo"><text x="0" y="168" font-family="\'Bricolage Grotesque Variable\', sans-serif" font-weight="600" font-size="167" letter-spacing="-0.012em" textLength="1000" lengthAdjust="spacing" fill="currentColor">Jonas Araújo</text></svg>';
+
+// Scripts comuns do head das páginas dele, idênticos em todas as
+// páginas vivas (conferidos na migração): o tema da primeira pintura
+// e o "abrir sempre no topo". Variantes: completa (a maioria),
+// simples (Links) e a da Lente (fundo próprio + topo simples).
+const SCRIPT_TEMA = "<script>\n    (function () {\n      var d = document.documentElement;\n      var temas = { padrao: '#f8f4ef', amarelo: '#ecd9b9' };\n      var t = new URLSearchParams(location.search).get('tema');\n      if (!temas[t]) t = 'padrao';\n      if (t !== 'padrao') d.dataset.tema = t;\n      d.style.backgroundColor = temas[t];\n      document.querySelector('meta[name=\"theme-color\"]').content = temas[t];\n    })();\n  </script>";
+const SCRIPT_TOPO = "<script>\n    // a p\u00e1gina sempre abre no topo: a restaura\u00e7\u00e3o da rolagem do navegador \u00e9 desligada aqui, antes\n    // da primeira pintura \u2014 carregar ou recarregar nunca traz de volta a posi\u00e7\u00e3o em que a p\u00e1gina\n    // foi deixada. Quem chega por uma \u00e2ncora de se\u00e7\u00e3o (ex.: index.html#estudio) continua indo\n    // para a \u00e2ncora: a navega\u00e7\u00e3o por \u00e2ncora n\u00e3o \u00e9 restaura\u00e7\u00e3o e n\u00e3o muda.\n    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';\n    (function () {\n      var recarregou = false;\n      try { var n = performance.getEntriesByType('navigation')[0]; if (n) recarregou = (n.type === 'reload'); } catch (e) {}\n      if (!recarregou && window.performance && performance.navigation) recarregou = (performance.navigation.type === 1);\n      if (!recarregou && location.hash) return;\n      function topo() { window.scrollTo(0, 0); }\n      topo();\n      window.addEventListener('pageshow', function () { topo(); setTimeout(topo, 50); setTimeout(topo, 250); });\n      window.addEventListener('load', function () { topo(); setTimeout(topo, 50); setTimeout(topo, 250); setTimeout(topo, 500); });\n      window.addEventListener('beforeunload', topo);\n    })();\n  </script>";
+const SCRIPT_TOPO_SIMPLES = "<script>\n    // a p\u00e1gina sempre abre no topo, como as outras: a restaura\u00e7\u00e3o da rolagem do navegador \u00e9\n    // desligada aqui, antes da primeira pintura.\n    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';\n    (function () {\n      var recarregou = false;\n      try { var n = performance.getEntriesByType('navigation')[0]; if (n) recarregou = (n.type === 'reload'); } catch (e) {}\n      if (!recarregou && window.performance && performance.navigation) recarregou = (performance.navigation.type === 1);\n      if (!recarregou && location.hash) return;\n      function topo() { window.scrollTo(0, 0); }\n      topo();\n      window.addEventListener('pageshow', function () { topo(); setTimeout(topo, 50); setTimeout(topo, 250); });\n      window.addEventListener('load', function () { topo(); setTimeout(topo, 50); setTimeout(topo, 250); setTimeout(topo, 500); });\n      window.addEventListener('beforeunload', topo);\n    })();\n  </script>";
+const SCRIPT_FUNDO_LENTE = "<script>\n    (function () {\n      var d = document.documentElement;\n      d.style.backgroundColor = '#f8f4ef';\n    })();\n  </script>";
+
+export function prefixoPagina(estado) {
+  return estado.pagina.profundidade > 0 ? '../' : './';
+}
+function hrefAncora(estado, ancora) {
+  // Na página inicial as âncoras são locais (#topo); nas outras, voltam
+  // para a inicial (./#topo, ../#topo) — como nas páginas vivas.
+  return estado.pagina.caminho === 'index.html' ? '#' + ancora : prefixoPagina(estado) + '#' + ancora;
+}
+function hrefCaminho(estado, caminho) {
+  return prefixoPagina(estado) + caminho;
+}
+
+// ————————————————— Elementos globais —————————————————
+export function cabecalhoGlobalHTML(globais, estado, editor) {
+  const g = globais.menu;
+  const ed = editor ? ' data-ed="secao:globais"' : '';
+  const linkAncora = a => `<a class="pilula" href="${hrefAncora(estado, a.ancora)}">${esc(a.rotulo)}</a>`;
+  const linkFrente = f => `<a href="${hrefCaminho(estado, f.caminho)}">${esc(f.rotulo)}</a>`;
+  const ancoraM = a => `<a href="${hrefAncora(estado, a.ancora)}">${esc(a.rotulo)}</a>`;
+  return `<header class="nav"${ed}>
+    <a class="nav__marca" href="${hrefAncora(estado, 'topo')}" aria-label="Jonas Araújo, início">${MARCA_SVG}
+</a>
+    <button class="pilula nav__menubtn" type="button" aria-expanded="false" aria-controls="nav-painelm">${esc(g.rotuloBotao)}</button>
+    <nav class="nav__links" aria-label="Principal">
+      ${g.antes.map(linkAncora).join('\n      ')}
+      <div class="nav__grupo">
+        <button class="pilula nav__portfolio" type="button" aria-haspopup="true" aria-expanded="false">${esc(g.rotuloPortfolio)}</button>
+        <div class="nav__painel">
+        ${g.frentes.map(linkFrente).join('\n        ')}
+      </div>
+      </div>
+      ${g.depois.map(linkAncora).join('\n      ')}
+    </nav>
+    <div class="nav__painelm" id="nav-painelm">
+    ${g.antes.map(ancoraM).join('\n    ')}
+    <p class="nav__painelm-rotulo">${esc(g.rotuloPortfolio)}</p>
+    ${g.frentes.map(linkFrente).join('\n    ')}
+    ${g.depois.map(ancoraM).join('\n    ')}
+  </div>
+  </header>`;
+}
+
+export function rodapeGlobalHTML(globais, estado, opcoes = {}) {
+  const r = globais.rodape;
+  const ed = opcoes.editor ? ' data-ed="secao:globais"' : '';
+  const curriculo = prefixoPagina(estado) + String(r.curriculoHref || '').replace(/^\.\.\//, '').replace(/^\.\//, '');
+  return `<footer class="rodape"${ed}>
+    <div class="rodape__colunas">
+      <div class="rodape__convite">
+        <h2${opcoes.idContato ? ' id="contato-titulo"' : ''}>${esc(r.conviteTitulo)}</h2>
+        <a class="pilula pilula--tinta" href="${esc(r.whatsHref)}">${esc(r.whatsRotulo)}</a>
+      </div>
+      <address class="rodape__endereco">
+        <a href="mailto:${esc(r.email)}">${esc(r.email)}</a>
+        <span>${esc(r.endereco)}</span>
+        <a href="${esc(curriculo)}" download="Currículo Jonas Araújo.pdf">${esc(r.curriculoRotulo)}</a>
+      </address>
+      <ul class="rodape__redes">
+        ${r.redes.map(x => `<li><a href="${esc(x.href)}">${esc(x.rotulo)}</a></li>`).join('\n        ')}
+      </ul>
+    </div>
+    <div class="rodape__marca" aria-hidden="true">${MARCA_SVG}
+</div>
+  </footer>`;
+}
+
+// Variante do cabeçalho para a família Fotografia (índice + 7
+// categorias): duas barras que se alternam — a de CATEGORIAS (com a
+// categoria atual marcada) e a PRINCIPAL (a global), mais o painel
+// mobile com a seção extra "Categorias". É o cabeçalho real dessas
+// páginas, não uma invenção da migração.
+export function cabecalhoFotoHTML(globais, estado, editor) {
+  const g = globais.menu;
+  const ed = editor ? ' data-ed="secao:globais"' : '';
+  const p = prefixoPagina(estado);
+  const slugAtual = estado.pagina.caminho.replace('fotografia/', '').replace('.html', '');
+  const linkAncora = a => `<a class="pilula" href="${hrefAncora(estado, a.ancora)}">${esc(a.rotulo)}</a>`;
+  const linkFrente = f => `<a href="${hrefCaminho(estado, f.caminho)}">${esc(f.rotulo)}</a>`;
+  const ancoraM = a => `<a href="${hrefAncora(estado, a.ancora)}">${esc(a.rotulo)}</a>`;
+  const hrefCat = slug => estado.pagina.profundidade > 0 ? `./${slug}` : `./fotografia/${slug}`;
+  const catPilula = cat => {
+    const atual = slugAtual === cat.slug;
+    return `<a class="pilula${atual ? ' pilula--tinta' : ''}" href="${hrefCat(cat.slug)}"${atual ? ' aria-current="page"' : ''}>${esc(cat.rotulo)}</a>`;
+  };
+  const catPainel = cat => `<a href="${hrefCat(cat.slug)}">${esc(cat.rotulo)}</a>`;
+  return `<header class="nav"${ed}>
+    <a class="nav__marca" href="${hrefAncora(estado, 'topo')}" aria-label="Jonas Araújo, início">${MARCA_SVG}
+</a>
+    <button class="pilula nav__menubtn" type="button" aria-expanded="false" aria-controls="nav-painelm">${esc(g.rotuloBotao)}</button>
+    <nav class="nav__links nav__links--cats" aria-label="Categorias de fotografia">
+      <a class="pilula" href="${p}fotografia">Fotografia</a>
+      ${globais.categoriasFoto.map(catPilula).join('\n      ')}
+      <button class="pilula nav__alterna" type="button">Menu</button>
+    </nav>
+    <nav class="nav__links" aria-label="Principal" hidden>
+      ${g.antes.map(linkAncora).join('\n      ')}
+      <div class="nav__grupo">
+        <button class="pilula nav__portfolio" type="button" aria-haspopup="true" aria-expanded="false">${esc(g.rotuloPortfolio)}</button>
+        <div class="nav__painel">
+        ${g.frentes.map(linkFrente).join('\n        ')}
+      </div>
+      </div>
+      ${g.depois.map(linkAncora).join('\n      ')}
+      <button class="pilula nav__alterna" type="button">Categorias</button>
+    </nav>
+    <div class="nav__painelm" id="nav-painelm">
+    <p class="nav__painelm-rotulo">Menu</p>
+    ${g.antes.map(ancoraM).join('\n    ')}
+    <p class="nav__painelm-rotulo">${esc(g.rotuloPortfolio)}</p>
+    ${g.frentes.map(linkFrente).join('\n    ')}
+    ${g.depois.map(ancoraM).join('\n    ')}
+    <p class="nav__painelm-rotulo">Categorias</p>
+    <a href="${p}fotografia">Fotografia</a>
+    ${globais.categoriasFoto.map(catPainel).join('\n    ')}
+  </div>
+  </header>`;
+}
+
+// ————————————————— Head —————————————————
+function scriptsHead(estado) {
+  const v = estado.cabeca.varianteScripts || 'completa';
+  if (v === 'lente') return SCRIPT_FUNDO_LENTE + '\n  ' + SCRIPT_TOPO_SIMPLES;
+  if (v === 'simples') return SCRIPT_TEMA + '\n  ' + SCRIPT_TOPO_SIMPLES;
+  return SCRIPT_TEMA + '\n  ' + SCRIPT_TOPO;
+}
+
+function headPadraoHTML(estado) {
+  const c = estado.cabeca, p = prefixoPagina(estado);
+  const ogTitulo = c.ogTitulo || c.tituloAba;
+  return `<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>${esc(c.tituloAba)}</title>
+  <meta name="description" content="${esc(c.descricao)}" />
+  <meta property="og:title" content="${esc(ogTitulo)}" />
+  <meta property="og:description" content="${esc(c.descricao)}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="${esc(c.ogUrl)}" />
+  <meta property="og:image" content="${esc(c.ogImagem)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${esc(ogTitulo)}" />
+  <meta name="twitter:description" content="${esc(c.descricao)}" />
+  <meta name="twitter:image" content="${esc(c.ogImagem)}" />
+  <meta name="theme-color" content="${esc(c.temaCor || '#f8f4ef')}" />
+  <link rel="icon" sizes="192x192" href="${p}favicon-wix-192.jpg" type="image/jpeg" />
+  <link rel="shortcut icon" sizes="32x32" href="${p}favicon-wix-32.jpg" type="image/jpeg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="${p}favicon-wix-180.jpg" type="image/jpeg" />
+  ${scriptsHead(estado)}${c.headExtraHTML ? '\n  ' + c.headExtraHTML : ''}${c.assetsHTML ? '\n  ' + c.assetsHTML : ''}
+</head>`;
+}
+
+// ————————————————— Fotos (galerias) —————————————————
+function figureFoto(f, grupoPadrao, edAttr) {
+  const grupo = f.grupo || grupoPadrao || '';
+  const estilo = f.razao != null ? ` style="--r:${f.razao}"` : '';
+  const cls = 'foto-item' + (f.classeFigura ? ' ' + f.classeFigura : '');
+  const wh = (f.largura ? ` width="${f.largura}"` : '') + (f.altura ? ` height="${f.altura}"` : '');
+  const lazy = f.preguicosa ? ' loading="lazy"' : '';
+  return `<figure class="${cls}"${grupo ? ` data-grupo="${esc(grupo)}"` : ''}${estilo}${edAttr || ''}><img src="${esc(f.src)}" alt="${esc(f.alt)}"${wh} draggable="false"${lazy} decoding="async" /></figure>`;
+}
+
+function blocoFotosHTML(b, i, editor) {
+  const ed = editor ? ` data-ed="bloco:${i}"` : '';
+  const fotos = b.fotos || [];
+  if (b.tipo === 'grade') {
+    const cls = 'grade' + (b.colunas ? ` grade--${b.colunas}` : '') + (b.proporcao ? ` grade--${b.proporcao}` : '');
+    return `<section class="${cls}"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
+    ${fotos.map(f => figureFoto(f, b.grupo)).join('\n    ')}
+  </section>`;
+  }
+  if (b.tipo === 'galeria') {
+    if (!fotos.length) return '';
+    const grande = { ...fotos[0], classeFigura: ((fotos[0].classeFigura || '') + ' galeria__grande').trim() };
+    return `<section class="galeria"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
+    ${figureFoto(grande, b.grupo)}
+    <div class="galeria__minis">
+      ${fotos.map((f, j) => `<button class="galeria__mini${j === 0 ? ' galeria__mini--ativa' : ''}" type="button"${f.razao != null ? ` style="--r:${f.razao}"` : ''} aria-label="Foto ${j + 1} de ${fotos.length}"><img src="${esc(f.src)}" alt="${esc(f.alt)}"${f.largura ? ` width="${f.largura}"` : ''}${f.altura ? ` height="${f.altura}"` : ''} draggable="false" loading="lazy" decoding="async" /></button>`).join('\n      ')}
+    </div>
+  </section>`;
+  }
+  if (b.tipo === 'justa') {
+    return `<section class="justa"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
+    <div class="justa__fileira">
+    ${fotos.map(f => figureFoto(f, b.grupo)).join('\n    ')}
+    </div>
+  </section>`;
+  }
+  if (b.tipo === 'carrossel') {
+    const grupo = fotos.map(f => figureFoto(f, b.grupo)).join('\n      ');
+    return `<section class="foto__carrossel"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
+    <div class="foto__trilha">
+      <div class="foto__grupo">
+      ${grupo}
+      </div>
+      <div class="foto__grupo" aria-hidden="true">
+      ${grupo}
+      </div>
+    </div>
+  </section>`;
+  }
+  if (b.tipo === 'mergulhe') {
+    return `<section class="foto__mergulhe"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
+    <p class="foto__mergulhe-convite">${esc(b.convite)}</p>
+    <h2>${esc(b.titulo)}</h2>
+    ${fotos.map(f => figureFoto(f, b.grupo)).join('\n    ')}
+  </section>`;
+  }
+  if (b.tipo === 'manifesto') {
+    return `<section class="foto__manifesto"${ed}>
+    <h1>${esc(b.titulo)}</h1>
+    <p>${esc(b.texto)}</p>
+  </section>`;
+  }
+  if (b.tipo === 'fecho') {
+    return `<section class="foto__fecho"${ed}>
+    <h2>${esc(b.titulo)}</h2>
+    <p>${esc(b.texto)}</p>
+  </section>`;
+  }
+  if (b.tipo === 'hero') {
+    return fotos.map(f => figureFoto(f, b.grupo, ed)).join('\n  ');
+  }
+  if (b.tipo === 'citacaoFoto') {
+    return `<figure class="${esc(b.classe)}"${ed}>
+    <blockquote>${esc(b.frase)}</blockquote>
+    <figcaption>${esc(b.autoria)}</figcaption>
+  </figure>`;
+  }
+  if (b.tipo === 'html') return b.html || '';
+  return '';
+}
+
+// ————————————————— Corpos por formato —————————————————
+function corpoGaleria(e, editor) {
+  const c = e.conteudo;
+  return `${c.titulo ? `<h1 class="foto__titulo"${editor ? ' data-ed="secao:conteudo"' : ''}>${esc(c.titulo)}</h1>` : ''}
+  ${c.blocos.map((b, i) => blocoFotosHTML(b, i, editor)).join('\n  ')}`;
+}
+
+function corpoLinhaDoTempo(e, editor) {
+  const c = e.conteudo;
+  const marcos = c.parametros && c.parametros.ordem === 'decrescente' ? [...c.marcos].reverse() : c.marcos;
+  return `<h1 class="foto__titulo"${editor ? ' data-ed="secao:conteudo"' : ''}>${esc(c.titulo)}</h1>
+  <div class="frente__intro">
+    <p${editor ? ' data-ed="secao:conteudo"' : ''}>${esc(c.intro)}</p>
+  </div>
+  <div class="tempo">
+    ${marcos.map((m, i) => `<article class="tempo__item"${editor ? ' data-ed="secao:marcos"' : ''}>
+      <p class="tempo__ano">${esc(m.ano)}</p>
+      <div>
+        <h2>${esc(m.titulo)}</h2>
+        <p>${m.textoHTML}</p>
+      </div>
+      ${m.foto ? figureFoto(m.foto, 'musica') : ''}
+    </article>`).join('\n    ')}
+  </div>
+  <section class="frente__apoio"${editor ? ' data-ed="secao:apoio"' : ''}>
+    <h2>${esc(c.apoio.titulo)}</h2>
+    <ul>
+      ${c.apoio.itens.map(it => `<li><span class="apoio__periodo">${esc(it.periodo)}</span><span>${esc(it.texto)}</span></li>`).join('\n      ')}
+    </ul>
+  </section>`;
+}
+
+function corpoDoisAtos(e, editor) {
+  const c = e.conteudo;
+  return `<h1 class="foto__titulo"${editor ? ' data-ed="secao:conteudo"' : ''}>${esc(c.titulo)}</h1>
+  ${c.atos.map((a, i) => `<article class="ato${i % 2 ? ' ato--invertido' : ''}"${editor ? ' data-ed="secao:atos"' : ''}>
+    ${a.foto ? figureFoto(a.foto, 'cenicas') : ''}
+    <div>
+      <p class="ato__rotulo">${esc(a.rotulo)}</p>
+      <h2>${esc(a.titulo)}</h2>
+      ${a.textosHTML.map(t => `<p class="ato__texto">${t}</p>`).join('\n      ')}
+    </div>
+  </article>`).join('\n  ')}`;
+}
+
+function corpoTriptico(e, editor) {
+  const c = e.conteudo;
+  return `<h1 class="foto__titulo"${editor ? ' data-ed="secao:conteudo"' : ''}>${esc(c.titulo)}</h1>
+  <div class="frente__intro">
+    <p>${esc(c.intro)}</p>
+  </div>
+  <div class="tri">
+    ${c.paineis.map(pn => `<article class="tri__item"${editor ? ' data-ed="secao:paineis"' : ''}>
+      ${pn.foto ? figureFoto(pn.foto, 'visuais') : ''}
+      <p class="tri__periodo">${esc(pn.periodo)}</p>
+      <h2>${esc(pn.titulo)}</h2>
+      <p class="tri__texto">${pn.textoHTML}</p>
+      ${pn.botao ? `<a class="pilula" href="${esc(pn.botao.href)}">${esc(pn.botao.rotulo)}</a>` : ''}
+    </article>`).join('\n    ')}
+  </div>`;
+}
+
+function corpoCapitulos(e, editor) {
+  const c = e.conteudo;
+  return `<h1 class="foto__titulo"${editor ? ' data-ed="secao:conteudo"' : ''}>${esc(c.titulo)}</h1>
+  <div class="frente__intro">
+    <p>${esc(c.intro)}</p>
+  </div>
+  ${c.capitulos.map((cp, i) => `<article class="capitulo"${editor ? ' data-ed="secao:capitulos"' : ''}>
+    <p class="capitulo__num">${String(i + 1).padStart(2, '0')}</p>
+    <div>
+      <p class="capitulo__periodo">${esc(cp.periodo)}</p>
+      <h2>${esc(cp.titulo)}</h2>
+      <p class="capitulo__texto">${cp.textoHTML}</p>
+    </div>
+    ${cp.foto ? figureFoto(cp.foto, 'escrita') : ''}
+  </article>`).join('\n  ')}`;
+}
+
+function estiloFoco(foto, padraoY) {
+  if (!foto) return '';
+  const foco = foto.foco || { x: 50, y: padraoY };
+  const partes = [];
+  if (foto.zoom && foto.zoom !== 1) partes.push(`transform:scale(${foto.zoom})`, `transform-origin:${foco.x}% ${foco.y}%`);
+  if (foco.x !== 50 || foco.y !== padraoY) partes.push(`object-position:${foco.x}% ${foco.y}%`);
+  if (foto.pb) partes.push('filter:grayscale(1)');
+  return partes.length ? ` style="${partes.join(';')}"` : '';
+}
+
+function corpoBotoes(e, editor) {
+  const c = e.conteudo;
+  const fCapa = e.fotos.capa, fRet = e.fotos.retrato;
+  const img = (f, padraoY, edAttr) => `<img src="${esc(f.src)}" alt="${esc(f.alt)}"${f.largura ? ` width="${f.largura}"` : ''}${f.altura ? ` height="${f.altura}"` : ''} draggable="false" decoding="async"${estiloFoco(f, padraoY)}${edAttr || ''} />`;
+  return `<figure class="links__capa">${img(fCapa, 50, editor ? ' data-ed="foto:capa"' : '')}</figure>
+  <div class="links__coluna">
+    <figure class="links__retrato">${img(fRet, 20, editor ? ' data-ed="foto:retrato"' : '')}</figure>
+    <h1 class="links__nome"${editor ? ' data-ed="secao:perfil"' : ''}>${esc(c.nome)}</h1>
+    <p class="links__sub">${esc(c.sub)}</p>
+    <p class="links__cred">${esc(c.cred)}</p>
+    <nav class="links__lista" aria-label="Links de Jonas Araújo">
+      ${c.botoes.map(b => {
+        const ext = /^https?:/.test(b.href);
+        return `<a class="pilula${b.destaque ? ' pilula--tinta' : ''} links__botao" href="${esc(b.href)}"${ext ? ' target="_blank" rel="noopener"' : ''}${editor ? ' data-ed="secao:botoes"' : ''}>${b.iconeSVG || ''}<span>${esc(b.rotulo)}</span>${b.via ? `<span class="links__sep" aria-hidden="true">·</span><span class="links__via">${esc(b.via)}</span>` : ''}</a>`;
+      }).join('\n      ')}
+    </nav>
+    <a class="links__volta" href="${hrefAncora(e, 'topo')}" aria-label="Jonas Araújo — página inicial">${MARCA_SVG}
+</a>
+  </div>`;
+}
+
+function corpoInicio(e, globais, editor) {
+  const c = e.conteudo, t = c.tunel;
+  const ed = s => editor ? ` data-ed="secao:${s}"` : '';
+  const casos = t.casos.map((cs, i) => `<article class="caso"${ed('tunel')}>
+        <img class="caso__foto" src="${esc(cs.foto)}" alt="${esc(cs.alt)}" hidden />
+        <p class="caso__num">${String(i + 1).padStart(2, '0')} / ${String(t.casos.length).padStart(2, '0')}</p>
+        <div class="caso__texto">
+          <p class="caso__meta">${cs.meta.map(m => `<span>${esc(m)}</span>`).join('')}</p>
+          <h2 class="caso__cliente">${esc(cs.cliente)}</h2>
+          <p class="caso__resumo">${esc(cs.resumo)}</p>
+        </div>
+        ${cs.botao ? `<a class="pilula pilula--tinta caso__abrir" href="${esc(cs.botao.href)}">${esc(cs.botao.rotulo)}</a>` : ''}
+      </article>`).join('\n      ');
+  const metodo = `<section class="metodo" id="metodo" aria-labelledby="metodo-titulo">
+    <div class="metodo__palco">
+      <h2 class="metodo__titulo" id="metodo-titulo">${esc(c.metodo.titulo)}</h2>
+      <div class="metodo__janela">
+        <ol class="metodo__tira"${ed('metodo')}>
+          ${c.metodo.quadros.map(q => `<li class="quadro"><a href="${esc(q.href)}" target="_blank" rel="noopener"><img src="${esc(q.foto)}" alt="${esc(q.alt)}" loading="lazy" /></a></li>`).join('\n          ')}
+        </ol>
+      </div>
+      <ol class="metodo__etapas">
+        ${c.metodo.etapas.map(et => `<li class="etapa"><span class="etapa__nome">${esc(et.nome)}</span><span class="etapa__frase">${esc(et.frase)}</span></li>`).join('\n        ')}
+      </ol>
+    </div>
+  </section>`;
+  const indice = `${c.indice.cabecalhoHTML}
+    <ul class="indice__lista"${ed('indice')}>
+      ${c.indice.itens.map(it => `<li class="linha" data-cat="${esc(it.cat)}" tabindex="0">
+        <span class="linha__ano">${esc(it.ano).replace(/–/g, '–<wbr />')}</span>
+        <span class="linha__cliente">${esc(it.nome)}</span>
+        <span class="linha__disciplina">${esc(it.frente)}</span>
+        <span class="linha__cidade">${esc(it.cidade)}</span>
+        ${it.foto ? `<img class="linha__mini" src="${esc(it.foto)}" alt="" loading="lazy" />` : ''}
+        <span class="linha__desc"><span>${it.descricaoHTML}</span></span>
+      </li>`).join('\n      ')}
+    </ul>
+    <p class="indice__conta"><span data-conta>${c.indice.conta ? c.indice.conta.visiveis : c.indice.itens.length}</span> de ${c.indice.conta ? c.indice.conta.total : c.indice.itens.length} itens</p>
+    <figure class="indice__foto" aria-hidden="true"><img alt="" /></figure>
+  </section>`;
+  const contato = `<section class="contato" id="contato" aria-labelledby="contato-titulo">
+    <div class="contato__ceu" aria-hidden="true">
+      ${c.contato.fotosFlutuantes.map(f => `<img class="flutua" src="${esc(f.src)}" alt="" loading="lazy" style="--x: ${f.x}%; --y: ${f.y}%; --w: ${f.w}; --p: ${f.p}" />`).join('\n      ')}
+    </div>
+    ${c.contato.citacaoHTML}
+    ${rodapeGlobalHTML(globais, e, { idContato: true, editor })}
+  </section>`;
+  return `<section class="tunel" id="trajetoria" aria-label="Trabalhos de Jonas Araújo">
+    <canvas class="tunel__cena" aria-hidden="true"></canvas>
+    <div class="tunel__hero">
+      <h1 class="tunel__frase"${ed('tunel')}>${t.fraseHTML}</h1>
+      <div class="tunel__marca" aria-hidden="true">${MARCA_SVG}
+</div>
+      <p class="tunel__dica">${esc(t.dica)}</p>
+      <p class="tunel__local">${esc(t.local)}</p>
+    </div>
+    <div class="tunel__casos" id="projetos">
+      ${casos}
+    </div>
+    <div class="tunel__fundo">
+      <p class="tunel__fundo-frase"${ed('tunel')}>${esc(t.fundoFrase)}</p>
+    </div>
+    <div class="tunel__progresso" aria-hidden="true"><i></i></div>
+  </section>
+  ${c.estudioHTML}
+  ${metodo}
+  ${indice}
+  ${contato}`;
+}
+
+// ————————————————— Campanha (Psicoterapia) —————————————————
+function linkWhatsCampanha(c) {
+  const p = c.protegido;
+  return 'https://api.whatsapp.com/send/?phone=' + String(p.whatsapp || '').replace(/\D/g, '') +
+    '&text=' + encodeURIComponent(p.mensagemWhats || '');
+}
+function cartaoCampanha(item, i) {
+  const atraso = i % 3 === 1 ? ' a1' : i % 3 === 2 ? ' a2' : '';
+  return `<article class="cartao revelar${atraso}">
+        ${item.frase ? `<p class="frase">${esc(item.frase)}</p>` : ''}
+        <h3>${item.num ? `<span class="pilar-num">${esc(item.num)}</span> ` : ''}${esc(item.titulo)}</h3>
+        <p>${esc(item.texto)}</p>
+      </article>`;
+}
+function corpoCampanha(e, editor) {
+  const c = e.conteudo, p = c.protegido;
+  const whats = esc(linkWhatsCampanha(c));
+  const ed = s => editor ? ` data-ed="secao:${s}"` : '';
+  const atraso = i => i % 3 === 1 ? ' a1' : i % 3 === 2 ? ' a2' : '';
+  return `<div class="hero">
+    <div class="hero-grade">
+      <p class="rotulo">${c.hero.rotuloPalavras.map(w => `<span>${esc(w)}</span>`).join(' ')}</p>
+      <h1 class="revelar"${ed('hero')}>${esc(c.hero.titulo)}</h1>
+      <img class="revelar-foto" src="${esc(c.hero.foto.src)}" alt="${esc(c.hero.foto.alt)}"${ed('hero')}>
+      <p class="quem revelar a1"><strong>${esc(c.hero.nome)}</strong> · ${esc(c.hero.profissaoCrp)}</p>
+      <p class="publicos revelar a2"><span class="linha">${esc(c.hero.linhaAbordagem)}</span><span class="linha">Para: <strong>${esc(c.hero.linhaPara)}</strong>.</span></p>
+      <div class="preco-linha revelar a3">
+        <div class="preco-cedo">
+          <span style="font-family:'Bricolage Grotesque',sans-serif; font-weight:800; font-size:1.45rem; line-height:1">${esc(c.hero.valorExibido)} <span style="font-weight:600; font-size:.95rem; color:var(--suave)">/ sessão</span></span>
+          <span style="color:var(--suave); font-size:.95rem; line-height:1">${esc(c.hero.duracaoTexto)}</span>
+        </div>
+        <a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.hero.botaoHero)}</a>
+      </div>
+    </div>
+  </div>
+  <section class="para-quem">
+    <h2 class="revelar"${ed('secoes')}>${esc(c.paraQuem.titulo)}</h2>
+    <p class="intro revelar a1">${esc(c.paraQuem.intro)}</p>
+    <div class="grade">
+      ${c.paraQuem.cartoes.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
+    </div>
+    ${c.paraQuem.notaFinal ? `<p class="intro revelar" style="margin-top:1.25rem">${esc(c.paraQuem.notaFinal)}</p>` : ''}
+  </section>
+  <section>
+    <blockquote class="citacao revelar">
+      <p>${c.citacao.linhas.map(l => `<span class="cit-linha">${esc(l)}</span>`).join(' ')}</p>
+      <cite>${esc(c.citacao.autoria)}</cite>
+    </blockquote>
+  </section>
+  <section>
+    <h2 class="revelar"${ed('secoes')}>${esc(c.comoFunciona.titulo)}</h2>
+    <div class="grade">
+      ${c.comoFunciona.passos.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
+    </div>
+    <p class="revelar" style="margin-top:1.6rem"><a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.comoFunciona.botaoMeio)}</a></p>
+  </section>
+  <section>
+    <h2 class="revelar"${ed('secoes')}>${esc(c.psicanalise.titulo)}</h2>
+    <div class="texto texto-cartao revelar a1">
+      <p>${esc(c.psicanalise.texto)}</p>
+    </div>
+  </section>
+  <section>
+    <h2 class="revelar"${ed('secoes')}>${esc(c.pilares.titulo)}</h2>
+    <div class="grade">
+      ${c.pilares.itens.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
+    </div>
+  </section>
+  <section>
+    <h2 class="revelar"${ed('secoes')}>${esc(c.espaco.titulo)}</h2>
+    <p class="revelar a1">${esc(c.espaco.texto)}</p>
+    <div class="espaco-fotos">
+      ${c.espaco.fotos.map((f, i) => `<img class="revelar-foto${i % 3 === 1 ? ' a1' : i % 3 === 2 ? ' a2' : ''}" src="${esc(f.src)}" alt="${esc(f.alt)}">`).join('\n      ')}
+    </div>
+    ${c.espaco.endereco ? `<p class="revelar endereco" style="margin-top:1.2rem; color:var(--suave)">${esc(c.espaco.endereco)}</p>` : ''}
+  </section>
+  <section>
+    <h2 class="revelar"${ed('secoes')}>${esc(c.sobre.titulo)}</h2>
+    <div class="colunas inv estica">
+      <img class="foto-lado revelar-foto" src="${esc(c.sobre.foto.src)}" alt="${esc(c.sobre.foto.alt)}">
+      <div class="miolo texto revelar a1">
+        ${c.sobre.paragrafos.map(t => `<p>${esc(t)}</p>`).join('\n        ')}
+        <p><a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.sobre.botao)}</a></p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2 class="revelar"${ed('secoes')}>${esc(c.ajuda.titulo)}</h2>
+    <div class="grade">
+      ${c.ajuda.cartoes.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
+    </div>
+  </section>
+  <section>
+    <h2 class="revelar"${ed('faq')}>${esc(c.faq.titulo)}</h2>
+    ${c.faq.itens.map((it, i) => {
+      const r = i === 0 && p ? p.valorFaq : it.r;
+      const r2 = i === 0 && p ? p.valorFaqComplemento : it.r2;
+      return `<div class="faq-item revelar${atraso(i)}"><button class="faq-q" aria-expanded="false">${esc(it.p)}<span class="faq-icone" aria-hidden="true">+</span></button><div class="faq-a"><div class="faq-a-in"><p><span class="f-maior">${esc(r)}</span>${r2 ? `<span class="f-menor">${esc(r2)}</span>` : ''}</p></div></div></div>`;
+    }).join('\n    ')}
+  </section>
+  <section>
+    <p class="valor-nota revelar">${esc(c.valor.nota)}</p>
+    <h2 class="revelar"${ed('valor')}>${esc(c.valor.titulo)}</h2>
+    <p class="valor-numero revelar">${esc(c.valor.numero)}</p>
+    <p class="intro revelar a1">${esc(c.valor.intro)}</p>
+    <ul class="pacotes revelar a2">
+      ${c.valor.pacotes.map(pc => `<li><strong>${esc(pc.qtd)}</strong><span class="p-total">${esc(pc.total)}</span><span class="p-un">${esc(pc.porSessao)}</span></li>`).join('\n      ')}
+    </ul>
+    <p class="pacotes-nota revelar a2">${esc(c.valor.notaFinal)}</p>
+  </section>
+  <section id="agendar">
+    <div class="final revelar">
+      <h2 class="revelar">${esc(c.convite.titulo)}</h2>
+      <a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.convite.botao)}</a>
+    </div>
+  </section>`;
+}
+
+function headCampanhaHTML(e) {
+  const c = e.cabeca;
+  return `<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<title>${esc(c.tituloAba)}</title>
+<meta name="description" content="${esc(c.descricao)}">
+<meta property="og:title" content="${esc(c.ogTitulo || c.tituloAba)}">
+<meta property="og:description" content="${esc(c.descricao)}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${esc(c.ogUrl)}">
+${c.headExtraHTML || ''}
+<meta property="og:image" content="${esc(c.ogImagem)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(c.ogTitulo || c.tituloAba)}">
+<meta name="twitter:description" content="${esc(c.descricao)}">
+<meta name="twitter:image" content="${esc(c.ogImagem)}">
+<meta name="theme-color" content="${esc(c.temaCor || '#faefd6')}">
+<link rel="icon" sizes="192x192" href="./favicon-wix-192.jpg" type="image/jpeg">
+<link rel="shortcut icon" sizes="32x32" href="./favicon-wix-32.jpg" type="image/jpeg">
+<link rel="apple-touch-icon" sizes="180x180" href="./favicon-wix-180.jpg" type="image/jpeg">
+<style>${e.conteudo.cssInline || ''}</style>
+${(e.conteudo.adsHTML || '').replace(/\{\{ADS_ID\}\}/g, esc(e.conteudo.protegido.adsId)).replace(/\{\{ROTULO_CONVERSAO\}\}/g, esc(e.conteudo.protegido.adsRotulo))}
+</head>`;
+}
+
+// ————————————————— Montagem —————————————————
+const RENDER_CORPO = {
+  'galeria': (e, g, ed) => corpoGaleria(e, ed),
+  'linha-do-tempo': (e, g, ed) => corpoLinhaDoTempo(e, ed),
+  'dois-atos': (e, g, ed) => corpoDoisAtos(e, ed),
+  'triptico': (e, g, ed) => corpoTriptico(e, ed),
+  'capitulos': (e, g, ed) => corpoCapitulos(e, ed),
+  'botoes': (e, g, ed) => corpoBotoes(e, ed),
+  'preservada': (e, g, ed) => e.conteudo.corpoHTML || ''
+};
+
+export function gerarPaginaJonasHTML(estado, globais, opcoes = {}) {
+  const editor = !!opcoes.editor;
+  const formato = estado.pagina.formato;
+  const trans = (globais && globais.transicoes) || { ativa: true, duracaoMs: 600 };
+  const selo = `<!-- Gerado pelo Studio — página do jonasaraujo.com · estado v${estado.versaoEstado} · ${new Date().toISOString()} · NÃO editar à mão: a fonte da verdade é o arquivo de estado. -->\n<!-- Studio · transições entre frentes: ${trans.ativa ? 'ativas' : 'desligadas'} · ${trans.duracaoMs}ms (parâmetro global) -->`;
+
+  if (formato === 'redirecionamento') {
+    const c = estado.conteudo;
+    return `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="${esc(estado.cabeca.temaCor || '#f8f4ef')}" />
+  <style>html{background:#f8f4ef}</style>
+  <title>${esc(c.tituloAba || estado.cabeca.tituloAba)}</title>
+  <meta name="robots" content="noindex" />
+  <link rel="canonical" href="${esc(c.canonico)}" />
+  <meta http-equiv="refresh" content="0; url=${esc(c.destino)}" />
+</head>
+<body>
+  <p>Esta página mudou de endereço: <a href="${esc(c.destino)}">${esc(c.textoLink)}</a>.</p>
+</body>
+</html>`;
+  }
+
+  if (formato === 'campanha') {
+    const c = estado.conteudo;
+    const scripts = (c.scriptsFinaisHTML || '')
+      .replace(/\{\{WHATSAPP\}\}/g, esc(c.protegido.whatsapp))
+      .replace(/\{\{ROTULO_CONVERSAO\}\}/g, esc(c.protegido.adsRotulo));
+    return `<!DOCTYPE html>
+${selo}
+<html lang="pt-BR">
+${headCampanhaHTML(estado)}
+<body>
+<main>
+  ${corpoCampanha(estado, editor)}
+</main>
+<a class="btn fixo" href="${esc(linkWhatsCampanha(c))}" target="_blank" rel="noopener">${esc(c.botaoFixo)}</a>
+<footer>
+  <div class="wrap">
+    ${c.rodapeLinhasHTML.join('\n    ')}
+  </div>
+</footer>
+${scripts}${editor ? ponteEditor() : ''}
+</body>
+</html>`;
+  }
+
+  const corpo = formato === 'inicio'
+    ? corpoInicio(estado, globais, editor)
+    : (RENDER_CORPO[formato] || (() => ''))(estado, globais, editor);
+  const usaG = !!estado.pagina.usaGlobais;
+  const cabecalho = !usaG ? ''
+    : estado.pagina.familia === 'fotografia'
+      ? cabecalhoFotoHTML(globais, estado, editor)
+      : cabecalhoGlobalHTML(globais, estado, editor);
+  return `<!doctype html>
+${selo}
+<html lang="pt-BR">
+${headPadraoHTML(estado)}
+<body>
+  ${cabecalho}
+  <main>
+  ${corpo}
+  </main>
+  ${usaG && formato !== 'inicio' ? rodapeGlobalHTML(globais, estado, { editor }) : ''}${editor ? ponteEditor() : ''}
+</body>
+</html>`;
+}
+
+function ponteEditor() {
+  return `<script>
+/* Ponte do editor (só na prévia — NUNCA no publicado): cliques viram mensagens. */
+document.addEventListener('click',function(e){
+  var alvo=e.target.closest('[data-ed]');
+  document.querySelectorAll('.ed-sel').forEach(function(el){el.classList.remove('ed-sel')});
+  if(alvo){alvo.classList.add('ed-sel');parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');}
+  e.preventDefault();
+},true);
+document.addEventListener('dblclick',function(e){
+  var alvo=e.target.closest('[data-ed^="foto:"]');
+  if(alvo){parent.postMessage({tipo:'ed-duplo-foto',campo:alvo.getAttribute('data-ed'),vazio:false},'*');e.preventDefault();}
+},true);
+</script><style>[data-ed]{cursor:pointer}[data-ed]:hover{outline:2px dashed #b4552d;outline-offset:2px}.ed-sel{outline:2px solid #b4552d !important;outline-offset:2px}</style>`;
+}

@@ -1,0 +1,92 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-artes-visuais",
+ "pagina": {
+  "nome": "Artes visuais",
+  "caminho": "artes-visuais.html",
+  "formato": "triptico",
+  "familia": "",
+  "profundidade": 0,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/artes-visuais"
+ },
+ "cabeca": {
+  "tituloAba": "Artes visuais | Jonas Araújo",
+  "ogTitulo": "Artes visuais | Jonas Araújo",
+  "descricao": "Artes visuais de Jonas Araújo: fotografia autoral, tatuagem autoral em handpoke e desenho e pastel oleoso — Recife.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/artes-visuais",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"./assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"./assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"./assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"./assets/frente-DbL6Tb_l.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Artes visuais",
+  "intro": "Fora da clínica, o trabalho continua com as mãos e com a imagem: fotografo e tatuo.",
+  "paineis": [
+   {
+    "foto": {
+     "src": "./trabalhos/fotografia.webp",
+     "alt": "",
+     "largura": 1600,
+     "altura": 1067,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "visuais",
+     "preguicosa": true
+    },
+    "periodo": "Recife",
+    "titulo": "Fotografia autoral",
+    "textoHTML": "Ensaios autorais e books, pessoais e corporativos. <a href=\"https://www.instagram.com/salvarimagem/\" target=\"_blank\" rel=\"noopener\">@salvarimagem</a>",
+    "botao": {
+     "href": "./fotografia",
+     "rotulo": "Portfólio completo de fotografia"
+    }
+   },
+   {
+    "foto": {
+     "src": "./trabalhos/tatuagem.webp",
+     "alt": "",
+     "largura": 600,
+     "altura": 800,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "visuais",
+     "preguicosa": true
+    },
+    "periodo": "Desde 2018 · Recife",
+    "titulo": "Tatuagem autoral",
+    "textoHTML": "Handpoke e desenho autoral, na <a href=\"https://www.instagram.com/tatuapele/\" target=\"_blank\" rel=\"noopener\">@tatuapele</a>.",
+    "botao": null
+   },
+   {
+    "foto": {
+     "src": "./trabalhos/pastel.webp",
+     "alt": "",
+     "largura": 600,
+     "altura": 800,
+     "razao": null,
+     "classeFigura": "",
+     "grupo": "visuais",
+     "preguicosa": true
+    },
+    "periodo": "Desde 2026 · Recife",
+    "titulo": "Artes visuais — @prasinalizar",
+    "textoHTML": "Desenho e pastel oleoso, na <a href=\"https://www.instagram.com/prasinalizar/\" target=\"_blank\" rel=\"noopener\">@prasinalizar</a>.",
+    "botao": null
+   }
+  ]
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

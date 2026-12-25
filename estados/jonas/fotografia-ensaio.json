@@ -1,0 +1,290 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-fotografia-ensaio",
+ "pagina": {
+  "nome": "Fotografia — Ensaio",
+  "caminho": "fotografia/ensaio.html",
+  "formato": "galeria",
+  "familia": "fotografia",
+  "profundidade": 1,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/fotografia/ensaio"
+ },
+ "cabeca": {
+  "tituloAba": "Ensaio | Fotografia — Jonas Araújo",
+  "ogTitulo": "Ensaio | Fotografia — Jonas Araújo",
+  "descricao": "Ensaio: fotografias de Jonas Araújo — Recife e on-line.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/fotografia/ensaio",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"../assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"../assets/fotografia-9TKoFnhM.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Ensaio",
+  "blocos": [
+   {
+    "tipo": "galeria",
+    "rotulo": "",
+    "grupo": "ensaio",
+    "fotos": [
+     {
+      "src": "../fotografia/033.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 1000,
+      "razao": null,
+      "classeFigura": "",
+      "grupo": "",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/034.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 1000,
+      "razao": null,
+      "classeFigura": "",
+      "grupo": "",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/035.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 1000,
+      "razao": null,
+      "classeFigura": "",
+      "grupo": "",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/036.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 1000,
+      "razao": null,
+      "classeFigura": "",
+      "grupo": "",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/037.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 1000,
+      "razao": null,
+      "classeFigura": "",
+      "grupo": "",
+      "preguicosa": true
+     }
+    ]
+   },
+   {
+    "tipo": "grade",
+    "colunas": "6",
+    "proporcao": "c23",
+    "rotulo": "",
+    "grupo": "ensaio-grade",
+    "fotos": [
+     {
+      "src": "../fotografia/083.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/084.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/085.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/086.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/087.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/088.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/089.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/090.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/091.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/092.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/093.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/094.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/095.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/096.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/097.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/098.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/099.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/100.jpg",
+      "alt": "",
+      "largura": 1500,
+      "altura": 2250,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "ensaio-grade",
+      "preguicosa": true
+     }
+    ]
+   }
+  ],
+  "parametros": {
+   "lightbox": true,
+   "protecaoImagens": true
+  }
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

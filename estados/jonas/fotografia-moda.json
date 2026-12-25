@@ -1,0 +1,93 @@
+{
+ "versaoEstado": 2,
+ "tipo": "jonas",
+ "id": "jonas-fotografia-moda",
+ "pagina": {
+  "nome": "Fotografia — Moda",
+  "caminho": "fotografia/moda.html",
+  "formato": "galeria",
+  "familia": "fotografia",
+  "profundidade": 1,
+  "usaGlobais": true,
+  "dono": "desejonas",
+  "repo": "jonasaraujo",
+  "url": "https://jonasaraujo.com/fotografia/moda"
+ },
+ "cabeca": {
+  "tituloAba": "Moda | Fotografia — Jonas Araújo",
+  "ogTitulo": "Moda | Fotografia — Jonas Araújo",
+  "descricao": "Moda: fotografias de Jonas Araújo — Recife e on-line.",
+  "ogImagem": "https://jonasaraujo.com/fotografia/bio.jpg",
+  "ogUrl": "https://jonasaraujo.com/fotografia/moda",
+  "temaCor": "#f8f4ef",
+  "assetsHTML": "<script type=\"module\" crossorigin src=\"../assets/modulepreload-polyfill-P2Xu9kJm.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/nav-lR23fv25.js\"></script>\n<script type=\"module\" crossorigin src=\"../assets/fotografia-kiYPyMh_.js\"></script>\n<link rel=\"stylesheet\" crossorigin href=\"../assets/fotografia-9TKoFnhM.css\">",
+  "headExtraHTML": "",
+  "varianteScripts": "completa"
+ },
+ "conteudo": {
+  "titulo": "Moda",
+  "blocos": [
+   {
+    "tipo": "grade",
+    "colunas": "4",
+    "proporcao": "moda",
+    "rotulo": "",
+    "grupo": "moda",
+    "fotos": [
+     {
+      "src": "../fotografia/moda/01.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 1500,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "moda",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/moda/02.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 1500,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "moda",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/moda/03.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 1500,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "moda",
+      "preguicosa": true
+     },
+     {
+      "src": "../fotografia/moda/04.jpg",
+      "alt": "",
+      "largura": 1000,
+      "altura": 1500,
+      "razao": 0.667,
+      "classeFigura": "",
+      "grupo": "moda",
+      "preguicosa": true
+     }
+    ]
+   }
+  ],
+  "parametros": {
+   "lightbox": true,
+   "protecaoImagens": true
+  }
+ },
+ "saude": {
+  "dominioConectado": true,
+  "https": true,
+  "ultimaPublicacao": null
+ },
+ "migradoEm": "2026-12-25T16:15:54.992997Z",
+ "criadoEm": "2026-12-25T16:15:54.992997Z",
+ "atualizadoEm": "2026-12-25T16:15:54.992997Z"
+}

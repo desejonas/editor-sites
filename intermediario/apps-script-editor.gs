@@ -21,6 +21,23 @@
  *                     adaptação à API configurada e devolve o texto.
  *                     Nunca publica, nunca muda layout.
  *
+ * VERSÃO NOVA (Fase 2 do Studio, dez/2026) — UMA implantação cobre
+ * tudo o que estava pendente:
+ *   tipos 'ler-globais' / 'gravar-globais' (Fase 2) → os elementos
+ *                     globais das páginas do Jonas (menu, rodapé,
+ *                     transições) como documento (globais.json) no
+ *                     repositório studio-documentos — mesma máquina
+ *                     dos ajustes de modelo.
+ *   tipos 'publicar-pagina' / 'ler-pagina-estado' (Fase 2) →
+ *                     publicação de UMA página do jonasaraujo.com
+ *                     (repositório único do dono, com caminho: ex.
+ *                     psicoterapia.html + psicoterapia.estado.json
+ *                     ao lado). O Studio só chama por ordem expressa
+ *                     do Jonas, caso a caso.
+ *   (Os tipos 'ler-ajustes-modelos' / 'gravar-ajustes-modelos' da
+ *   v13 do editor já estavam neste arquivo — esta implantação é a
+ *   que os ativa de verdade no ar.)
+ *
  * LOGIN DO STUDIO (usuário único: o Jonas, em qualquer aparelho):
  *   tipo 'login'             → confere a senha (hash SHA-256 com sal,
  *                              guardado nas Propriedades) e devolve uma
@@ -85,6 +102,10 @@ function doPost(e) {
     if (d.tipo === 'estado') return saida(lerEstado(d));
     if (d.tipo === 'ler-ajustes-modelos') return saida(lerAjustesModelos());
     if (d.tipo === 'gravar-ajustes-modelos') return saida(gravarAjustesModelos(d));
+    if (d.tipo === 'ler-globais') return saida(lerGlobais());
+    if (d.tipo === 'gravar-globais') return saida(gravarGlobais(d));
+    if (d.tipo === 'publicar-pagina') return saida(publicarPagina(d));
+    if (d.tipo === 'ler-pagina-estado') return saida(lerPaginaEstado(d));
     if (d.tipo === 'adaptar') return saida(adaptar(d));
     return saida({ ok: false, erro: 'Tipo desconhecido: ' + d.tipo });
   } catch (err) {
@@ -322,6 +343,79 @@ function gravarAjustesModelos(d) {
   commitArquivo(REPO_DOCS, ARQ_AJUSTES_MODELOS, JSON.stringify(d.documento, null, 2),
     'Studio: ajustes de modelo atualizados');
   return { ok: true };
+}
+
+// ————————————————— Elementos globais do jonasaraujo.com (Fase 2) —————————————————
+// Mesmo desenho dos ajustes de modelo: um documento no repositório
+// de documentos do Studio.
+var ARQ_GLOBAIS = 'globais.json';
+
+function lerGlobais() {
+  try {
+    var arq = gh('get', '/repos/' + ORG + '/' + REPO_DOCS + '/contents/' + ARQ_GLOBAIS);
+    var json = Utilities.newBlob(Utilities.base64Decode(arq.content)).getDataAsString();
+    return { ok: true, documento: JSON.parse(json) };
+  } catch (e) {
+    return { ok: true, documento: null };
+  }
+}
+
+function gravarGlobais(d) {
+  if (!d.documento) throw new Error('Falta o documento de elementos globais.');
+  try { gh('get', '/repos/' + ORG + '/' + REPO_DOCS); }
+  catch (e) {
+    gh('post', '/orgs/' + ORG + '/repos', {
+      name: REPO_DOCS, private: false, auto_init: true,
+      description: 'Documentos do Studio — Sites para Psicólogos'
+    });
+    Utilities.sleep(1500);
+  }
+  commitArquivo(REPO_DOCS, ARQ_GLOBAIS, JSON.stringify(d.documento, null, 2),
+    'Studio: elementos globais atualizados');
+  return { ok: true };
+}
+
+// ————————————————— Páginas do jonasaraujo.com (Fase 2) —————————————————
+// O repositório do Jonas é UM SÓ com várias páginas (conta dele, não
+// a organização de clientes): publicar uma página = commit do HTML
+// no caminho dela + o estado ao lado (<base>.estado.json). O Studio
+// só chama por ordem expressa dele, caso a caso.
+function commitArquivoEm(dono, repo, arquivo, conteudo, mensagem) {
+  var caminho = '/repos/' + dono + '/' + repo + '/contents/' + arquivo;
+  var sha = null;
+  try { sha = gh('get', caminho).sha; } catch (e) { /* arquivo novo */ }
+  var corpo = {
+    message: mensagem,
+    content: Utilities.base64Encode(conteudo, Utilities.Charset.UTF_8),
+    branch: 'main'
+  };
+  if (sha) corpo.sha = sha;
+  return gh('put', caminho, corpo);
+}
+
+function caminhoEstadoDaPagina(caminho) {
+  return caminho.replace(/\.html$/, '.estado.json');
+}
+
+function publicarPagina(d) {
+  if (!d.dono || !d.repo || !d.caminho || !d.html || !d.estado) {
+    throw new Error('Faltam dono, repo, caminho, html ou estado.');
+  }
+  gh('get', '/repos/' + d.dono + '/' + d.repo); // o repo dele já existe — nunca criar aqui
+  var agora = new Date().toISOString();
+  commitArquivoEm(d.dono, d.repo, caminhoEstadoDaPagina(d.caminho),
+    JSON.stringify(d.estado, null, 2), 'Studio: estado de ' + d.caminho + ' em ' + agora);
+  var r = commitArquivoEm(d.dono, d.repo, d.caminho, d.html,
+    'Studio: publicação de ' + d.caminho + ' em ' + agora);
+  return { ok: true, repo: d.dono + '/' + d.repo, caminho: d.caminho,
+           commit: r.commit && r.commit.sha };
+}
+
+function lerPaginaEstado(d) {
+  if (!d.dono || !d.repo || !d.caminho) throw new Error('Faltam dono, repo ou caminho.');
+  var arq = gh('get', '/repos/' + d.dono + '/' + d.repo + '/contents/' + caminhoEstadoDaPagina(d.caminho));
+  var json = Utilities.newBlob(Utilities.base64Decode(arq.content)).getDataAsString();
+  return { ok: true, estado: JSON.parse(json) };
 }
 
 // ————————————————— IA opcional (só textos) —————————————————
