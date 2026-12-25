@@ -60,6 +60,10 @@ function doPost(e) {
   lock.tryLock(20000);
   try {
     var d = JSON.parse(e.postData.contents);
+    // A chave também pode vir na URL (?chave=): é assim que a credencial
+    // guardada no cofre chega quando a Tilda opera o intermediário
+    // (a injeção dela é em parâmetro de URL, nunca no corpo).
+    if (!d.chave && e.parameter && e.parameter.chave) d.chave = e.parameter.chave;
     // Tipos do login: não pedem segredo (a senha/código É a credencial).
     if (d.tipo === 'login') return saida(login(d));
     if (d.tipo === 'pedir_redefinicao') return saida(pedirRedefinicao());
