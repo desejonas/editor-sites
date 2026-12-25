@@ -1,14 +1,15 @@
 // Studio — aplicação (Fase 1).
 // Sem IA no uso: tudo aqui é código determinístico sobre o arquivo de
 // estado. A prévia é o HTML gerado pelo mesmo gerador da publicação.
-import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO } from './presets.js';
+import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GALERIA_MODELO } from './presets.js';
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
-import { publicarSite, repoDoSite, lerSessao } from './intermediario.js';
+import { publicarSite, repoDoSite, lerSessao, buscarAjustesModelos, gravarAjustesModelos } from './intermediario.js';
 import { explicarErro, ehErroCota, erroDeSessao } from './mensagens.js';
 
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
+const escHTML = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const CHAVE_INDICE = 'editor-sites:indice';
 const chaveSite = id => 'editor-sites:site:' + id;
 
@@ -58,6 +59,56 @@ function semearSeVazio() {
   if (carregarIndice()) return;
   const demo = estadoDemoBeatriz();
   salvarRegistro(demo.id, { rascunho: demo, publicado: null, historico: [], histIdx: -1 });
+}
+
+// ————————————————— Ajustes do modelo (v13) —————————————————
+// A camada entre o preset (constante em presets.js) e o site: um
+// objeto de parâmetros POR MODELO, editável nos "Ajustes do modelo"
+// (Design → Modelo). Persiste neste aparelho (localStorage) e
+// sincroniza pelo intermediário como um documento próprio — a mesma
+// máquina dos rascunhos/publicações, sem infraestrutura nova. Se a
+// implantação do intermediário ainda não conhece os tipos novos, a
+// sincronização falha em silêncio e vale o local.
+const CHAVE_AJUSTES_MODELOS = 'editor-sites:ajustes-modelos';
+let ajustesModelos = carregarAjustesModelos();
+let timerSyncModelos = null;
+function carregarAjustesModelos() {
+  try {
+    const j = JSON.parse(localStorage.getItem(CHAVE_AJUSTES_MODELOS));
+    if (j && j.modelos) return j;
+  } catch (e) { /* cai no vazio */ }
+  return { atualizadoEm: null, modelos: {} };
+}
+function salvarAjustesModelos() {
+  ajustesModelos.atualizadoEm = new Date().toISOString();
+  try { localStorage.setItem(CHAVE_AJUSTES_MODELOS, JSON.stringify(ajustesModelos)); } catch (e) { /* cota: vale em memória */ }
+  clearTimeout(timerSyncModelos);
+  timerSyncModelos = setTimeout(() => {
+    if (!lerSessao()) return;
+    gravarAjustesModelos(ajustesModelos).catch(() => { /* sem rede/sessão ou intermediário antigo: fica local */ });
+  }, 800);
+}
+function sincronizarAjustesModelos() {
+  if (!lerSessao()) return;
+  buscarAjustesModelos().then(j => {
+    if (j && j.documento && j.documento.modelos &&
+        (!ajustesModelos.atualizadoEm || (j.documento.atualizadoEm || '') > ajustesModelos.atualizadoEm)) {
+      ajustesModelos = j.documento;
+      try { localStorage.setItem(CHAVE_AJUSTES_MODELOS, JSON.stringify(ajustesModelos)); } catch (e) { /* idem */ }
+      if (atual) { renderPainelLateral(); renderPreview(true); }
+    }
+  }).catch(() => { /* intermediário antigo ou sem rede: segue o local */ });
+}
+// O modelo como ele vale de verdade neste Studio: preset + ajustes
+// do modelo. É o que os painéis mostram como identidade do modelo.
+function modeloEfetivo(id) {
+  const base = modeloPorId(id);
+  const aj = (ajustesModelos.modelos || {})[base.id] || {};
+  const M = { ...base };
+  ['papel', 'tinta', 'suave', 'linha', 'destaque', 'cartao', 'cantos'].forEach(k => { if (aj[k]) M[k] = aj[k]; });
+  if (aj.formaFoto) M.fotoHero = aj.formaFoto;
+  if (aj.botaoFator != null) M.botaoFator = aj.botaoFator;
+  return M;
 }
 
 // ————————————————— Estado da sessão —————————————————
@@ -171,7 +222,7 @@ function renderPainel() {
     faixa.hidden = false;
     $('#faixa-texto').textContent = pendentes.join(' · ');
   } else faixa.hidden = true;
-  $('#modo-intermediario').textContent = 'Studio v12 · ' + (lerSessao()
+  $('#modo-intermediario').textContent = 'Studio v13 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
 }
@@ -195,6 +246,24 @@ const SECOES = [
   { id: 'convite', nome: 'Convite e rodapé' },
   { id: 'publicacao', nome: 'Publicação' }
 ];
+
+// Nome de exibição de uma seção nas listas do editor (trilho, trilha
+// do painel, ordem das seções): para as seções de conteúdo com título
+// visível na página, é o TÍTULO ATUAL no estado — renomeou a seção, a
+// lista mostra o nome novo (v13). Ficha, Abertura, Citação, Convite e
+// Publicação são áreas do editor e mantêm o nome fixo.
+function nomeSecaoExibicao(id) {
+  const e = estado();
+  const titulos = {
+    'para-quem': e.paraQuem.tituloSecao || 'Para quem é',
+    'como-funciona': e.comoFunciona.tituloSecao || 'Como funciona',
+    'espaco': e.espaco.titulo || 'O espaço',
+    'sobre': e.sobre.titulo || 'Sobre',
+    'faq': e.faqTitulo || 'Perguntas frequentes'
+  };
+  if (titulos[id]) return titulos[id];
+  return (SECOES.find(s => s.id === id) || {}).nome || id;
+}
 
 function abrirEditor(id) {
   const reg = carregarRegistro(id); if (!reg) return;
@@ -222,7 +291,7 @@ function renderTrilho() {
   const temEspaco = estado().ficha.modalidade !== 'online';
   trilho.innerHTML = '<h4>Seções da página</h4>' + SECOES
     .filter(s => s.id !== 'espaco' || temEspaco)
-    .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${s.nome}</button>`).join('');
+    .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${nomeSecaoExibicao(s.id)}</button>`).join('');
   trilho.querySelectorAll('button').forEach(b => b.onclick = () => {
     secaoAtual = b.dataset.secao; abaAtual = 'conteudo';
     document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
@@ -234,7 +303,7 @@ function renderTrilho() {
 function renderPreview(imediato) {
   clearTimeout(timerPreview);
   const montar = () => {
-    const html = gerarSiteHTML(estado(), { editor: true });
+    const html = gerarSiteHTML(estado(), { editor: true, ajustesModelos: ajustesModelos.modelos });
     const iframe = $('#canvas');
     iframe.srcdoc = html;
     const moldura = $('#canvas-moldura');
@@ -325,7 +394,7 @@ function renderPainelLateral() {
   const corpo = $('#painel-corpo');
   document.querySelectorAll('.painel-abas button').forEach(x => x.setAttribute('aria-selected', x.dataset.aba === abaAtual ? 'true' : 'false'));
   const trilhoNomes = { conteudo: 'Conteúdo', design: 'Design', ajustes: 'Seus ajustes' };
-  const secaoNome = (SECOES.find(s => s.id === secaoAtual) || {}).nome || '';
+  const secaoNome = nomeSecaoExibicao(secaoAtual);
   $('#painel-trilha').textContent = abaAtual === 'conteudo' ? secaoNome : trilhoNomes[abaAtual];
   if (abaAtual === 'conteudo') corpo.innerHTML = htmlConteudo();
   else if (abaAtual === 'design') corpo.innerHTML = htmlDesign();
@@ -341,6 +410,7 @@ function htmlConteudo() {
       campo('ficha.nomeProfissional', 'Nome profissional (opcional)', 'text', { dica: 'Como o nome aparece no site; vazio = nome completo.' }) +
       campo('ficha.crp', 'CRP') +
       campo('ficha.genero', 'Gênero', 'select', { valores: [['a', 'Psicóloga'], ['o', 'Psicólogo']] }) +
+      campo('ficha.profissao', 'Profissão exibida', 'text', { dica: 'Como a profissão aparece no site. Vazio = automática pelo gênero (“Psicóloga clínica” / “Psicólogo clínico”).' }) +
       campo('ficha.whatsapp', 'WhatsApp (com DDI, só números)') +
       campo('ficha.email', 'E-mail') +
       campo('ficha.modalidade', 'Modalidade', 'select', { valores: [['online', 'On-line'], ['presencial', 'Presencial'], ['ambos', 'On-line e presencial']] }) +
@@ -352,43 +422,53 @@ function htmlConteudo() {
       campo('abertura.rotulo', 'Rótulo (modalidade + cidade)') +
       campo('abertura.titulo', 'Título (a promessa)', 'textarea') +
       campo('abertura.abordagem', 'Abordagem (texto corrido)') +
-      `<span style="display:block;font-size:.8rem;color:var(--suave);margin-bottom:.35rem">Públicos ("Para:")</span><div style="display:flex;flex-wrap:wrap;gap:.4rem .9rem;margin-bottom:.9rem">${PUBLICOS.map(p => `<label style="font-size:.9rem"><input type="checkbox" data-publico="${p}" ${e.abertura.publicos.includes(p) ? 'checked' : ''}> ${p}</label>`).join('')}</div>` +
+      `<span style="display:block;font-size:.8rem;color:var(--suave);margin-bottom:.35rem">Públicos ("Para")</span><div style="display:flex;flex-wrap:wrap;gap:.4rem .9rem;margin-bottom:.5rem">${PUBLICOS.map(p => `<label style="font-size:.9rem"><input type="checkbox" data-publico="${p}" ${e.abertura.publicos.includes(p) ? 'checked' : ''}> ${p}</label>`).join('')}</div>` +
+      `<span style="display:block;font-size:.8rem;color:var(--suave);margin-bottom:.35rem">Outros públicos (escritos por você)</span>` +
+      ((e.abertura.publicosLivres || []).length ? `<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.5rem">${(e.abertura.publicosLivres || []).map((p, i) => `<span class="pub-etiqueta">${escHTML(p)}<button type="button" data-pub-livre-remover="${i}" aria-label="Remover ${escHTML(p)}">✕</button></span>`).join('')}</div>` : '') +
+      `<div style="display:flex;gap:.5rem;margin-bottom:.9rem"><input type="text" id="pub-livre-novo" placeholder="Escrever outro público…" style="flex:1"><button type="button" class="btn-neutro" data-pub-livre-add>Adicionar</button></div>` +
       campo('abertura.valor', 'Valor da sessão (R$)') +
       campo('abertura.duracao', 'Duração da sessão (min)', 'numero') +
       campo('abertura.pacotes', 'Pacotes de sessões (opcional)', 'textarea') +
       campo('abertura.botaoHero', 'Texto do botão de WhatsApp') +
       fotoCampo('hero', 'Foto principal'));
-    case 'para-quem': return grupo('Para quem é',
+    case 'para-quem': return grupo(e.paraQuem.tituloSecao || 'Para quem é',
+      campo('paraQuem.tituloSecao', 'Título da seção') +
       campo('paraQuem.intro', 'Texto de introdução', 'textarea') +
       e.paraQuem.cartoes.map((c, i) => `<div class="faq-item-ed"><div class="topo"><strong>Cartão ${i + 1}</strong></div>${campo(`paraQuem.cartoes.${i}.frase`, 'Frase de abertura')}${campo(`paraQuem.cartoes.${i}.titulo`, 'Título')}${campo(`paraQuem.cartoes.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
       campo('paraQuem.disposicao', 'Disposição dos cartões', 'select', { valores: [['grade', 'Grade'], ['lista', 'Lista']] }));
     case 'citacao': return grupo('Citação',
       campo('citacao.frase', 'Frase', 'textarea') + campo('citacao.autoria', 'Autoria') +
       `<label class="campo"><span>Tamanho da citação</span><input type="range" min="0.8" max="1.3" step="0.05" data-campo="design.citacaoTamanho" value="${e.design.citacaoTamanho || 1}"></label>`);
-    case 'como-funciona': return grupo('Como funciona',
+    case 'como-funciona': return grupo(e.comoFunciona.tituloSecao || 'Como funciona',
+      campo('comoFunciona.tituloSecao', 'Título da seção') +
       e.comoFunciona.passos.map((p, i) => `<div class="faq-item-ed"><div class="topo"><strong>Passo ${i + 1}</strong></div>${campo(`comoFunciona.passos.${i}.titulo`, 'Título')}${campo(`comoFunciona.passos.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
       campo('comoFunciona.botaoMeio', 'Texto do botão intermediário'));
-    case 'espaco': return grupo('O espaço',
-      campo('espaco.titulo', 'Título') + campo('espaco.texto', 'Texto', 'textarea') +
+    case 'espaco': return grupo(e.espaco.titulo || 'O espaço',
+      campo('espaco.titulo', 'Título da seção') + campo('espaco.texto', 'Texto', 'textarea') +
       fotoCampo('espaco1', 'Foto 1 do consultório') + fotoCampo('espaco2', 'Foto 2 do consultório') +
       campo('espaco.enderecoLinha', 'Linha do endereço'));
-    case 'sobre': return grupo('Sobre',
+    case 'sobre': return grupo(e.sobre.titulo || 'Sobre',
       campo('sobre.titulo', 'Título da seção') + campo('sobre.texto', 'Texto sobre a profissional', 'textarea') +
       fotoCampo('sobre', 'Foto da seção (aparece no Como funciona)'));
-    case 'faq': return grupo('Perguntas frequentes',
+    case 'faq': return grupo(e.faqTitulo || 'Perguntas frequentes',
+      campo('faqTitulo', 'Título da seção') +
       e.faq.map((item, i) => `<div class="faq-item-ed"><div class="topo"><strong>Pergunta ${i + 1}</strong><span><button class="btn-neutro mini" data-faq="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-faq="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-faq="remover" data-i="${i}">Remover</button></span></div>${campo(`faq.${i}.p`, 'Pergunta')}${campo(`faq.${i}.r`, 'Resposta (linha maior)')}${campo(`faq.${i}.r2`, 'Complemento (linha menor)')}</div>`).join('') +
       `<button class="btn-neutro" data-faq="adicionar">+ Adicionar pergunta</button>
        <small class="dica">Acordeão fixo do sistema: um aberto por vez, hover no desktop e toque no mobile.</small>`);
     case 'convite': return grupo('Convite final e rodapé',
-      campo('convite.titulo', 'Título do convite') + campo('convite.texto', 'Texto do convite', 'textarea') +
+      campo('convite.titulo', 'Título da seção') + campo('convite.texto', 'Texto do convite', 'textarea') +
       campo('convite.botaoFinal', 'Texto do botão final') +
-      `<label class="campo"><span>Crédito "Site criado por Sites para Psicólogos"</span><select data-campo="publicacao.credito"><option value="true" ${e.publicacao.credito ? 'selected' : ''}>Ligado</option><option value="false" ${!e.publicacao.credito ? 'selected' : ''}>Desligado (a pedido da cliente)</option></select></label>
-       <small class="dica">Nome, CRP, endereço e contato do rodapé vêm automáticos da ficha.</small>`);
+      `<label class="campo"><span>Crédito do rodapé</span><select data-campo="publicacao.credito"><option value="true" ${e.publicacao.credito ? 'selected' : ''}>Ligado</option><option value="false" ${!e.publicacao.credito ? 'selected' : ''}>Desligado (a pedido da cliente)</option></select></label>` +
+      campo('publicacao.creditoTexto', 'Texto do crédito', 'text', { dica: 'Enquanto o texto contém “Sites para Psicólogos”, esse trecho continua sendo o link para o serviço.' }) +
+      campo('publicacao.linhaOnline', 'Linha “atende on-line” do rodapé', 'text', { dica: 'Aparece no rodapé quando a modalidade inclui on-line.' }) +
+      `<small class="dica">Nome, CRP, endereço e contato do rodapé vêm automáticos da ficha.</small>`);
     case 'publicacao': return grupo('Publicação e bastidores',
       campo('publicacao.tituloAba', 'Título da aba (vazio = padrão “Psicóloga | Nome”)') +
       campo('publicacao.descricao', 'Descrição (meta)', 'textarea') +
       fotoCampo('og', 'Imagem de compartilhamento (1:1)') +
       campo('publicacao.endereco', 'Endereço de publicação') +
+      campo('publicacao.mensagemWhats', 'Mensagem inicial do WhatsApp', 'textarea', { dica: 'O texto que já vem escrito quando a visitante toca num botão de WhatsApp do site.' }) +
+      campo('publicacao.botaoFlutuante', 'Texto do botão flutuante de WhatsApp') +
       campo('publicacao.adsId', 'Google Ads — ID da conta (fiação)', 'text', { dica: 'Vazio = fiação preparada e inativa.' }) +
       campo('publicacao.adsRotulo', 'Google Ads — rótulo da conversão') +
       `<label class="campo"><span>Aprovação da cliente</span><select data-campo="aprovacao.status"><option value="aguardando" ${e.aprovacao.status === 'aguardando' ? 'selected' : ''}>Aguardando</option><option value="aprovado" ${e.aprovacao.status === 'aprovado' ? 'selected' : ''}>Aprovado</option><option value="alteracoes" ${e.aprovacao.status === 'alteracoes' ? 'selected' : ''}>Pediu alterações</option></select></label>` +
@@ -401,11 +481,13 @@ function htmlConteudo() {
 }
 
 function htmlDesign() {
-  const e = estado(), d = e.design, M = modeloPorId(e.modelo);
+  const e = estado(), d = e.design, M = modeloEfetivo(e.modelo);
   const seg = (caminho, valores, atual) => `<div class="segmentado">${valores.map((v, i) => `<button data-seg="${caminho}" data-v="${i}" class="${atual === i ? 'ativo' : ''}">${v}</button>`).join('')}</div>`;
   return (
     grupo('Modelo', `<div class="amostras">${MODELOS.map(m => `<button class="amostra" data-modelo="${m.id}" title="${m.nome}" style="background:linear-gradient(135deg, ${m.papel} 50%, ${m.destaque} 50%)" ></button>`).join('')}</div>
-      <small class="dica">Modelo atual: <strong>${M.id} · ${M.nome}</strong>. Trocar de modelo troca só o preset (cores, tipografia, forma) — o conteúdo fica.</small>`) +
+      <small class="dica">Modelo atual: <strong>${M.id} · ${M.nome}</strong>. Trocar de modelo troca só o preset (cores, tipografia, forma) — o conteúdo fica.</small>
+      <button type="button" class="btn-neutro" data-ajustes-modelo style="margin-top:.5rem">Ajustes deste modelo…</button>
+      <small class="dica">A identidade do modelo (tamanho do botão, cantos, forma da foto, cores). Mudar aqui muda o MODELO: vale para todos os sites com ele — os novos já nascem assim; os antigos, ao serem republicados.</small>`) +
     grupo('Cores', `<span style="font-size:.8rem;color:var(--suave)">Cor de destaque</span><div class="amostras" style="margin:.4rem 0 .6rem">${MODELOS.map(m => `<button class="amostra" data-destaque="${m.destaque}" title="${m.nome}" style="background:${m.destaque}"></button>`).join('')}</div>
       <small class="dica">Destaque atual: ${(d.destaque || M.destaque)}. As demais cores são do modelo — livres só nos Seus ajustes.</small>`, true) +
     grupo('Tipografia e respiros',
@@ -416,7 +498,7 @@ function htmlDesign() {
       campo('design.precoFator', 'Destaque do preço na abertura', 'select', { valores: [['0.85', 'Discreto'], ['1', 'Normal'], ['1.25', 'Mais destaque']] }), true) +
     grupo('Estrutura',
       `<span style="font-size:.8rem;color:var(--suave)">Ordem das seções (Abertura e Convite são fixos nas pontas)</span>` +
-      d.ordem.map((id, i) => `<div class="linha"><span class="rotulo">${({ 'para-quem': 'Para quem é', citacao: 'Citação', 'como-funciona': 'Como funciona', espaco: 'O espaço', sobre: 'Sobre', faq: 'Perguntas' })[id]}</span><span><button class="btn-neutro mini" data-ordem="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-ordem="descer" data-i="${i}">↓</button></span></div>`).join('') +
+      d.ordem.map((id, i) => `<div class="linha"><span class="rotulo">${id === 'citacao' ? 'Citação' : nomeSecaoExibicao(id)}</span><span><button class="btn-neutro mini" data-ordem="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-ordem="descer" data-i="${i}">↓</button></span></div>`).join('') +
       `<div class="linha"><span class="rotulo">Animação ao rolar</span><input type="checkbox" data-campo-bool="design.animacao" ${d.animacao ? 'checked' : ''}></div>
        <small class="dica">Estilo fixo do kit: esmaecer subindo, lento e fluido. Duração livre só nos Seus ajustes.</small>`) +
     grupo('Por aparelho (mobile)',
@@ -428,7 +510,7 @@ function htmlDesign() {
 }
 
 function htmlAjustes() {
-  const e = estado(), livre = e.design.livre, M = modeloPorId(e.modelo);
+  const e = estado(), livre = e.design.livre, M = modeloEfetivo(e.modelo);
   const corLivre = (chave, rotulo, padrao) => `<div class="linha"><span class="rotulo">${rotulo}</span><span style="display:flex;gap:.4rem;align-items:center"><input type="color" data-livre="${chave}" value="${livre[chave] || padrao}" style="width:3.2rem"><button class="btn-neutro mini" data-livre-reset="${chave}">do modelo</button></span></div>`;
   return grupo('Cores livres',
     corLivre('papel', 'Papel', M.papel) + corLivre('tinta', 'Tinta', M.tinta) +
@@ -438,6 +520,7 @@ function htmlAjustes() {
       campo('design.livre.parTipografico', 'Par tipográfico', 'select', { valores: [['', 'Do modelo']] .concat(MODELOS.map(m => [String(m.id), `${m.id} · ${m.nome}`])) }) +
       campo('design.livre.cantos', 'Cantos', 'select', { valores: [['', 'Do modelo'], ['curvado', 'Curvado'], ['reto', 'Reto']] }) +
       campo('design.livre.formaFoto', 'Forma da foto principal', 'select', { valores: [['', 'Do modelo'], ['arco', 'Arco'], ['circular', 'Circular'], ['reta', 'Reta'], ['arredondada', 'Arredondada']] }) +
+      campo('design.livre.botaoFator', 'Tamanho do botão (opção especial)', 'select', { valores: [['', 'Do modelo'], ...PARADAS_BOTAO.map(([v, r]) => [String(v), r])], dica: 'Só deste site: passa por cima do tamanho definido nos Ajustes do modelo.' }) +
       campo('design.duracaoAnimacao', 'Duração da animação (ms)', 'numero')) +
     grupo('Alcance',
       campo('design.livre.alcance', 'Estes ajustes valem para', 'select', { valores: [['site', 'Este site'], ['modelo', 'Este modelo (sites novos)'], ['todos', 'Todos os modelos (sites novos)']] }) +
@@ -459,6 +542,7 @@ function ligarEventosPainel() {
       if ((el.dataset.campo === 'aparelho.mobile.escalaFonte' || el.dataset.campo === 'aparelho.mobile.respiros')) v = v === '' ? null : Number(v);
       if (el.dataset.campo === 'aparelho.mobile.alturaFoto') v = v === '' ? null : v;
       if (el.dataset.campo === 'design.livre.parTipografico') v = v === '' ? null : Number(v);
+      if (el.dataset.campo === 'design.livre.botaoFator') v = v === '' ? null : Number(v);
       if ((el.dataset.campo === 'design.livre.cantos' || el.dataset.campo === 'design.livre.formaFoto') && v === '') v = null;
       mudou(el.dataset.campo, v);
       if (el.dataset.campo === 'ficha.modalidade') { renderTrilho(); }
@@ -470,6 +554,25 @@ function ligarEventosPainel() {
     const pubs = [...corpo.querySelectorAll('[data-publico]:checked')].map(x => x.dataset.publico);
     mudou('abertura.publicos', pubs);
   }));
+  const adicionarPubLivre = () => {
+    const inp = corpo.querySelector('#pub-livre-novo');
+    const v = (inp.value || '').trim();
+    if (!v) return;
+    mudou('abertura.publicosLivres', [...(estado().abertura.publicosLivres || []), v]);
+    renderPainelLateral();
+  };
+  const btnPubAdd = corpo.querySelector('[data-pub-livre-add]');
+  if (btnPubAdd) btnPubAdd.onclick = adicionarPubLivre;
+  const inpPub = corpo.querySelector('#pub-livre-novo');
+  if (inpPub) inpPub.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); adicionarPubLivre(); } });
+  corpo.querySelectorAll('[data-pub-livre-remover]').forEach(b => b.onclick = () => {
+    const lista = [...(estado().abertura.publicosLivres || [])];
+    lista.splice(Number(b.dataset.pubLivreRemover), 1);
+    mudou('abertura.publicosLivres', lista);
+    renderPainelLateral();
+  });
+  const btnAjm = corpo.querySelector('[data-ajustes-modelo]');
+  if (btnAjm) btnAjm.onclick = () => abrirAjustesModelo();
   corpo.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { mudou(b.dataset.seg, Number(b.dataset.v)); renderPainelLateral(); });
   corpo.querySelectorAll('[data-modelo]').forEach(b => b.onclick = () => { mudou('modelo', Number(b.dataset.modelo)); renderPainelLateral(); toast('Modelo trocado: ' + modeloPorId(b.dataset.modelo).nome + ' (só o preset — o conteúdo ficou).'); });
   corpo.querySelectorAll('[data-destaque]').forEach(b => b.onclick = () => { mudou('design.destaque', b.dataset.destaque); });
@@ -555,6 +658,62 @@ function trocarFoto(slot) {
     }]);
 }
 
+const ROTULOS_SLOT = { hero: 'foto principal', sobre: 'foto da seção', espaco1: 'foto 1 do espaço', espaco2: 'foto 2 do espaço', og: 'imagem de compartilhamento' };
+
+function definirFoto(slot, src) {
+  mudou(`fotos.${slot}.src`, src);
+  renderPainelLateral();
+}
+
+// Banco do Studio: as fotos que já moram nos sites salvos NESTE
+// aparelho (rascunhos e publicados) — lido na hora, sem cópia nova
+// (nenhum armazenamento a mais: é a coleção que o Studio já guarda).
+function fotosDoBanco(excluirSrc) {
+  const vistos = new Map();
+  (carregarIndice() || []).forEach(id => {
+    const reg = carregarRegistro(id);
+    if (!reg) return;
+    [reg.rascunho, reg.publicado].forEach(est => {
+      if (!est || !est.fotos) return;
+      Object.values(est.fotos).forEach(foto => {
+        if (foto && foto.src && !vistos.has(foto.src)) vistos.set(foto.src, { src: foto.src, rotulo: nomeExibicao(est) });
+      });
+    });
+  });
+  const daGaleria = new Set(GALERIA_MODELO.map(g => g.src));
+  return [...vistos.values()].filter(f => f.src !== excluirSrc && !daGaleria.has(f.src));
+}
+
+// Caixa de adicionar foto (v13) — abre pelo clique duplo num bloco
+// VAZIO da prévia. Três fontes, nesta ordem: a galeria do modelo, o
+// banco do Studio e o aparelho (arquivo ou URL, com a compressão de
+// sempre). Escolher uma miniatura aplica na hora.
+function abrirAdicionarFoto(slot) {
+  const banco = fotosDoBanco(null);
+  const grade = itens => `<div class="foto-grade">${itens.map(g => `<button type="button" class="foto-opcao" data-add-foto="${escHTML(g.src)}"><img src="${escHTML(g.src)}" alt=""><span>${escHTML(g.rotulo)}</span></button>`).join('')}</div>`;
+  abrirModal('Adicionar foto — ' + (ROTULOS_SLOT[slot] || slot), `
+    <p style="margin:.2rem 0 .25rem"><strong>Galeria do modelo</strong></p>
+    ${grade(GALERIA_MODELO)}
+    <p style="margin:.2rem 0 .25rem"><strong>Banco do Studio</strong></p>
+    ${banco.length ? grade(banco) : '<small class="dica" style="display:block;margin-bottom:1rem">Nenhuma foto no banco ainda — as fotos que você usar nos seus sites aparecem aqui.</small>'}
+    <p style="margin:.2rem 0 .25rem"><strong>Do aparelho</strong></p>
+    <label class="campo"><span>Enviar um arquivo</span><input type="file" id="add-foto-arquivo" accept="image/*"></label>
+    <label class="campo"><span>…ou colar o endereço (URL)</span><input type="text" id="add-foto-url" placeholder="https://…"></label>
+    <small class="dica">Arquivo é comprimido automaticamente (no máximo 1600px, JPEG), como no painel.</small>`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Usar foto do aparelho', primario: true, acao: () => {
+        const url = $('#add-foto-url').value.trim();
+        const arq = $('#add-foto-arquivo').files[0];
+        if (arq) {
+          comprimirFoto(arq)
+            .then(src => definirFoto(slot, src))
+            .catch(() => toast('Não consegui ler esse arquivo de foto. Tente outro arquivo ou use uma URL.'));
+        } else if (url) definirFoto(slot, url);
+      }
+    }]);
+  document.querySelectorAll('[data-add-foto]').forEach(b => b.onclick = () => { definirFoto(slot, b.dataset.addFoto); fecharModal(); });
+}
+
 let cropAtual = null; // { slot, aparelho, foco, zoom, pb }
 // O palco do enquadramento tem a FORMA REAL do slot no site gerado
 // (a mesma proporção que o gerador usa), não um 4:3,2 fixo: o que se
@@ -595,26 +754,67 @@ function aplicarCropPreview() {
   img.style.transformOrigin = `${cropAtual.foco.x}% ${cropAtual.foco.y}%`;
   img.style.filter = cropAtual.pb ? 'grayscale(1)' : '';
 }
+// Alinhamento magnético do enquadramento (v13): enquanto arrasta, as
+// guias aparecem (centro dos dois eixos + terços, discretos) e o foco
+// GRUDA ao passar perto de um terço ou do centro — limiar de ~7px na
+// tela, convertido para unidades de foco pela mesma sensibilidade do
+// arrasto. O cálculo parte sempre do foco do início do arrasto, então
+// o ímã não luta com o ajuste fino: forçou além do limiar, solta.
+const GUIAS_FOCO = [100 / 3, 50, 200 / 3];
+const LIMIAR_IMA_PX = 7;
+function imaFoco(valor, limiar) {
+  for (const g of GUIAS_FOCO) if (Math.abs(valor - g) <= limiar) return g;
+  return null;
+}
+function imaZoom(z) {
+  // Paradas inteiras do zoom (1 = foto inteira; 2 = dobro): arrastar
+  // perto delas prende; o campo continua livre fora do limiar.
+  for (const p of [1, 2]) if (Math.abs(z - p) <= 0.05) return p;
+  return z;
+}
 function ligarCropGestos() {
   const palco = $('#crop-palco');
+  const guiaV = $('#crop-guia-v'), guiaH = $('#crop-guia-h');
   let arrastando = null;
-  palco.onpointerdown = ev => { arrastando = { x: ev.clientX, y: ev.clientY, foco: { ...cropAtual.foco } }; palco.setPointerCapture(ev.pointerId); };
+  const encerrar = () => {
+    arrastando = null;
+    palco.classList.remove('arrastando');
+    guiaV.classList.remove('acesa'); guiaH.classList.remove('acesa');
+  };
+  palco.onpointerdown = ev => {
+    arrastando = { x: ev.clientX, y: ev.clientY, foco: { ...cropAtual.foco } };
+    palco.setPointerCapture(ev.pointerId);
+    palco.classList.add('arrastando');
+  };
   palco.onpointermove = ev => {
     if (!arrastando) return;
     const r = palco.getBoundingClientRect();
     const sens = 100 / Math.max(0.15, cropAtual.zoom - 0.6);
-    cropAtual.foco.x = Math.min(100, Math.max(0, arrastando.foco.x - (ev.clientX - arrastando.x) / r.width * sens));
-    cropAtual.foco.y = Math.min(100, Math.max(0, arrastando.foco.y - (ev.clientY - arrastando.y) / r.height * sens));
+    let fx = arrastando.foco.x - (ev.clientX - arrastando.x) / r.width * sens;
+    let fy = arrastando.foco.y - (ev.clientY - arrastando.y) / r.height * sens;
+    const sx = imaFoco(fx, LIMIAR_IMA_PX / r.width * sens);
+    const sy = imaFoco(fy, LIMIAR_IMA_PX / r.height * sens);
+    if (sx != null) fx = sx;
+    if (sy != null) fy = sy;
+    guiaV.classList.toggle('acesa', sx === 50);
+    guiaH.classList.toggle('acesa', sy === 50);
+    cropAtual.foco.x = Math.min(100, Math.max(0, fx));
+    cropAtual.foco.y = Math.min(100, Math.max(0, fy));
     aplicarCropPreview();
   };
-  palco.onpointerup = () => arrastando = null;
+  palco.onpointerup = encerrar;
+  palco.onpointercancel = encerrar;
   palco.onwheel = ev => {
     ev.preventDefault();
-    cropAtual.zoom = Math.min(3, Math.max(1, cropAtual.zoom - Math.sign(ev.deltaY) * 0.08));
+    cropAtual.zoom = imaZoom(Math.min(3, Math.max(1, cropAtual.zoom - Math.sign(ev.deltaY) * 0.08)));
     $('#crop-zoom').value = cropAtual.zoom; aplicarCropPreview();
   };
 }
-$('#crop-zoom').addEventListener('input', ev => { cropAtual.zoom = Number(ev.target.value); aplicarCropPreview(); });
+$('#crop-zoom').addEventListener('input', ev => {
+  const z = imaZoom(Number(ev.target.value));
+  if (String(z) !== ev.target.value) ev.target.value = z;
+  cropAtual.zoom = z; aplicarCropPreview();
+});
 $('#crop-pb').addEventListener('change', ev => { cropAtual.pb = ev.target.checked; aplicarCropPreview(); });
 $('#crop-ap-desktop').addEventListener('click', () => alternarCropAparelho('desktop'));
 $('#crop-ap-mobile').addEventListener('click', () => alternarCropAparelho('mobile'));
@@ -679,6 +879,61 @@ document.addEventListener('keydown', ev => {
   if (modal && !modal.hidden) fecharModal();
 });
 
+// ————————————————— Ajustes do modelo (v13) —————————————————
+// A superfície onde o FIXO do modelo se edita: tamanho do botão,
+// cantos, forma da foto principal e as cores do preset — exibidas
+// como a identidade do modelo. Cada mudança grava na camada de
+// ajustes (local + sincronização pelo intermediário), reaplica a
+// prévia e vale para todos os sites com o modelo: os novos já nascem
+// assim; os antigos, ao serem republicados. O par tipográfico entra
+// como exibição (trocar o par de UM site é dos Seus ajustes).
+function abrirAjustesModelo() {
+  const e = estado();
+  const base = modeloPorId(e.modelo);
+  const aj = () => (ajustesModelos.modelos || {})[base.id] || {};
+  const M = modeloEfetivo(base.id);
+  const nomeFonte = f => String(f || '').split(',')[0].replace(/["']/g, '');
+  const sel = (chave, opcoes, atual) =>
+    `<label class="campo"><span>${chave === 'botaoFator' ? 'Tamanho do botão' : chave === 'cantos' ? 'Cantos' : 'Forma da foto principal'}</span><select data-ajm="${chave}">${opcoes.map(([v, r]) => `<option value="${v}" ${String(atual) === String(v) ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`;
+  const corAjm = (chave, rotulo) =>
+    `<div class="linha"><span class="rotulo">${rotulo}</span><span style="display:flex;gap:.5rem;align-items:center"><input type="color" data-ajm-cor="${chave}" value="${M[chave]}" style="width:3.25rem">${aj()[chave] ? '<button type="button" class="btn-neutro mini" data-ajm-cor-reset="' + chave + '">do preset</button>' : ''}</span></div>`;
+  abrirModal('Ajustes do modelo — ' + base.nome, `
+    <p><strong>Isto muda o modelo ${base.nome}</strong>, não só este site: vale para todos os seus sites com ele — os novos já nascem assim; os antigos, ao serem republicados.</p>
+    ${sel('botaoFator', [['', 'Do preset (Padrão)'], ...PARADAS_BOTAO.map(([v, r]) => [String(v), r])], aj().botaoFator != null ? String(aj().botaoFator) : '')}
+    ${sel('cantos', [['', `Do preset (${base.cantos === 'reto' ? 'Reto' : 'Curvado'})`], ['curvado', 'Curvado'], ['reto', 'Reto']], aj().cantos || '')}
+    ${sel('formaFoto', [['', `Do preset (${({ arco: 'Arco', circular: 'Circular', reta: 'Reta', arredondada: 'Arredondada' })[base.fotoHero]})`], ['arco', 'Arco'], ['circular', 'Circular'], ['reta', 'Reta'], ['arredondada', 'Arredondada']], aj().formaFoto || '')}
+    <p style="margin:.75rem 0 .25rem"><strong>Cores do modelo</strong></p>
+    ${corAjm('papel', 'Papel')}${corAjm('tinta', 'Tinta')}${corAjm('suave', 'Suave')}${corAjm('linha', 'Linha')}${corAjm('destaque', 'Destaque')}${corAjm('cartao', 'Cartão')}
+    <p style="margin:.75rem 0 0"><strong>Par tipográfico do modelo:</strong> títulos em ${nomeFonte(base.fonteTitulo)}, texto em ${nomeFonte(base.fonteTexto)} <span style="color:var(--suave)">(identidade do preset — trocar o par de um site específico é em Seus ajustes).</span></p>
+    <p style="margin-top:1rem"><button type="button" class="btn-neutro" data-ajm-restaurar>Restaurar o modelo (voltar ao preset)</button></p>`,
+    [{ rotulo: 'Fechar', primario: true }]);
+  const aplicar = () => { salvarAjustesModelos(); renderPreview(true); renderPainelLateral(); };
+  document.querySelectorAll('[data-ajm]').forEach(el => el.addEventListener('change', () => {
+    const reg = { ...(ajustesModelos.modelos[base.id] || {}) };
+    const v = el.value;
+    if (el.dataset.ajm === 'botaoFator') { if (v === '') delete reg.botaoFator; else reg.botaoFator = Number(v); }
+    else if (v === '') delete reg[el.dataset.ajm]; else reg[el.dataset.ajm] = v;
+    ajustesModelos.modelos[base.id] = reg;
+    aplicar();
+  }));
+  document.querySelectorAll('[data-ajm-cor]').forEach(el => el.addEventListener('input', () => {
+    ajustesModelos.modelos[base.id] = { ...(ajustesModelos.modelos[base.id] || {}), [el.dataset.ajmCor]: el.value };
+    aplicar();
+  }));
+  document.querySelectorAll('[data-ajm-cor-reset]').forEach(b => b.onclick = () => {
+    const reg = { ...(ajustesModelos.modelos[base.id] || {}) };
+    delete reg[b.dataset.ajmCorReset];
+    ajustesModelos.modelos[base.id] = reg;
+    aplicar(); fecharModal(); abrirAjustesModelo();
+  });
+  const btnRest = document.querySelector('[data-ajm-restaurar]');
+  if (btnRest) btnRest.onclick = () => {
+    delete ajustesModelos.modelos[base.id];
+    aplicar(); fecharModal();
+    toast('Modelo ' + base.nome + ' restaurado ao preset.');
+  };
+}
+
 // ————————————————— Publicar —————————————————
 function abrirPublicar() {
   const e = estado();
@@ -708,7 +963,7 @@ async function executarPublicacao() {
     $('#modal-corpo').innerHTML = `<p>Não foi possível publicar. ${explicarErro(erroDeSessao())}</p>`;
     return;
   }
-  const html = gerarSiteHTML(e);
+  const html = gerarSiteHTML(e, { ajustesModelos: ajustesModelos.modelos });
   try {
     $('#modal-corpo').innerHTML = '<p>Publicando pelo intermediário…</p>';
     await publicarSite(e, html);
@@ -729,7 +984,7 @@ $('#btn-desfazer').addEventListener('click', desfazer);
 $('#btn-refazer').addEventListener('click', refazer);
 $('#btn-publicar').addEventListener('click', abrirPublicar);
 $('#btn-visualizacao').addEventListener('click', () => {
-  const html = gerarSiteHTML(estado());
+  const html = gerarSiteHTML(estado(), { ajustesModelos: ajustesModelos.modelos });
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   window.open(url, '_blank');
 });
@@ -750,20 +1005,61 @@ document.querySelectorAll('.nav-inferior button').forEach(b => b.addEventListene
   if (b.dataset.nav === 'publicar') abrirPublicar();
 }));
 window.addEventListener('message', ev => {
-  if (!ev.data || ev.data.tipo !== 'ed-clique' || !atual) return;
+  if (!ev.data || !atual) return;
+  // Clique DUPLO num bloco de foto (v13): vazio → caixa de adicionar
+  // foto (três fontes); com foto → enquadramento.
+  if (ev.data.tipo === 'ed-duplo-foto') {
+    const slotD = String(ev.data.campo || '').slice(5);
+    if (ev.data.vazio) abrirAdicionarFoto(slotD); else abrirCrop(slotD);
+    return;
+  }
+  if (ev.data.tipo !== 'ed-clique') return;
   const campoMsg = ev.data.campo;
-  if (campoMsg.startsWith('foto:')) { abrirCrop(campoMsg.slice(5)); return; }
-  const secaoId = { ficha: 'ficha', abertura: 'abertura', paraQuem: 'para-quem', citacao: 'citacao', comoFunciona: 'como-funciona', espaco: 'espaco', sobre: 'sobre', faq: 'faq', convite: 'convite' }[campoMsg.split('.')[0]];
+  // Clique SIMPLES numa foto só seleciona (v13): leva o painel à seção
+  // e ao campo da foto, sem abrir nada — antes ele abria o
+  // enquadramento na hora. O gesto de abrir é o clique duplo.
+  if (campoMsg.startsWith('foto:')) {
+    const slot = campoMsg.slice(5);
+    const secaoFoto = { hero: 'abertura', sobre: 'sobre', espaco1: 'espaco', espaco2: 'espaco', og: 'publicacao' }[slot];
+    if (secaoFoto) {
+      secaoAtual = secaoFoto; abaAtual = 'conteudo';
+      document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+      renderTrilho(); renderPainelLateral();
+      rolarPainelAte(document.querySelector(`[data-foto="${slot}"]`));
+      if (innerWidth <= 900) $('#painel').classList.add('aberto');
+      $('#painel-trilha').textContent = 'Selecionado na prévia: foto ' + slot + ' (clique duas vezes na foto: adicionar ou enquadrar)';
+    }
+    return;
+  }
+  const secaoId = { ficha: 'ficha', abertura: 'abertura', paraQuem: 'para-quem', citacao: 'citacao', comoFunciona: 'como-funciona', espaco: 'espaco', sobre: 'sobre', faq: 'faq', faqTitulo: 'faq', convite: 'convite', publicacao: 'publicacao' }[campoMsg.split('.')[0]];
   if (secaoId) {
     secaoAtual = secaoId; abaAtual = 'conteudo';
     document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
     renderTrilho(); renderPainelLateral();
-    const alvo = document.querySelector(`[data-campo="${campoMsg}"]`);
-    if (alvo) { alvo.scrollIntoView({ block: 'center' }); alvo.focus({ preventScroll: true }); }
+    rolarPainelAte(document.querySelector(`[data-campo="${campoMsg}"]`));
     if (innerWidth <= 900) $('#painel').classList.add('aberto');
     $('#painel-trilha').textContent = 'Selecionado na prévia: ' + campoMsg;
   }
 });
+
+// Selecionar na prévia NÃO arranca a rolagem (v13, relato do Jonas).
+// ANTES: a cada clique, o código chamava
+// alvo.scrollIntoView({block:'center'}) — o que rolava a JANELA
+// inteira do Studio (e o painel) até CENTRALIZAR o campo, e a página
+// "saltava" a cada seleção, fazendo ele perder o lugar na prévia.
+// AGORA: o painel só se move se o campo estiver fora da área visível
+// dele, e aí o mínimo necessário (block:'nearest', suave). A janela e
+// a prévia ficam onde estavam.
+function rolarPainelAte(alvo) {
+  if (!alvo) return;
+  const cont = $('#painel-corpo');
+  const r = alvo.getBoundingClientRect();
+  const cr = cont ? cont.getBoundingClientRect() : r;
+  if (r.height && (r.top < cr.top || r.bottom > cr.bottom)) {
+    alvo.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  if (alvo.focus) alvo.focus({ preventScroll: true });
+}
 document.addEventListener('keydown', ev => {
   if (!atual) return;
   const mod = ev.metaKey || ev.ctrlKey;
@@ -877,4 +1173,5 @@ $('#btn-config').addEventListener('click', () => {
 // ————————————————— Início —————————————————
 aplicarTema();
 semearSeVazio();
+sincronizarAjustesModelos();
 renderPainel();

@@ -118,3 +118,23 @@ export const CLIMAS = {
 };
 export const ALTURAS_FOTO = { baixa: '4/4.6', padrao: '4/4', alta: '4/3.4' };
 export const PUBLICOS = ['crianças', 'adolescentes', 'jovens', 'adultos', 'casais', 'público LGBT'];
+
+// Paradas nomeadas do tamanho do botão (fator sobre o padding e a fonte
+// do .btn gerado). O preset de todo modelo é 1 (Padrão); o fator vira
+// parâmetro nos Ajustes do modelo e, como opção especial, em Seus
+// ajustes (design.livre.botaoFator) — cascata da v13.
+export const PARADAS_BOTAO = [[0.9, 'Menor'], [1, 'Padrão'], [1.15, 'Maior']];
+
+// Galeria do modelo: as fotos de exemplo que acompanham o Studio
+// (assets/exemplo-*.svg, marcadas "FOTO DE EXEMPLO"). É UM conjunto só,
+// compartilhado pelos 8 modelos — não há conjuntos distintos por
+// modelo no projeto; a demonstração de cada modelo usa este conjunto.
+// Fonte da caixa "Adicionar foto" da prévia (clique duplo num bloco
+// vazio), ao lado do banco do Studio e do envio do aparelho.
+export const GALERIA_MODELO = [
+  { src: 'assets/exemplo-hero.svg', rotulo: 'Principal (exemplo)' },
+  { src: 'assets/exemplo-sobre.svg', rotulo: 'Seção (exemplo)' },
+  { src: 'assets/exemplo-espaco1.svg', rotulo: 'Espaço 1 (exemplo)' },
+  { src: 'assets/exemplo-espaco2.svg', rotulo: 'Espaço 2 (exemplo)' },
+  { src: 'assets/exemplo-og.svg', rotulo: 'Compartilhamento (exemplo)' }
+];

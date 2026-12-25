@@ -11,6 +11,12 @@
  *                     ESPELHADO no repositório do site (backup por site).
  *   tipo 'estado'   → lê o estado.json publicado de um repositório
  *                     (sincronização entre aparelhos do Jonas).
+ *   tipos 'ler-ajustes-modelos' / 'gravar-ajustes-modelos' (v13) →
+ *                     um documento próprio (ajustes-modelos.json) no
+ *                     repositório de documentos do Studio
+ *                     (studio-documentos): os ajustes de modelo do
+ *                     editor, sincronizados entre aparelhos pela
+ *                     mesma máquina de commit/leitura dos sites.
  *   tipo 'adaptar'  → IA OPCIONAL, só textos: pede uma sugestão de
  *                     adaptação à API configurada e devolve o texto.
  *                     Nunca publica, nunca muda layout.
@@ -77,6 +83,8 @@ function doPost(e) {
     if (!autorizado) return saida({ ok: false, erro: 'Não autorizado: faça login no Studio.' });
     if (d.tipo === 'publicar') return saida(publicar(d));
     if (d.tipo === 'estado') return saida(lerEstado(d));
+    if (d.tipo === 'ler-ajustes-modelos') return saida(lerAjustesModelos());
+    if (d.tipo === 'gravar-ajustes-modelos') return saida(gravarAjustesModelos(d));
     if (d.tipo === 'adaptar') return saida(adaptar(d));
     return saida({ ok: false, erro: 'Tipo desconhecido: ' + d.tipo });
   } catch (err) {
@@ -282,6 +290,38 @@ function lerEstado(d) {
   var arq = gh('get', caminho);
   var json = Utilities.newBlob(Utilities.base64Decode(arq.content)).getDataAsString();
   return { ok: true, estado: JSON.parse(json) };
+}
+
+// ————————————————— Documento de ajustes de modelo (v13) —————————————————
+// Um documento só, num repositório próprio do Studio na organização —
+// a mesma máquina (gh + commitArquivo) dos sites de cliente.
+var REPO_DOCS = 'studio-documentos';
+var ARQ_AJUSTES_MODELOS = 'ajustes-modelos.json';
+
+function lerAjustesModelos() {
+  try {
+    var arq = gh('get', '/repos/' + ORG + '/' + REPO_DOCS + '/contents/' + ARQ_AJUSTES_MODELOS);
+    var json = Utilities.newBlob(Utilities.base64Decode(arq.content)).getDataAsString();
+    return { ok: true, documento: JSON.parse(json) };
+  } catch (e) {
+    // Repositório/arquivo ainda inexistente = nenhum ajuste gravado.
+    return { ok: true, documento: null };
+  }
+}
+
+function gravarAjustesModelos(d) {
+  if (!d.documento) throw new Error('Falta o documento de ajustes de modelo.');
+  try { gh('get', '/repos/' + ORG + '/' + REPO_DOCS); }
+  catch (e) {
+    gh('post', '/orgs/' + ORG + '/repos', {
+      name: REPO_DOCS, private: false, auto_init: true,
+      description: 'Documentos do Studio — Sites para Psicólogos'
+    });
+    Utilities.sleep(1500);
+  }
+  commitArquivo(REPO_DOCS, ARQ_AJUSTES_MODELOS, JSON.stringify(d.documento, null, 2),
+    'Studio: ajustes de modelo atualizados');
+  return { ok: true };
 }
 
 // ————————————————— IA opcional (só textos) —————————————————

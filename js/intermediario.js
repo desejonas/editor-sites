@@ -75,6 +75,19 @@ export async function buscarEstadoPublicado(estado) {
   return post('estado', { repo: repoDoSite(estado) });
 }
 
+// Ajustes do modelo (v13): um documento próprio no repositório de
+// documentos do Studio, pela mesma máquina de commit/leitura dos
+// sites. Ler devolve { documento } ou { documento: null } quando ele
+// ainda não existe. Se a implantação do intermediário for anterior a
+// estes tipos, a chamada volta erro — quem chama trata como "só
+// local" e nada quebra.
+export async function buscarAjustesModelos() {
+  return post('ler-ajustes-modelos', {});
+}
+export async function gravarAjustesModelos(documento) {
+  return post('gravar-ajustes-modelos', { documento });
+}
+
 // IA opcional, SÓ textos: pede uma sugestão de adaptação ao intermediário
 // (a chave da IA mora lá). Devolve o texto sugerido; quem decide é o Jonas.
 export async function adaptarTextoIA(texto, instrucao) {

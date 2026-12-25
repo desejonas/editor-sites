@@ -12,10 +12,24 @@ const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const nl2br = s => esc(s).replace(/\n/g, '<br>');
 const paras = s => String(s ?? '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
 
+const MENSAGEM_WHATS_PADRAO = 'Olá! Vim pelo seu site e gostaria de saber mais sobre a psicoterapia.';
+const CREDITO_PADRAO = 'Site criado por Sites para Psicólogos';
+
 function linkWhats(estado, mensagem) {
   const num = String(estado.ficha.whatsapp || '').replace(/\D/g, '');
-  const txt = mensagem || 'Olá! Vim pelo seu site e gostaria de saber mais sobre a psicoterapia.';
+  const txt = mensagem || (estado.publicacao && estado.publicacao.mensagemWhats) || MENSAGEM_WHATS_PADRAO;
   return 'https://wa.me/' + num + '?text=' + encodeURIComponent(txt);
+}
+
+// Crédito do rodapé: o texto vem do estado (publicacao.creditoTexto);
+// enquanto ele contém o nome do serviço, esse trecho continua sendo o
+// link para sites.jonasaraujo.com — o comportamento de hoje. Texto
+// editado sem o nome sai como texto puro.
+function creditoHTML(estado) {
+  const texto = (estado.publicacao && estado.publicacao.creditoTexto) || CREDITO_PADRAO;
+  const marca = 'Sites para Psicólogos';
+  if (!texto.includes(marca)) return esc(texto);
+  return texto.split(marca).map(t => esc(t)).join('<a href="https://sites.jonasaraujo.com" target="_blank" rel="noopener">Sites para Psicólogos</a>');
 }
 
 function fotoHTML(slot, foto, classeMasc, edAttr) {
@@ -29,7 +43,15 @@ function fotoHTML(slot, foto, classeMasc, edAttr) {
 
 export function gerarSiteHTML(estado, opcoes = {}) {
   const editor = !!opcoes.editor;
-  const M = modeloPorId(estado.modelo);
+  // Cascata de parâmetros (v13): preset do modelo → AJUSTES DO MODELO
+  // (opcoes.ajustesModelos[id], a camada editável do Studio) → Design
+  // do site (design.*) → Seus ajustes (design.livre.*). O preset puro
+  // continua valendo para quem nunca abriu os Ajustes do modelo — e a
+  // CLI de teste, que não recebe ajustes, gera o preset puro.
+  const M = { ...modeloPorId(estado.modelo) };
+  const ajM = (opcoes.ajustesModelos && opcoes.ajustesModelos[M.id]) || {};
+  ['papel', 'tinta', 'suave', 'linha', 'destaque', 'cartao', 'cantos'].forEach(k => { if (ajM[k]) M[k] = ajM[k]; });
+  if (ajM.formaFoto) M.fotoHero = ajM.formaFoto;
   const d = estado.design;
   const livre = d.livre || {};
   const papel = livre.papel || M.papel;
@@ -53,7 +75,10 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   const precoFator = d.precoFator != null ? d.precoFator : (d.precoDestaque === false ? 0.85 : 1);
   const citFator = d.citacaoTamanho != null ? d.citacaoTamanho : (estado.citacao.tamanho || 1);
   const nome = f.nomeProfissional || f.nomeCompleto;
-  const profissao = f.genero === 'o' ? 'Psicólogo clínico' : 'Psicóloga clínica';
+  const profissao = f.profissao || (f.genero === 'o' ? 'Psicólogo clínico' : 'Psicóloga clínica');
+  // Tamanho do botão: fator do modelo (Ajustes do modelo; preset = 1),
+  // com a opção especial de Seus ajustes por cima, só deste site.
+  const botaoFator = livre.botaoFator != null ? livre.botaoFator : (ajM.botaoFator != null ? ajM.botaoFator : 1);
   const tituloAba = estado.publicacao.tituloAba || `${f.genero === 'o' ? 'Psicólogo' : 'Psicóloga'} | ${nome}`;
   const temEspaco = f.modalidade !== 'online';
   const ed = campo => editor ? ` data-ed="${campo}"` : '';
@@ -62,7 +87,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   const secoes = {
     'para-quem': () => `
   <section id="para-quem">
-    <h2 class="revelar"${ed('paraQuem.tituloSecao')}>Para quem é</h2>
+    <h2 class="revelar"${ed('paraQuem.tituloSecao')}>${esc(estado.paraQuem.tituloSecao || 'Para quem é')}</h2>
     ${estado.paraQuem.intro ? `<p class="intro revelar a1"${ed('paraQuem.intro')}>${nl2br(estado.paraQuem.intro)}</p>` : ''}
     <div class="grade ${estado.paraQuem.disposicao === 'lista' ? 'grade-lista' : ''}">
       ${estado.paraQuem.cartoes.map((c, i) => `
@@ -82,7 +107,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   </section>` : '',
     'como-funciona': () => `
   <section id="como-funciona">
-    <h2 class="revelar">Como funciona</h2>
+    <h2 class="revelar"${ed('comoFunciona.tituloSecao')}>${esc(estado.comoFunciona.tituloSecao || 'Como funciona')}</h2>
     <div class="colunas quadro">
       ${fotoHTML('sobre', estado.fotos.sobre, 'foto-lado', ed('foto:sobre'))}
       <div class="miolo grade grade-1">
@@ -114,7 +139,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   </section>`,
     'faq': () => `
   <section id="faq">
-    <h2 class="revelar">Perguntas frequentes</h2>
+    <h2 class="revelar"${ed('faqTitulo')}>${esc(estado.faqTitulo || 'Perguntas frequentes')}</h2>
     ${estado.faq.map((item, i) => `
     <div class="faq-item revelar ${i % 3 === 1 ? 'a1' : i % 3 === 2 ? 'a2' : ''}">
       <button class="faq-q" aria-expanded="false"><span${ed('faq.' + i + '.p')}>${esc(item.p)}</span><span class="faq-icone" aria-hidden="true">+</span></button>
@@ -174,12 +199,13 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
   .foto-hero{border-radius:var(--raio-foto); aspect-ratio:${alturaFoto.replace('/', ' / ')}}
   .foto-ph{display:flex; align-items:center; justify-content:center; background:var(--cartao); color:var(--suave)}
   .foto-ph svg{width:56%; height:auto}
-  .preco-linha{margin-top:1.4rem; display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; align-items:center}
+  .preco-linha{margin-top:1.4rem; display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; align-items:baseline}
   .preco-valor{font-family:${par.fonteTitulo}; font-weight:800; font-size:calc(1.45rem * ${precoFator}); line-height:1}
   .preco-valor small{font-weight:600; font-size:.95rem; color:var(--suave)}
   .preco-dur{color:var(--suave); font-size:.95rem}
   .pacotes{width:100%; color:var(--suave); font-size:.95rem}
-  .btn{display:inline-block; padding:.9rem 1.55rem; border-radius:999px; text-decoration:none; font-weight:700; background:var(--destaque); color:var(--papel); border:1.5px solid var(--destaque); cursor:pointer}
+  .hero-acao{margin-top:1.1rem}
+  .btn{display:inline-block; padding:calc(.9rem * ${botaoFator}) calc(1.55rem * ${botaoFator}); font-size:calc(1em * ${botaoFator}); border-radius:999px; text-decoration:none; font-weight:700; background:var(--destaque); color:var(--papel); border:1.5px solid var(--destaque); cursor:pointer}
   .btn:hover{background:var(--tinta); border-color:var(--tinta)}
   .fixo{position:fixed; right:max(2rem, calc((100vw - 1320px)/2 + 2rem)); bottom:1rem; background:var(--tinta); color:var(--papel); z-index:20; box-shadow:0 8px 24px rgba(0,0,0,.25)}
   section{padding:calc(3.6rem * var(--resp)) 0; border-top:1px solid var(--linha)}
@@ -232,7 +258,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
     .hero{padding:2.2rem 0}
     .hero-grade{display:flex; flex-direction:column; gap:1.05rem; align-items:stretch}
     .hero-grade>.foto-hero{order:2; width:100%}
-    .hero .quem{order:3}.hero .publicos{order:4}.hero .para{order:5}.hero .preco-linha{order:6}
+    .hero .quem{order:3}.hero .publicos{order:4}.hero .para{order:5}.hero .preco-linha{order:6}.hero .hero-acao{order:7}
     .colunas{grid-template-columns:1fr; gap:1.4rem}
     .colunas .foto-lado{aspect-ratio:4/3.4}
     .espaco-fotos{grid-template-columns:1fr}
@@ -258,12 +284,14 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
       <h1 class="revelar"${ed('abertura.titulo')}>${nl2br(estado.abertura.titulo)}</h1>
       <p class="quem revelar a1"><strong${ed('ficha.nomeCompleto')}>${esc(nome)}</strong> · ${profissao} · CRP ${esc(f.crp)}</p>
       <p class="publicos revelar a2"${ed('abertura.abordagem')}>${esc(estado.abertura.abordagem)}</p>
-      <p class="para revelar a2">Para: <strong${ed('abertura.publicos')}>${esc(estado.abertura.publicos.join(', '))}</strong>.</p>
+      <p class="para revelar a2">Para <strong${ed('abertura.publicos')}>${esc([...(estado.abertura.publicos || []), ...(estado.abertura.publicosLivres || [])].join(', '))}</strong>.</p>
       <div class="preco-linha revelar a3">
         <span class="preco-valor">R$ ${esc(estado.abertura.valor)} <small>/ sessão</small></span>
         <span class="preco-dur">Sessões de ${estado.abertura.duracao} minutos</span>
-        <a class="btn" href="${linkWhats(estado)}" target="_blank" rel="noopener"${ed('abertura.botaoHero')}>${esc(estado.abertura.botaoHero)}</a>
         ${estado.abertura.pacotes ? `<span class="pacotes"${ed('abertura.pacotes')}>${esc(estado.abertura.pacotes)}</span>` : ''}
+      </div>
+      <div class="hero-acao revelar a3">
+        <a class="btn" href="${linkWhats(estado)}" target="_blank" rel="noopener"${ed('abertura.botaoHero')}>${esc(estado.abertura.botaoHero)}</a>
       </div>
     </div>
   </div>
@@ -277,16 +305,16 @@ ${meio}
     </div>
   </section>
 </main>
-<a class="btn fixo" href="${linkWhats(estado)}" target="_blank" rel="noopener">WhatsApp</a>
+<a class="btn fixo" href="${linkWhats(estado)}" target="_blank" rel="noopener"${ed('publicacao.botaoFlutuante')}>${esc(estado.publicacao.botaoFlutuante || 'WhatsApp')}</a>
 <footer>
   <div class="wrap">
     <p class="f-nome"><strong>${esc(nome)}</strong></p>
     <p>${profissao} · CRP ${esc(f.crp)}</p>
     <p>Psicoterapia ${f.modalidade === 'online' ? 'on-line' : f.modalidade === 'presencial' ? 'presencial' : 'on-line e presencial'}</p>
     ${f.endereco ? `<p>Atendimento presencial: ${esc(f.endereco)}</p>` : ''}
-    ${f.modalidade !== 'presencial' ? '<p>On-line para todo o Brasil</p>' : ''}
+    ${f.modalidade !== 'presencial' ? `<p${ed('publicacao.linhaOnline')}>${esc(estado.publicacao.linhaOnline || 'On-line para todo o Brasil')}</p>` : ''}
     ${f.email ? `<p>${esc(f.email)}</p>` : ''}
-    ${estado.publicacao.credito ? '<p class="credito">Site criado por <a href="https://sites.jonasaraujo.com" target="_blank" rel="noopener">Sites para Psicólogos</a></p>' : ''}
+    ${estado.publicacao.credito ? `<p class="credito">${creditoHTML(estado)}</p>` : ''}
   </div>
 </footer>
 ${d.animacao ? `<script>
@@ -313,7 +341,20 @@ document.addEventListener('click',function(e){
   if(alvo){alvo.classList.add('ed-sel');parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');}
   e.preventDefault();
 },true);
-</script><style>[data-ed]{cursor:pointer}[data-ed]:hover{outline:2px dashed #b4552d;outline-offset:2px}.ed-sel{outline:2px solid #b4552d !important;outline-offset:2px}</style>` : ''}
+/* Clique duplo SÓ em bloco de foto: vazio → adicionar foto; com foto →
+   enquadrar. Texto não entra aqui (o clique duplo de texto é outro). */
+document.addEventListener('dblclick',function(e){
+  var alvo=e.target.closest('[data-ed]');
+  if(alvo && alvo.getAttribute('data-ed').indexOf('foto:')===0){
+    parent.postMessage({tipo:'ed-duplo-foto',campo:alvo.getAttribute('data-ed'),vazio:alvo.classList.contains('foto-ph')},'*');
+    e.preventDefault();
+  }
+},true);
+</script><style>[data-ed]{cursor:pointer}[data-ed]:hover{outline:2px dashed #b4552d;outline-offset:2px}.ed-sel{outline:2px solid #b4552d !important;outline-offset:2px}
+/* Bloco de foto VAZIO na prévia: sinaliza que está vazio e é clicável
+   (affordance) — só na prévia; o site publicado não muda. */
+[data-ed].foto-ph{position:relative;cursor:pointer}
+[data-ed].foto-ph::after{content:'Sem foto · clique duas vezes para adicionar';position:absolute;left:50%;bottom:.6rem;transform:translateX(-50%);white-space:nowrap;font-size:.78rem;font-weight:600;color:var(--suave);background:var(--papel);border:1px solid var(--linha);border-radius:999px;padding:.3rem .7rem}</style>` : ''}
 </body>
 </html>`;
 }

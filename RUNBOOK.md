@@ -57,6 +57,16 @@ foi aposentado em 2026-12-25.)
 > O token do GitHub e a chave de IA moram **só** nas Propriedades do
 > Script — nunca no código do editor, nunca no navegador, nunca em chat.
 
+**Atualizar o código do intermediário** (quando o `.gs` mudar): colar o
+conteúdo novo no projeto e publicar uma **nova versão da implantação**
+(Implantar → Gerenciar implantações → editar → Versão: "Nova versão").
+A URL `/exec` não muda. Sem nova versão, o código novo não entra no
+ar. A rodada v13 do editor (2026-12-25) acrescentou os tipos
+`ler-ajustes-modelos`/`gravar-ajustes-modelos` (documento de ajustes
+de modelo no repositório `studio-documentos`): enquanto a nova versão
+não for publicada, os Ajustes do modelo funcionam só localmente em
+cada aparelho — sem erro, só sem sincronizar.
+
 ### 2.1 Login do Studio (senha única, qualquer aparelho)
 
 Com o intermediário implantado, a entrada do Studio vira login de

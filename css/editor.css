@@ -151,10 +151,20 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .crop-palco{position:relative; overflow:hidden; border-radius:14px; background:#000; aspect-ratio:4/3.2; touch-action:none; cursor:grab}
 .crop-palco:active{cursor:grabbing}
 .crop-palco img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none}
-.crop-grade{position:absolute; inset:0; pointer-events:none; background:
+/* Guias do enquadramento (v13): os terços e as guias de centro só
+   aparecem ENQUANTO arrasta — somem ao soltar. A guia de centro de um
+   eixo ACENDE (mais forte e grossa) quando o ímã prende o foco nele. */
+.crop-grade{position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .15s; background:
   linear-gradient(to right, transparent 33.3%, rgba(255,255,255,.35) 33.3%, rgba(255,255,255,.35) calc(33.3% + 1px), transparent calc(33.3% + 1px), transparent 66.6%, rgba(255,255,255,.35) 66.6%, rgba(255,255,255,.35) calc(66.6% + 1px), transparent calc(66.6% + 1px)),
   linear-gradient(to bottom, transparent 33.3%, rgba(255,255,255,.35) 33.3%, rgba(255,255,255,.35) calc(33.3% + 1px), transparent calc(33.3% + 1px), transparent 66.6%, rgba(255,255,255,.35) 66.6%, rgba(255,255,255,.35) calc(66.6% + 1px), transparent calc(66.6% + 1px));
   box-shadow:inset 0 0 0 2px var(--destaque)}
+.crop-palco.arrastando .crop-grade{opacity:1}
+.crop-centro{position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .15s}
+.crop-palco.arrastando .crop-centro{opacity:1}
+.crop-centro .guia-v{position:absolute; top:0; bottom:0; left:50%; width:1px; margin-left:-.5px; background:var(--destaque); opacity:.45}
+.crop-centro .guia-h{position:absolute; left:0; right:0; top:50%; height:1px; margin-top:-.5px; background:var(--destaque); opacity:.45}
+.crop-centro .guia-v.acesa{width:2px; margin-left:-1px; opacity:1}
+.crop-centro .guia-h.acesa{height:2px; margin-top:-1px; opacity:1}
 .crop-controles{display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin:1rem 0}
 .crop-controles label{display:flex; align-items:center; gap:.5rem; font-size:.88rem; color:var(--suave)}
 .crop-controles input[type="range"]{width:150px}
@@ -162,6 +172,16 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .crop-aparelho button{padding:.25rem .75rem; font-size:.82rem; min-height:44px; display:inline-flex; align-items:center}
 .crop-aparelho button.ativo{background:var(--destaque); color:#fff}
 .crop-caixa footer{display:flex; justify-content:flex-end; gap:.5rem}
+
+/* ——— Públicos livres e caixa de adicionar foto (v13) ——— */
+.pub-etiqueta{display:inline-flex; align-items:center; gap:.25rem; background:var(--superficie2); border:1px solid var(--linha); border-radius:999px; padding:.25rem .25rem .25rem .75rem; font-size:.85rem}
+.pub-etiqueta button{border:0; background:transparent; color:var(--suave); cursor:pointer; font-size:.8rem; line-height:1; min-width:1.5rem; min-height:1.5rem; border-radius:999px}
+.pub-etiqueta button:hover{color:var(--tinta); background:var(--superficie)}
+.foto-grade{display:grid; grid-template-columns:repeat(auto-fill,minmax(6rem,1fr)); gap:.5rem; margin:.5rem 0 1rem}
+.foto-opcao{background:var(--superficie2); border:1px solid var(--linha); border-radius:12px; padding:.25rem; cursor:pointer; display:flex; flex-direction:column; gap:.25rem; align-items:stretch; font:inherit}
+.foto-opcao img{width:100%; height:4rem; object-fit:cover; border-radius:.5rem; display:block; background:#000}
+.foto-opcao span{font-size:.72rem; color:var(--suave); text-align:center}
+.foto-opcao:hover{border-color:var(--destaque)}
 
 /* ——— Modal e toast ——— */
 #modal{position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:70; display:flex; align-items:center; justify-content:center; padding:1rem}

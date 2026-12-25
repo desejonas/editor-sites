@@ -16,16 +16,17 @@ export function estadoNovo(modeloId = 1) {
     id: 'site-' + Date.now().toString(36),
     modelo: modeloId,
     ficha: {
-      nomeCompleto: '', nomeProfissional: '', crp: '', genero: 'a',
+      nomeCompleto: '', nomeProfissional: '', crp: '', genero: 'a', profissao: '',
       whatsapp: '', email: '', modalidade: 'ambos',
       cidade: '', endereco: '', dominio: '', pacote: 'so-pagina'
     },
     abertura: {
-      rotulo: '', titulo: '', abordagem: '', publicos: ['adultos'],
+      rotulo: '', titulo: '', abordagem: '', publicos: ['adultos'], publicosLivres: [],
       valor: '', duracao: 50, pacotes: '',
       botaoHero: 'Fale comigo'
     },
     paraQuem: {
+      tituloSecao: 'Para quem é',
       intro: '',
       cartoes: [
         { frase: '', titulo: '', texto: '' },
@@ -36,6 +37,7 @@ export function estadoNovo(modeloId = 1) {
     },
     citacao: { frase: '', autoria: '' },
     comoFunciona: {
+      tituloSecao: 'Como funciona',
       passos: [
         { titulo: '', texto: '' },
         { titulo: '', texto: '' },
@@ -46,6 +48,7 @@ export function estadoNovo(modeloId = 1) {
     espaco: { titulo: 'O espaço', texto: '', enderecoLinha: '' },
     sobre: { titulo: 'Sobre', texto: '' },
     faq: [],
+    faqTitulo: 'Perguntas frequentes',
     convite: { titulo: 'Um convite à conversa', texto: '', botaoFinal: 'Agendar uma primeira conversa' },
     fotos: {
       hero: fotoVazia(), sobre: fotoVazia(),
@@ -69,6 +72,7 @@ export function estadoNovo(modeloId = 1) {
         parTipografico: null,         // id de outro modelo = empresta o par dele
         cantos: null,                 // 'curvado' | 'reto'
         formaFoto: null,              // 'arco' | 'circular' | 'reta' | 'arredondada'
+        botaoFator: null,             // opção especial (v13): fator livre do tamanho do botão, só deste site; null = o do modelo
         alcance: 'site'               // 'site' | 'modelo' | 'todos' (alcance pretendido)
       }
     },
@@ -77,7 +81,11 @@ export function estadoNovo(modeloId = 1) {
     },
     publicacao: {
       tituloAba: '', descricao: '', endereco: '',
-      adsId: '', adsRotulo: '', credito: true
+      adsId: '', adsRotulo: '', credito: true,
+      creditoTexto: 'Site criado por Sites para Psicólogos',
+      mensagemWhats: 'Olá! Vim pelo seu site e gostaria de saber mais sobre a psicoterapia.',
+      botaoFlutuante: 'WhatsApp',
+      linhaOnline: 'On-line para todo o Brasil'
     },
     aprovacao: { status: 'aguardando', codigo: '' },   // aguardando | aprovado | alteracoes
     saude: { dominioConectado: false, https: false, ultimaPublicacao: null },
@@ -92,7 +100,7 @@ export function estadoDemoBeatriz() {
   const e = estadoNovo(3);
   e.id = 'demo-beatriz-lemos';
   e.ficha = {
-    nomeCompleto: 'Beatriz Lemos', nomeProfissional: '', crp: '02/00000', genero: 'a',
+    nomeCompleto: 'Beatriz Lemos', nomeProfissional: '', crp: '02/00000', genero: 'a', profissao: '',
     whatsapp: '5500000000000', email: 'contato@exemplo.com.br', modalidade: 'ambos',
     cidade: 'Recife', endereco: 'Boa Viagem, Recife', dominio: 'beatrizlemos.com.br',
     pacote: 'pagina-ads'
@@ -101,12 +109,13 @@ export function estadoDemoBeatriz() {
     rotulo: 'Psicoterapia em Recife · On-line e presencial',
     titulo: 'Um espaço para cuidar de você, no seu tempo.',
     abordagem: 'Psicoterapia com orientação psicanalítica.',
-    publicos: ['adultos'],
+    publicos: ['adultos'], publicosLivres: [],
     valor: '180', duracao: 50,
     pacotes: 'Pacotes de 5 e 10 sessões com condições especiais.',
     botaoHero: 'Conversar no WhatsApp'
   };
   e.paraQuem = {
+    tituloSecao: 'Para quem é',
     intro: 'Atendimento para adultos que buscam um lugar de escuta, sem pressa e sem fórmulas prontas.',
     cartoes: [
       { frase: 'Nem tudo precisa ser resolvido hoje.', titulo: 'Ansiedade e angústia', texto: 'Crises de ansiedade, insônia, uma inquietação que não se explica. O trabalho busca escutar o que o sintoma está tentando dizer.' },
@@ -117,6 +126,7 @@ export function estadoDemoBeatriz() {
   };
   e.citacao = { frase: 'Escutar é dar tempo\nao que ainda não tem palavras.', autoria: 'Beatriz Lemos' };
   e.comoFunciona = {
+    tituloSecao: 'Como funciona',
     passos: [
       { titulo: 'A primeira conversa', texto: 'Uma conversa sobre o que te traz: o que você procura e o que espera do processo. Combinamos horários, frequência e os detalhes práticos.' },
       { titulo: 'As sessões', texto: 'Sessões de 50 minutos, em geral uma vez por semana — a frequência é combinada caso a caso. Você fala livremente, no seu tempo.' },
@@ -146,7 +156,11 @@ export function estadoDemoBeatriz() {
   e.publicacao = {
     tituloAba: '',
     descricao: 'Psicoterapia com orientação psicanalítica para adultos, presencial em Recife e on-line. Sessões de 50 minutos.',
-    endereco: 'beatrizlemos.com.br', adsId: '', adsRotulo: '', credito: true
+    endereco: 'beatrizlemos.com.br', adsId: '', adsRotulo: '', credito: true,
+    creditoTexto: 'Site criado por Sites para Psicólogos',
+    mensagemWhats: 'Olá! Vim pelo seu site e gostaria de saber mais sobre a psicoterapia.',
+    botaoFlutuante: 'WhatsApp',
+    linhaOnline: 'On-line para todo o Brasil'
   };
   e.aprovacao.codigo = 'beatrizlemos';
   return e;
