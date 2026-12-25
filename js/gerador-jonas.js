@@ -165,15 +165,26 @@ export function cabecalhoFotoHTML(globais, estado, editor) {
 // ————————————————— Head —————————————————
 function scriptsHead(estado) {
   const v = estado.cabeca.varianteScripts || 'completa';
+  // 'nenhum': as páginas do serviço (sites.jonasaraujo.com) não têm
+  // os scripts de tema/topo do jonasaraujo.com — os delas vivem no
+  // próprio corpo preservado (v17).
+  if (v === 'nenhum') return '';
   if (v === 'lente') return SCRIPT_FUNDO_LENTE + '\n  ' + SCRIPT_TOPO_SIMPLES;
   if (v === 'simples') return SCRIPT_TEMA + '\n  ' + SCRIPT_TOPO_SIMPLES;
   return SCRIPT_TEMA + '\n  ' + SCRIPT_TOPO;
 }
 
-function headPadraoHTML(estado, editor) {
+function headPadraoHTML(estado, editor, assetsAoVivo) {
   const c = estado.cabeca, p = prefixoPagina(estado);
   const ogTitulo = c.ogTitulo || c.tituloAba;
-  return `<head>${editor ? `\n  <base href="${basePrevia(estado)}">` : ''}
+  // Prévia fiel (v17): os nomes dos pacotes em assets/ levam um hash
+  // que MUDA a cada republicação do site — os guardados no estado
+  // envelhecem e a prévia ficava sem CSS nenhum (Música, Escrita e
+  // Links na auditoria de 2026-12-25). Com editor:true, o app lê os
+  // assets da página NO AR e os passa aqui (opcoes.assetsHTML); a
+  // publicação segue com os do estado, intocada.
+  const assets = editor && assetsAoVivo ? assetsAoVivo : c.assetsHTML;
+  return `<head>${editor ? `\n  <base href="${basePrevia(estado)}">${shimURLPrevia()}` : ''}
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>${esc(c.tituloAba)}</title>
@@ -191,7 +202,7 @@ function headPadraoHTML(estado, editor) {
   <link rel="icon" sizes="192x192" href="${p}favicon-wix-192.jpg" type="image/jpeg" />
   <link rel="shortcut icon" sizes="32x32" href="${p}favicon-wix-32.jpg" type="image/jpeg" />
   <link rel="apple-touch-icon" sizes="180x180" href="${p}favicon-wix-180.jpg" type="image/jpeg" />
-  ${scriptsHead(estado)}${c.headExtraHTML ? '\n  ' + c.headExtraHTML : ''}${c.assetsHTML ? '\n  ' + c.assetsHTML : ''}
+  ${scriptsHead(estado)}${c.headExtraHTML ? '\n  ' + c.headExtraHTML : ''}${assets ? '\n  ' + assets : ''}
 </head>`;
 }
 
@@ -269,7 +280,12 @@ function blocoFotosHTML(b, i, editor) {
   </section>`;
   }
   if (b.tipo === 'hero') {
-    return fotos.map(f => figureFoto(f, b.grupo, ed)).join('\n  ');
+    // No ar, a foto de abertura leva a classe foto-item--hero (é
+    // dela a altura da dobra); a migração não a capturou no estado
+    // (classeFigura veio vazia). A PRÉVIA a repõe (v17) — a
+    // publicação segue como migrada, divergência registrada no
+    // Inventário junto da classe do <main>.
+    return fotos.map(f => figureFoto(editor ? { ...f, classeFigura: ((f.classeFigura || '') + ' foto-item--hero').trim() } : f, b.grupo, ed)).join('\n  ');
   }
   if (b.tipo === 'citacaoFoto') {
     return `<figure class="${esc(b.classe)}"${ed}>
@@ -606,6 +622,25 @@ ${(e.conteudo.adsHTML || '').replace(/\{\{ADS_ID\}\}/g, esc(e.conteudo.protegido
 </head>`;
 }
 
+// Classe do <main> por formato, como nas páginas no ar: o CSS do
+// site chaveia nela (.foto dá o respiro sob o cabeçalho fixo,
+// .frente a tipografia das frentes, .links a coluna, .wrap a
+// largura da campanha, .lente o palco). A geração de PUBLICAÇÃO
+// emite <main> sem classe desde a migração — divergência herdada,
+// registrada no Inventário; republicar as páginas dele segue
+// desligado por desenho. A PRÉVIA (editor:true) aplica a classe
+// para ser fiel ao ar (v17: sem ela, o título das galerias nascia
+// sob o cabeçalho e a campanha estourava a largura).
+const CLASSE_MAIN_PREVIA = {
+  'galeria': 'foto',
+  'linha-do-tempo': 'foto frente',
+  'dois-atos': 'foto frente',
+  'triptico': 'foto frente',
+  'capitulos': 'foto frente',
+  'botoes': 'links',
+  'preservada': 'lente'
+};
+
 // ————————————————— Montagem —————————————————
 const RENDER_CORPO = {
   'galeria': (e, g, ed) => corpoGaleria(e, ed),
@@ -653,7 +688,7 @@ ${selo}
 <html lang="pt-BR">
 ${headCampanhaHTML(estado, editor)}
 <body>
-<main>
+<main${editor ? ' class="wrap"' : ''}>
   ${corpoCampanha(estado, editor)}
 </main>
 <a class="btn fixo" href="${esc(linkWhatsCampanha(c))}" target="_blank" rel="noopener">${esc(c.botaoFixo)}</a>
@@ -678,10 +713,10 @@ ${scripts}${editor ? ponteEditor() : ''}
   return `<!doctype html>
 ${selo}
 <html lang="pt-BR">
-${headPadraoHTML(estado, editor)}
+${headPadraoHTML(estado, editor, opcoes.assetsHTML)}
 <body>
   ${cabecalho}
-  <main>
+  <main${editor && CLASSE_MAIN_PREVIA[formato] ? ` class="${CLASSE_MAIN_PREVIA[formato]}"` : ''}>
   ${corpo}
   </main>
   ${usaG && formato !== 'inicio' ? rodapeGlobalHTML(globais, estado, { editor }) : ''}${editor ? ponteEditor() : ''}
@@ -689,9 +724,53 @@ ${headPadraoHTML(estado, editor)}
 </html>`;
 }
 
+// Shim da prévia (v17): dentro do iframe srcdoc, location.href vale
+// 'about:srcdoc' — e o nav.js do site faz new URL(x, location.href),
+// que lança TypeError e MATA o script (auditoria de 2026-12-25: o
+// erro aparecia em todas as páginas com nav.js; a prévia perdia o
+// comportamento da navegação e ajustes de layout das galerias).
+// O shim troca a base inválida pela base real (a tag <base> acima).
+// Só existe na prévia — nunca no publicado.
+function shimURLPrevia() {
+  return `<script>
+(function () {
+  var Nativa = window.URL;
+  if (!Nativa) return;
+  function URLPrevia(url, base) {
+    if (base !== undefined) {
+      try { return new Nativa(url, base); }
+      catch (e) { return new Nativa(url, document.baseURI); }
+    }
+    return new Nativa(url);
+  }
+  URLPrevia.prototype = Nativa.prototype;
+  ['createObjectURL', 'revokeObjectURL', 'canParse', 'parse'].forEach(function (k) {
+    if (typeof Nativa[k] === 'function') URLPrevia[k] = Nativa[k].bind(Nativa);
+  });
+  window.URL = URLPrevia;
+})();
+</script>`;
+}
+
 function ponteEditor() {
   return `<script>
 /* Ponte do editor (só na prévia — NUNCA no publicado): cliques viram mensagens. */
+/* Proporção natural das fotos da galeria (v17): no site no ar, a
+   foto grande e as miniaturas de cada bloco "galeria" carregam
+   --r com a proporção natural da foto; a migração não capturou
+   esse valor para esse tipo de bloco (nos blocos "grade" ele veio).
+   Sem --r, a prévia esticava a foto grande. A ponte preenche --r
+   com a proporção natural da imagem ao carregar — o mesmo número
+   que o ar traz no HTML. Só na prévia, só onde --r falta. */
+function edRazaoNatural(img){
+  var f = img.closest('figure.foto-item, .galeria__mini');
+  if(!f || f.style.getPropertyValue('--r')) return;
+  if(img.naturalWidth && img.naturalHeight) f.style.setProperty('--r', String(Math.round(img.naturalWidth / img.naturalHeight * 1000) / 1000));
+}
+document.querySelectorAll('section.galeria figure.foto-item img, section.galeria .galeria__mini img').forEach(function(img){
+  if(img.complete) edRazaoNatural(img);
+  else img.addEventListener('load', function(){ edRazaoNatural(img); });
+});
 document.addEventListener('click',function(e){
   var alvo=e.target.closest('[data-ed]');
   document.querySelectorAll('.ed-sel').forEach(function(el){el.classList.remove('ed-sel')});

@@ -178,7 +178,7 @@ export async function apagarRepoSite(estado) {
 //   nao-confirmado → sem sessão, sem rede, ou a implantação é tão
 //                    antiga que nem o ping existe — nada quebra; o
 //                    Studio só não pode afirmar a versão.
-export const VERSAO_INTERMEDIARIO_ESPERADA = 4;
+export const VERSAO_INTERMEDIARIO_ESPERADA = 5;
 
 export async function pingIntermediario() {
   const ses = lerSessao();
@@ -204,7 +204,23 @@ export async function pingIntermediario() {
   };
 }
 
+// Rascunhos sincronizados (v17): um documento com os rascunhos de
+// todos os sites de cliente, para o Mac e o iPhone verem o MESMO
+// rascunho (antes cada aparelho tinha o seu e as datas divergiam).
+// Implantação antiga do intermediário não conhece os tipos: a
+// chamada volta erro e o Studio segue só com o aparelho.
+export async function buscarRascunhos() {
+  return post('ler-rascunhos', {});
+}
+export async function gravarRascunhos(documento) {
+  return post('gravar-rascunhos', { documento });
+}
+
 export function repoDoSite(estado) {
+  // Um repositório gravado no estado manda na derivação pelo
+  // domínio: o da Raiza é 'raiza-cardoso', mas o domínio dela
+  // (raizacardoso.com.br) derivaria 'raizacardoso' — errado (v17).
+  if (estado.publicacao && estado.publicacao.repo) return estado.publicacao.repo;
   const base = (estado.ficha.dominio || estado.id || 'site')
     .replace(/^https?:\/\//, '').replace(/\/.*$/, '')
     .replace(/\.com\.br$|\.com$|\.br$/, '').replace(/[^a-z0-9-]/gi, '-').toLowerCase();

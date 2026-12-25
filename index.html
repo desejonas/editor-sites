@@ -66,12 +66,21 @@
     <span id="faixa-texto"></span>
   </div>
 
+  <div class="faixa-sessao" id="faixa-sessao" hidden>
+    <span><strong>Sem sessão neste aparelho</strong> — entrar para publicar e sincronizar.</span>
+    <button class="btn-laranja" id="btn-entrar-sessao" type="button">Entrar</button>
+  </div>
+
   <h2 class="titulo-secao">Sites de cliente</h2>
   <div id="lista-sites" class="lista-sites"></div>
 
-  <h2 class="titulo-secao">Minhas páginas — jonasaraujo.com</h2>
-  <p class="sub" style="margin:-.5rem 0 1rem">As suas páginas, migradas do site no ar como cópias editáveis. Editar aqui não muda nada no ar — publicar uma página sua é ato separado, só com a sua ordem.</p>
-  <div id="lista-jonas" class="lista-sites"></div>
+  <h2 class="titulo-secao">Minhas páginas</h2>
+  <p class="sub" style="margin:-.5rem 0 1rem">As suas páginas, migradas dos sites no ar como cópias editáveis, em grupos. Editar aqui não muda nada no ar — publicar uma página sua é ato separado, só com a sua ordem.</p>
+  <div id="lista-jonas"></div>
+
+  <h2 class="titulo-secao">Modelos — Sites para Psicólogos</h2>
+  <p class="sub" style="margin:-.5rem 0 1rem">Os 8 modelos do serviço, para trabalhar neles direto — sem passar pelo fluxo de Novo site. Abrir mostra uma demonstração com persona fictícia; os Ajustes do modelo valem para todos os sites com aquele modelo.</p>
+  <div id="lista-modelos" class="lista-sites"></div>
 
   <h2 class="titulo-secao" id="titulo-arquivados" hidden>Arquivados</h2>
   <p class="sub" id="sub-arquivados" hidden style="margin:-.5rem 0 1rem">Fora das listas principais, com o rascunho intacto. Restaurar devolve o item à lista; excluir de verdade é só daqui, digitando o nome.</p>
@@ -123,6 +132,10 @@
 
     <!-- Painel direito em abas -->
     <aside class="painel" id="painel">
+      <div class="folha-cab">
+        <span class="folha-alca" aria-hidden="true"></span>
+        <button type="button" class="folha-fechar" data-fechar-folha aria-label="Fechar painel de edição">Fechar ✕</button>
+      </div>
       <div class="painel-abas" role="tablist">
         <button data-aba="conteudo" class="ativo" role="tab" aria-selected="true">Conteúdo</button>
         <button data-aba="design" role="tab" aria-selected="false">Design</button>
@@ -259,11 +272,53 @@
 
 <div id="toast" hidden></div>
 
+<!-- Aviso de nova versão (v17): aparece quando um service worker
+     novo está ESPERANDO — o toque aplica a atualização e recarrega.
+     Sem ele, o aparelho seguia abrindo a versão velha sem sinal
+     nenhum (ele auditou a v15 com a v16 já no ar). -->
+<div id="aviso-versao" hidden>
+  <span>Nova versão do Studio</span>
+  <button type="button" class="btn-laranja" id="aviso-versao-btn">Toque para atualizar</button>
+</div>
+
 <script src="js/gate.js"></script>
 <script type="module" src="js/app.js"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(function(){});
+  var regStudio = null, recarregando = false;
+  function mostrarAvisoVersao() {
+    var aviso = document.getElementById('aviso-versao');
+    if (aviso) aviso.hidden = false;
+  }
+  navigator.serviceWorker.register('sw.js').then(function (reg) {
+    regStudio = reg;
+    // Já havia uma versão esperando quando a página abriu.
+    if (reg.waiting && navigator.serviceWorker.controller) mostrarAvisoVersao();
+    // Uma versão nova chegou com a página aberta: quando ela
+    // termina de instalar e fica esperando, o aviso aparece.
+    reg.addEventListener('updatefound', function () {
+      var novo = reg.installing;
+      if (!novo) return;
+      novo.addEventListener('statechange', function () {
+        if (novo.state === 'installed' && navigator.serviceWorker.controller) mostrarAvisoVersao();
+      });
+    });
+  }).catch(function () {});
+  var btnVersao = document.getElementById('aviso-versao-btn');
+  if (btnVersao) btnVersao.addEventListener('click', function () {
+    if (regStudio && regStudio.waiting) {
+      regStudio.waiting.postMessage({ tipo: 'aplicar-atualizacao' });
+    } else {
+      location.reload();
+    }
+  });
+  // A troca de controlador É a aplicação da atualização: recarrega
+  // uma vez para a página nascer inteira na versão nova.
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (recarregando) return;
+    recarregando = true;
+    location.reload();
+  });
 }
 </script>
 </body>

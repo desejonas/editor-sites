@@ -339,3 +339,51 @@ html{overflow-x:clip}
 /* Arquivados (Bloco 4) */
 .cartao-site.arquivado{opacity:.82}
 .cartao-site .acoes .btn-neutro[disabled]{opacity:.45; cursor:not-allowed}
+
+/* ══════════ v17 — aviso de nova versão ══════════ */
+/* Faixa fixa no rodapé, acima de tudo (inclusive da navegação
+   inferior do editor no mobile): a versão nova nunca mais passa
+   despercebida. O botão é o alvo — 44px, largura generosa. */
+#aviso-versao{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(1rem + env(safe-area-inset-bottom)); z-index:120; display:flex; align-items:center; gap:.9rem; background:var(--superficie2); border:1.5px solid var(--destaque); color:var(--texto); border-radius:999px; padding:.5rem .6rem .5rem 1.1rem; box-shadow:0 12px 34px rgba(0,0,0,.5); max-width:calc(100vw - 1.5rem)}
+#aviso-versao span{font-weight:700; white-space:nowrap}
+#aviso-versao .btn-laranja{white-space:nowrap}
+@media (max-width:480px){ #aviso-versao span{white-space:normal; line-height:1.25} }
+
+/* ————— v17: Painel reorganizado —————
+   Faixa de sessão (visível, não microcópia), grupos recolhíveis
+   das páginas dele, amostra de cores dos modelos e o link-ação
+   "Abrir no navegador" com a mesma cara dos botões. */
+.faixa-sessao{margin-top:1.5rem; background:var(--superficie); border:1px solid var(--linha); border-left:4px solid var(--destaque); border-radius:var(--raio); padding:.8rem 1rem; display:flex; gap:1rem; align-items:center; flex-wrap:wrap; justify-content:space-between}
+.faixa-sessao[hidden]{display:none}
+.grupo-paginas{margin-bottom:1.25rem}
+.grupo-cab{width:100%; display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--superficie); border:1px solid var(--linha); border-radius:var(--raio); padding:.8rem 1rem; min-height:48px; color:var(--texto); font-weight:700; text-align:left; cursor:pointer}
+.grupo-meta{color:var(--suave); font-weight:600; font-size:.9rem; white-space:nowrap}
+.grupo-corpo{margin-top:.9rem}
+.grupo-corpo[hidden]{display:none}
+.amostra-cores{display:flex; gap:.4rem; margin:.2rem 0 .4rem}
+.amostra-cores span{width:26px; height:26px; border-radius:50%; border:1px solid var(--linha); display:inline-block}
+a.link-acao{text-decoration:none; color:var(--texto)}
+.cartao-site .acoes a.btn-neutro{padding:.5rem .75rem; font-size:.88rem}
+
+/* ————— v17: mobile do editor sem overflow —————
+   A barra superior quebrava a tela a 390px (selo cortado, Publicar
+   fora do quadro). Agora: nome e endereço truncam com reticências,
+   o selo tem largura máxima com reticências, as ações quebram de
+   linha DENTRO da barra (nada vaza) e o seletor de aparelho desce
+   para uma segunda linha inteira. As folhas inferiores ganham
+   alça e botão Fechar visível. */
+.folha-cab{display:none}
+@media (max-width:900px){
+  .barra{row-gap:.45rem}
+  .barra-site{flex:1 1 10rem; min-width:0}
+  .barra-site>div{min-width:0}
+  .barra-site strong{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .barra-site small{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .selo-rascunho{max-width:9rem; overflow:hidden; text-overflow:ellipsis; flex:none}
+  .barra-acoes{flex-wrap:wrap; justify-content:flex-end; margin-left:auto; row-gap:.4rem}
+  .barra-centro{order:5; flex:1 1 100%; margin:0; justify-content:flex-start}
+  .folha-cab{display:flex; align-items:center; justify-content:center; position:relative; padding:.5rem .75rem .25rem; flex:none; min-height:52px}
+  .folha-alca{width:46px; height:5px; border-radius:99px; background:var(--linha)}
+  .folha-fechar{position:absolute; right:.45rem; top:50%; transform:translateY(-50%); min-height:44px; padding:.45rem .8rem; border-radius:999px; background:var(--superficie2); border:1px solid var(--linha); color:var(--texto); font-size:.88rem; font-weight:600}
+  .trilho.aberto .folha-cab{margin:-.25rem -.25rem .25rem}
+}

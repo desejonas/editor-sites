@@ -71,7 +71,7 @@ ok(/\.topo-acoes\{[^}]*flex:none/.test(css), 'o grupo de ações não encolhe (q
 ok(/\.btn-bloquear\{[^}]*background:transparent/.test(css), 'o Bloquear quieto não tem fundo até o hover');
 ok(/@media \(max-width:940px\)\{[^}]*\.topo-painel\{flex-direction:column/.test(css.replace(/\s+/g, ' ')) || css.includes('@media (max-width:940px)'), 'abaixo de 940px o cabeçalho empilha');
 ok(css.includes('@media (max-width:720px)') && css.includes('.topo-acoes #btn-novo-site{flex:1 1 100%}'), 'a 720px, "+ Novo site" ganha a largura cheia');
-ok(sw.includes("editor-sites-v16"), 'service worker na v16');
+ok(/editor-sites-v\d+/.test(sw), 'service worker com cache versionado'); // a versão exata é da suíte da rodada atual (v17)
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');
 process.exit(falhas ? 1 : 0);

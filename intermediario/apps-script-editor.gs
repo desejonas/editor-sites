@@ -98,8 +98,8 @@ var ORG = 'clientes-jonasaraujo';
 // Versão DESTE intermediário e os recursos que ele traz — é o que o
 // tipo 'versao' responde ao Studio. Subir a versão a cada leva nova
 // de tipos; o Studio compara com a esperada por ele.
-var VERSAO_INTERMEDIARIO = 4;
-var RECURSOS_INTERMEDIARIO = ['ajustes-modelos', 'globais', 'publicar-pagina', 'modelos-documentos', 'apagar-repo'];
+var VERSAO_INTERMEDIARIO = 5;
+var RECURSOS_INTERMEDIARIO = ['ajustes-modelos', 'globais', 'publicar-pagina', 'modelos-documentos', 'apagar-repo', 'rascunhos'];
 
 function props() { return PropertiesService.getScriptProperties(); }
 
@@ -134,6 +134,8 @@ function doPost(e) {
     if (d.tipo === 'ler-modelos-documentos') return saida(lerModelosDocumentos());
     if (d.tipo === 'gravar-modelos-documentos') return saida(gravarModelosDocumentos(d));
     if (d.tipo === 'apagar-repo') return saida(apagarRepo(d));
+    if (d.tipo === 'ler-rascunhos') return saida(lerRascunhos());
+    if (d.tipo === 'gravar-rascunhos') return saida(gravarRascunhos(d));
     if (d.tipo === 'versao') return saida({ ok: true, versao: VERSAO_INTERMEDIARIO, recursos: RECURSOS_INTERMEDIARIO });
     if (d.tipo === 'adaptar') return saida(adaptar(d));
     return saida({ ok: false, erro: 'Tipo desconhecido: ' + d.tipo });
@@ -401,6 +403,41 @@ function gravarGlobais(d) {
   }
   commitArquivo(REPO_DOCS, ARQ_GLOBAIS, JSON.stringify(d.documento, null, 2),
     'Studio: elementos globais atualizados');
+  return { ok: true };
+}
+
+// ————————————————— Rascunhos de sites de cliente (v17) —————————————————
+// Um documento (rascunhos.json) no repositório de documentos do
+// Studio, pela mesma máquina dos globais: { versao, sites: { id:
+// { rascunho, atualizadoEm } } }. É o que faz o MESMO rascunho
+// aparecer igual no Mac e no iPhone (antes cada aparelho tinha o
+// seu, e as datas divergiam). Quem reconcilia é o Studio: vale o
+// atualizadoEm mais novo. Implantação antiga não conhece os tipos:
+// a chamada volta erro e o Studio segue só com o aparelho.
+var ARQ_RASCUNHOS = 'rascunhos.json';
+
+function lerRascunhos() {
+  try {
+    var arq = gh('get', '/repos/' + ORG + '/' + REPO_DOCS + '/contents/' + ARQ_RASCUNHOS);
+    var json = Utilities.newBlob(Utilities.base64Decode(arq.content)).getDataAsString();
+    return { ok: true, documento: JSON.parse(json) };
+  } catch (e) {
+    return { ok: true, documento: null };
+  }
+}
+
+function gravarRascunhos(d) {
+  if (!d.documento) throw new Error('Falta o documento de rascunhos.');
+  try { gh('get', '/repos/' + ORG + '/' + REPO_DOCS); }
+  catch (e) {
+    gh('post', '/orgs/' + ORG + '/repos', {
+      name: REPO_DOCS, private: false, auto_init: true,
+      description: 'Documentos do Studio — Sites para Psicólogos'
+    });
+    Utilities.sleep(1500);
+  }
+  commitArquivo(REPO_DOCS, ARQ_RASCUNHOS, JSON.stringify(d.documento, null, 2),
+    'Studio: rascunhos sincronizados');
   return { ok: true };
 }
 

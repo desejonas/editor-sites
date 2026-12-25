@@ -4,7 +4,7 @@
 import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GALERIA_MODELO } from './presets.js';
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao, DOCUMENTOS_SERVICO, documentosDoEstado, midiaBancoDoEstado } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
-import { publicarSite, repoDoSite, lerSessao, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario } from './intermediario.js';
+import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario } from './intermediario.js';
 import { tipoDeMidia, nomeDeMidia, coletarMidiasDoSite, coletarMidiasDaPaginaJonas, juntarBanco } from './midia.js';
 import { gerarPaginaJonasHTML } from './gerador-jonas.js';
 import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas } from './estado-jonas.js';
@@ -54,6 +54,9 @@ function salvarRegistro(id, reg) {
     idx.push(id);
     try { localStorage.setItem(CHAVE_INDICE, JSON.stringify(idx)); } catch (e) { /* índice se reconstrói no uso */ }
   }
+  // Rascunho de site de cliente mudou → agenda a sincronização
+  // pelo intermediário (v17), para o outro aparelho ver o mesmo.
+  if (reg && reg.rascunho && !ehJonas(reg.rascunho)) agendarSyncRascunho(id);
 }
 function carregarRegistro(id) {
   try { return JSON.parse(localStorage.getItem(chaveSite(id))); } catch (e) { return null; }
@@ -62,6 +65,76 @@ function semearSeVazio() {
   if (carregarIndice()) return;
   const demo = estadoDemoBeatriz();
   salvarRegistro(demo.id, { rascunho: demo, publicado: null, historico: [], histIdx: -1 });
+}
+
+// ————————————————— Rascunhos sincronizados (v17) —————————————————
+// Um documento no intermediário guarda os rascunhos de todos os
+// sites de cliente; Mac e iPhone passam a ver o MESMO rascunho
+// (antes cada aparelho tinha o seu e as datas divergiam — achado
+// do Jonas: um dizia editado 25/12, o outro 24/12). A regra é uma
+// só: vale o atualizadoEm mais novo. A implantação antiga do
+// intermediário não conhece os tipos 'ler-rascunhos'/
+// 'gravar-rascunhos' (versão 5): as chamadas falham em silêncio e
+// o Studio segue só com o aparelho — nada quebra, nada é perdido.
+let rascunhosDoc = null;       // documento remoto conhecido (ou null)
+let timerSyncRascunho = null;
+function agendarSyncRascunho() {
+  if (!lerSessao() || !rascunhosDoc) return;
+  clearTimeout(timerSyncRascunho);
+  timerSyncRascunho = setTimeout(enviarRascunhos, 2500);
+}
+async function enviarRascunhos() {
+  if (!lerSessao() || !rascunhosDoc) return;
+  rascunhosDoc.sites = rascunhosDoc.sites || {};
+  for (const id of carregarIndice() || []) {
+    const reg = carregarRegistro(id);
+    if (!reg || ehJonas(reg.rascunho)) continue;
+    const localEm = reg.rascunho.atualizadoEm || '';
+    const remoto = rascunhosDoc.sites[id];
+    if (!remoto || (remoto.atualizadoEm || '') < localEm) {
+      rascunhosDoc.sites[id] = { rascunho: reg.rascunho, atualizadoEm: localEm };
+    }
+  }
+  try { await gravarRascunhos(rascunhosDoc); } catch (e) { /* sem rede/implantação antiga: tenta na próxima */ }
+}
+
+// Reconciliação ao abrir o Painel (v17): (1) site de cliente que
+// consta "Não publicado" mas TEM estado no repositório — foi
+// publicado por fora do app (o caso da Beatriz) — ganha o selo
+// certo; (2) rascunhos: o mais novo entre aparelho e intermediário
+// vence, nos dois sentidos. Roda uma vez por abertura do programa,
+// em silêncio, e só repinta se algo mudou.
+let reconciliacaoFeita = false;
+async function reconciliarComIntermediario() {
+  if (reconciliacaoFeita || !lerSessao()) return;
+  reconciliacaoFeita = true;
+  let mudou = false;
+  for (const id of carregarIndice() || []) {
+    const reg = carregarRegistro(id);
+    if (!reg || ehJonas(reg.rascunho) || regArquivado(reg) || reg.publicado) continue;
+    try {
+      const r = await buscarEstadoPublicado(reg.rascunho);
+      if (r && r.estado) { reg.publicado = r.estado; salvarRegistro(id, reg); mudou = true; }
+    } catch (e) { /* sem estado no repositório, ou sem rede: segue */ }
+  }
+  try {
+    const r = await buscarRascunhos();
+    const doc = (r && r.documento && typeof r.documento === 'object') ? r.documento : { versao: 1, sites: {} };
+    doc.sites = doc.sites || {};
+    rascunhosDoc = doc;
+    for (const id of carregarIndice() || []) {
+      const reg = carregarRegistro(id);
+      if (!reg || ehJonas(reg.rascunho)) continue;
+      const remoto = doc.sites[id];
+      if (remoto && remoto.rascunho && (remoto.atualizadoEm || '') > (reg.rascunho.atualizadoEm || '')) {
+        reg.rascunho = remoto.rascunho;
+        salvarRegistro(id, reg);
+        mudou = true;
+      }
+    }
+    await enviarRascunhos();
+  } catch (e) { /* implantação antiga: rascunhos ficam só no aparelho */ }
+  if (mudou && !atual) renderPainel();
 }
 
 // ————————————————— Ajustes do modelo (v13) —————————————————
@@ -122,7 +195,8 @@ function modeloEfetivo(id) {
 // sincroniza pelo intermediário (tipos ler-globais/gravar-globais),
 // com o mesmo padrão silencioso dos ajustes de modelo — implantação
 // antiga do intermediário = vale o local, nada quebra.
-const ehJonas = e => !!e && e.tipo === 'jonas';
+const ehJonas = e => !!e && (e.tipo === 'jonas' || e.tipo === 'servico');
+const ehServico = e => !!e && e.tipo === 'servico';
 const nomeQualquer = e => ehJonas(e) ? nomePaginaJonas(e) : nomeExibicao(e);
 const CHAVE_GLOBAIS = 'editor-sites:globais';
 let globais = carregarGlobais();
@@ -236,6 +310,63 @@ async function semearJonas() {
     } catch (e) { /* arquivo ausente neste aparelho: segue */ }
   }
   try { localStorage.setItem('editor-sites:jonas-semeados', JSON.stringify(semeados)); } catch (e) { /* idem */ }
+  if (entrou && !atual) renderPainel();
+}
+
+// Semeadura de sites de cliente ENTREGUES por fora do Studio (v17):
+// a Raiza Cardoso foi entregue antes de o Studio existir como
+// publicador — o site está no ar, mas ela não aparecia no Painel.
+// O estado em estados/clientes/ foi montado a partir da página viva
+// (mesma técnica da migração das páginas dele) e entra como site
+// PUBLICADO/entregue. Uso interno do Painel dele — não é vitrine.
+const ARQUIVOS_CLIENTES_SEMEADOS = ['raiza-cardoso'];
+async function semearClientes() {
+  let semeados = [];
+  try { semeados = JSON.parse(localStorage.getItem('editor-sites:clientes-semeados')) || []; } catch (e) { /* lista nova */ }
+  let entrou = false;
+  for (const nome of ARQUIVOS_CLIENTES_SEMEADOS) {
+    try {
+      const est = await (await fetch('estados/clientes/' + nome + '.json')).json();
+      if (!est || !est.id) continue;
+      if (!semeados.includes(est.id)) {
+        semeados.push(est.id);
+        if (!carregarRegistro(est.id)) {
+          salvarRegistro(est.id, { rascunho: clone(est), publicado: clone(est), historico: [], histIdx: -1 });
+          entrou = true;
+        }
+      }
+    } catch (e) { /* arquivo ausente neste aparelho: segue */ }
+  }
+  try { localStorage.setItem('editor-sites:clientes-semeados', JSON.stringify(semeados)); } catch (e) { /* idem */ }
+  if (entrou && !atual) renderPainel();
+}
+
+// Semeadura das páginas do site do serviço (v17, Bloco 5): as
+// páginas principais de sites.jonasaraujo.com entram como cópias
+// editáveis fiéis (formato preservada, tipo 'servico'), no grupo
+// próprio do Painel. A página 'ajustes' NÃO entra: ela é uma
+// ferramenta viva do serviço, não uma página de conteúdo — uma
+// cópia editável dela no Studio não mudaria a ferramenta no ar e
+// só confundiria. Motivo registrado também no Inventário.
+const ARQUIVOS_SERVICO = ['inicio', 'obrigado', 'prova'];
+async function semearServico() {
+  let semeados = [];
+  try { semeados = JSON.parse(localStorage.getItem('editor-sites:servico-semeados')) || []; } catch (e) { /* lista nova */ }
+  let entrou = false;
+  for (const nome of ARQUIVOS_SERVICO) {
+    try {
+      const est = await (await fetch('estados/servico/' + nome + '.json')).json();
+      if (!est || !est.id) continue;
+      if (!semeados.includes(est.id)) {
+        semeados.push(est.id);
+        if (!carregarRegistro(est.id)) {
+          salvarRegistro(est.id, { rascunho: est, publicado: null, historico: [], histIdx: -1 });
+          entrou = true;
+        }
+      }
+    } catch (e) { /* arquivo ausente neste aparelho: segue */ }
+  }
+  try { localStorage.setItem('editor-sites:servico-semeados', JSON.stringify(semeados)); } catch (e) { /* idem */ }
   if (entrou && !atual) renderPainel();
 }
 
@@ -393,12 +524,104 @@ function abrirApagarPublicado(id) {
   if (inp && btn) inp.addEventListener('input', () => { btn.disabled = inp.value.trim() !== nome; });
 }
 
+// Grupos das páginas dele no Painel (v17): recolhíveis, com
+// contagem. Psicologia (endereço antigo) e Lente (teste) moram no
+// grupo próprio, fora das páginas principais; o grupo Links fica
+// mesmo com uma página só — pedido expresso do Jonas.
+const GRUPOS_PAINEL = [
+  ['principais', 'Páginas de jonasaraujo.com'],
+  ['fotografia', 'Fotografia'],
+  ['links', 'Links'],
+  ['servico', 'Meu serviço — sites.jonasaraujo.com'],
+  ['antigos', 'Endereço antigo e testes']
+];
+function grupoDaPagina(e) {
+  if (ehServico(e)) return 'servico';
+  const cam = e.pagina.caminho;
+  if (cam === 'psicologia.html' || cam === 'lente.html') return 'antigos';
+  if (e.pagina.familia === 'fotografia') return 'fotografia';
+  if (cam === 'links.html') return 'links';
+  return 'principais';
+}
+function gruposFechados() {
+  try { return JSON.parse(localStorage.getItem('editor-sites:grupos-fechados')) || []; } catch (e) { return []; }
+}
+function pintarGruposJonas(grupos) {
+  const cont = $('#lista-jonas'); if (!cont) return;
+  const fechados = gruposFechados();
+  for (const [chave, titulo] of GRUPOS_PAINEL) {
+    const itens = grupos[chave];
+    if (!itens || !itens.length) continue;
+    const aberto = !fechados.includes(chave);
+    const sec = document.createElement('section');
+    sec.className = 'grupo-paginas';
+    sec.innerHTML = `<button type="button" class="grupo-cab" aria-expanded="${aberto}"><span>${titulo}</span><span class="grupo-meta">${itens.length} ${itens.length === 1 ? 'página' : 'páginas'} <span class="grupo-seta" aria-hidden="true">${aberto ? '▾' : '▸'}</span></span></button><div class="lista-sites grupo-corpo" ${aberto ? '' : 'hidden'}></div>`;
+    const corpo = sec.querySelector('.grupo-corpo');
+    itens.forEach(c => corpo.appendChild(c));
+    sec.querySelector('.grupo-cab').onclick = () => {
+      const f = gruposFechados();
+      const i = f.indexOf(chave);
+      if (i >= 0) f.splice(i, 1); else f.push(chave);
+      try { localStorage.setItem('editor-sites:grupos-fechados', JSON.stringify(f)); } catch (e) { /* sem persistência, o clique só não fica guardado */ }
+      renderPainel();
+    };
+    cont.appendChild(sec);
+  }
+}
+
+// Seção de Modelos do Painel (v17, Bloco 5): os 8 modelos abertos
+// direto — demonstração com persona fictícia e Ajustes do modelo,
+// sem passar pelo fluxo de Novo site.
+const DEMO_SLUG_MODELO = { 1: 'demo-editorial', 2: 'demo-escuro', 3: 'demo-claro', 4: 'demo-classico', 5: 'demo-organico', 6: 'demo-urbano', 7: 'demo-essencial', 8: 'demo-neutro' };
+function abrirDemoModelo(idModelo, comAjustes) {
+  // O modelo 3 já tem a demonstração viva da Beatriz no Painel.
+  if (idModelo === 3 && carregarRegistro('beatrizlemos')) {
+    abrirEditor('beatrizlemos');
+    if (comAjustes) setTimeout(() => abrirAjustesModelo(), 350);
+    return;
+  }
+  const id = 'modelo-demo-' + idModelo;
+  if (!carregarRegistro(id)) {
+    const M = modeloPorId(idModelo);
+    const est = estadoNovo(idModelo);
+    est.id = id;
+    est.demonstracao = 'modelo';
+    est.ficha.nomeCompleto = M.demo;
+    est.ficha.nomeProfissional = M.demo;
+    est.ficha.profissao = 'Psicóloga';
+    salvarRegistro(id, { rascunho: est, publicado: null, historico: [], histIdx: -1 });
+  }
+  abrirEditor(id);
+  if (comAjustes) setTimeout(() => abrirAjustesModelo(), 350);
+}
+function pintarModelos() {
+  const cont = $('#lista-modelos'); if (!cont) return;
+  cont.innerHTML = '';
+  for (const M of MODELOS) {
+    const card = document.createElement('article');
+    card.className = 'cartao-site';
+    card.innerHTML = `
+      <h3>Modelo ${M.id} · ${escHTML(M.nome)}</h3>
+      <p class="meta">Demonstração com ${escHTML(M.demo)} (persona fictícia)</p>
+      <p class="amostra-cores" aria-hidden="true"><span style="background:${M.papel}"></span><span style="background:${M.tinta}"></span><span style="background:${M.destaque}"></span></p>
+      <div class="acoes">
+        <button class="btn-laranja" data-acao="abrir">Abrir demonstração</button>
+        <button class="btn-neutro" data-acao="ajustes">Ajustes do modelo</button>
+        <a class="btn-neutro link-acao" href="https://sites.jonasaraujo.com/${DEMO_SLUG_MODELO[M.id]}" target="_blank" rel="noopener">Abrir no navegador</a>
+      </div>`;
+    card.querySelector('[data-acao="abrir"]').onclick = () => abrirDemoModelo(M.id, false);
+    card.querySelector('[data-acao="ajustes"]').onclick = () => abrirDemoModelo(M.id, true);
+    cont.appendChild(card);
+  }
+}
+
 function renderPainel() {
   $('#view-editor').hidden = true; $('#view-painel').hidden = false;
   const idx = carregarIndice() || [];
   const lista = $('#lista-sites'); lista.innerHTML = '';
   const listaJ0 = $('#lista-jonas'); if (listaJ0) listaJ0.innerHTML = '';
   const listaArq = $('#lista-arquivados'); if (listaArq) listaArq.innerHTML = '';
+  const gruposJonas = { principais: [], fotografia: [], links: [], servico: [], antigos: [] };
   let arquivados = 0;
   // Pendências agrupadas por página/site (v16): uma entrada por
   // item, com as pendências dele juntas. Antes era uma lista plana
@@ -425,6 +648,7 @@ function renderPainel() {
       </div>
       <div class="acoes">
         <button class="btn-laranja" data-acao="restaurar">Restaurar</button>
+        ${ehJ ? `<a class="btn-neutro link-acao" href="${escHTML(e.pagina.url)}" target="_blank" rel="noopener">Abrir no navegador</a>` : (reg.publicado && (e.ficha.dominio || e.publicacao.endereco) ? `<a class="btn-neutro link-acao" href="https://${escHTML(e.ficha.dominio || e.publicacao.endereco)}" target="_blank" rel="noopener">Abrir no navegador</a>` : '')}
         ${!ehJ && reg.publicado ? `<button class="btn-neutro perigo" data-acao="apagar-publicado" ${podeApagarRepo() ? '' : 'disabled title="Aguardando a nova versão do intermediário (a que traz o tipo apagar-repo)"'}>Apagar site publicado</button>` : ''}
         <button class="btn-neutro perigo" data-acao="excluir">Excluir deste aparelho…</button>
       </div>
@@ -441,31 +665,44 @@ function renderPainel() {
       return;
     }
     if (ehJonas(e)) {
-      // Cartão de página do próprio Jonas (Fase 2): grupo separado,
-      // sem modelo/cliente — é o jonasaraujo.com migrado do ar.
-      if (!e.cabeca.ogImagem) anotarPendencia(nomePaginaJonas(e), 'falta a imagem de compartilhamento');
-      if (!e.cabeca.descricao) anotarPendencia(nomePaginaJonas(e), 'falta a descrição (meta)');
+      // Cartão de página do próprio Jonas (Fase 2) ou do serviço
+      // (Bloco 5): entra no GRUPO dela (v17), não mais numa lista
+      // plana — os grupos são pintados depois do laço.
+      // Pendências de cabeça só onde a cabeça é editável de fato:
+      // página preservada e redirecionamento trazem a cabeça do ar
+      // como ela é — apontar "falta" nelas é ruído (v17).
+      if (e.pagina.formato !== 'preservada' && e.pagina.formato !== 'redirecionamento') {
+        if (!e.cabeca.ogImagem) anotarPendencia(nomePaginaJonas(e), 'falta a imagem de compartilhamento');
+        if (!e.cabeca.descricao) anotarPendencia(nomePaginaJonas(e), 'falta a descrição (meta)');
+      }
+      const dominioPagina = ehServico(e) ? 'sites.jonasaraujo.com' : 'jonasaraujo.com';
       const cardJ = document.createElement('article');
       cardJ.className = 'cartao-site';
       cardJ.innerHTML = `
       <h3>${escHTML(nomePaginaJonas(e))}</h3>
-      <p class="meta">${rotuloFormato(e.pagina.formato)} · jonasaraujo.com/${escHTML(e.pagina.caminho)}<br>migrada do site no ar · editada ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
+      <p class="meta">${rotuloFormato(e.pagina.formato)} · ${dominioPagina}/${escHTML(e.pagina.caminho)}<br>migrada do site no ar · editada ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
       <div class="selos">
         <span class="selo ok">No ar (cópia editável)</span>
         ${reg.publicado ? '' : '<span class="selo">Nada republicado pelo Studio</span>'}
       </div>
       <div class="acoes">
         <button class="btn-laranja" data-acao="abrir">Abrir no editor</button>
+        <a class="btn-neutro link-acao" href="${escHTML(e.pagina.url)}" target="_blank" rel="noopener">Abrir no navegador</a>
         <button class="btn-neutro" data-acao="exportar">Exportar estado</button>
-        <button class="btn-neutro perigo" data-acao="arquivar">Arquivar</button>
-      </div>`;
+        <button class="btn-neutro" data-acao="arquivar">Arquivar</button>
+        <button class="btn-neutro perigo" data-acao="apagar">Apagar…</button>
+      </div>
+      <small class="dica">Arquivar só tira da lista (reversível, não apaga nada). Apagar… remove a cópia do Studio deste aparelho — o site no ar NÃO é tocado.</small>`;
       cardJ.querySelector('[data-acao="abrir"]').onclick = () => abrirEditor(id);
       cardJ.querySelector('[data-acao="exportar"]').onclick = () => baixarJSON(e, 'estado-' + id + '.json');
       cardJ.querySelector('[data-acao="arquivar"]').onclick = () => arquivarRegistro(id);
-      const listaJ = $('#lista-jonas');
-      if (listaJ) listaJ.appendChild(cardJ);
+      cardJ.querySelector('[data-acao="apagar"]').onclick = () => abrirExcluirLocal(id);
+      gruposJonas[grupoDaPagina(e)].push(cardJ);
       return;
     }
+    // Demonstrações de modelo (seção própria abaixo) não são sites
+    // de cliente: fora desta lista.
+    if (e.demonstracao === 'modelo') return;
     const M = modeloPorId(e.modelo);
     const publicado = !!reg.publicado;
     const alterado = publicado && JSON.stringify(reg.rascunho) !== JSON.stringify(reg.publicado);
@@ -485,14 +722,31 @@ function renderPainel() {
       </div>
       <div class="acoes">
         <button class="btn-laranja" data-acao="abrir">Abrir no editor</button>
+        ${(e.ficha.dominio || e.publicacao.endereco) ? `<a class="btn-neutro link-acao" href="https://${escHTML(e.ficha.dominio || e.publicacao.endereco)}" target="_blank" rel="noopener">Abrir no navegador</a>` : ''}
         <button class="btn-neutro" data-acao="exportar">Exportar estado</button>
-        <button class="btn-neutro perigo" data-acao="arquivar">Arquivar</button>
-      </div>`;
+        <button class="btn-neutro" data-acao="arquivar">Arquivar</button>
+        <button class="btn-neutro perigo" data-acao="apagar">Apagar…</button>
+      </div>
+      <small class="dica">Arquivar só tira da lista (reversível, não apaga nada). Apagar… é definitivo${publicado ? ' — apaga o site publicado e esta cópia' : ' — remove esta cópia do aparelho'}.</small>`;
     card.querySelector('[data-acao="abrir"]').onclick = () => abrirEditor(id);
     card.querySelector('[data-acao="exportar"]').onclick = () => baixarJSON(e, 'estado-' + id + '.json');
     card.querySelector('[data-acao="arquivar"]').onclick = () => arquivarRegistro(id);
+    card.querySelector('[data-acao="apagar"]').onclick = () => {
+      if (!publicado) { abrirExcluirLocal(id); return; }
+      if (!podeApagarRepo()) { toast('Apagar o site publicado espera a nova versão do intermediário (a que traz o tipo apagar-repo) ser publicada por você. Arquivar já funciona — e excluir a cópia deste aparelho também, sem tocar no ar.'); return; }
+      abrirApagarPublicado(id);
+    };
     lista.appendChild(card);
   });
+  pintarGruposJonas(gruposJonas);
+  pintarModelos();
+  // Faixa de sessão (v17): visível quando NÃO há sessão neste
+  // aparelho — o rodapé em microcópia não bastava (ele não viu no
+  // iPhone). Entrar = limpar a sessão guardada e recarregar: o
+  // portão de entrada aparece.
+  const faixaSessao = $('#faixa-sessao');
+  if (faixaSessao) faixaSessao.hidden = !!lerSessao();
+  reconciliarComIntermediario();
   const faixa = $('#faixa-precisa');
   if (pendentes.size) {
     faixa.hidden = false;
@@ -522,7 +776,7 @@ let pingEmAndamento = false;
 function pintarRodapePainel() {
   const el = $('#modo-intermediario');
   if (!el) return;
-  let texto = 'Studio v15 · ' + (lerSessao()
+  let texto = 'Studio v17 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -591,7 +845,7 @@ function nomeSecaoExibicao(id) {
 function abrirEditor(id) {
   const reg = carregarRegistro(id); if (!reg) return;
   atual = { id, reg };
-  if (ehJonas(reg.rascunho)) { secaoAtual = 'pagina'; abaAtual = 'conteudo'; }
+  if (ehJonas(reg.rascunho)) { secaoAtual = 'pagina'; abaAtual = 'conteudo'; garantirAssetsVivos(reg.rascunho); }
   mobileConferida = false;
   $('#view-painel').hidden = true; $('#view-editor').hidden = false;
   renderTrilho(); renderBarra(); renderPainelLateral(); renderPreview(true);
@@ -623,10 +877,14 @@ function renderBarra() {
 
 function renderTrilho() {
   const trilho = $('#trilho-secoes');
+  // Cabeçalho da folha (só aparece no mobile, via CSS): alça +
+  // Fechar visível — a folha inferior sem affordance de fechar era
+  // o "não consigo voltar" do Jonas (v17).
+  const folhaCab = '<div class="folha-cab"><span class="folha-alca" aria-hidden="true"></span><button type="button" class="folha-fechar" data-fechar-folha aria-label="Fechar lista de seções">Fechar ✕</button></div>';
   if (ehJonas(estado())) {
-    trilho.innerHTML = '<h4>Seções da página</h4>' + secoesDaPagina(estado())
+    trilho.innerHTML = folhaCab + '<h4>Seções da página</h4>' + secoesDaPagina(estado())
       .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${s.nome}</button>`).join('');
-    trilho.querySelectorAll('button').forEach(b => b.onclick = () => {
+    trilho.querySelectorAll('button[data-secao]').forEach(b => b.onclick = () => {
       secaoAtual = b.dataset.secao; abaAtual = 'conteudo';
       document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
       renderTrilho(); renderPainelLateral();
@@ -635,10 +893,10 @@ function renderTrilho() {
     return;
   }
   const temEspaco = estado().ficha.modalidade !== 'online';
-  trilho.innerHTML = '<h4>Seções da página</h4>' + SECOES
+  trilho.innerHTML = folhaCab + '<h4>Seções da página</h4>' + SECOES
     .filter(s => s.id !== 'espaco' || temEspaco)
     .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${nomeSecaoExibicao(s.id)}</button>`).join('');
-  trilho.querySelectorAll('button').forEach(b => b.onclick = () => {
+  trilho.querySelectorAll('button[data-secao]').forEach(b => b.onclick = () => {
     secaoAtual = b.dataset.secao; abaAtual = 'conteudo';
     document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
     renderTrilho(); renderPainelLateral();
@@ -646,11 +904,40 @@ function renderTrilho() {
   });
 }
 
+// Assets ao vivo das páginas dele (v17): os pacotes em assets/ do
+// jonasaraujo.com têm hash no nome e o hash muda a cada republicação
+// do site — o assetsHTML guardado no estado envelhece e a prévia
+// ficava sem CSS (Música, Escrita e Links na auditoria). Ao abrir
+// uma página dele, o Studio lê a página NO AR e usa os assets DELA
+// na prévia (só na prévia: estado e publicação intocados). Sem rede
+// ou sem resposta, vale o que o estado guarda — como era antes.
+const assetsVivosPorCaminho = {};
+function garantirAssetsVivos(e) {
+  const cam = e.pagina.caminho;
+  if (!e.cabeca || !e.cabeca.assetsHTML) return;
+  if (assetsVivosPorCaminho[cam] !== undefined) return;
+  assetsVivosPorCaminho[cam] = null; // busca em andamento
+  let controle;
+  try { controle = new AbortController(); setTimeout(() => controle.abort(), 6000); } catch (err) { /* sem AbortController: vai sem */ }
+  fetch(e.pagina.url, controle ? { signal: controle.signal } : {})
+    .then(r => (r && r.ok) ? r.text() : Promise.reject(new Error('sem resposta')))
+    .then(html => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const tags = [...doc.querySelectorAll('head link[rel="stylesheet"], head script[src]')]
+        .filter(el => ((el.getAttribute('href') || el.getAttribute('src') || '').includes('/assets/')))
+        .map(el => el.outerHTML);
+      if (!tags.length) return;
+      assetsVivosPorCaminho[cam] = tags.join('\n  ');
+      if (atual && ehJonas(estado()) && estado().pagina.caminho === cam) renderPreview(true);
+    })
+    .catch(() => { /* sem rede: a prévia usa os assets do estado */ });
+}
+
 function renderPreview(imediato) {
   clearTimeout(timerPreview);
   const montar = () => {
     const html = ehJonas(estado())
-      ? gerarPaginaJonasHTML(estado(), globais, { editor: true })
+      ? gerarPaginaJonasHTML(estado(), globais, { editor: true, assetsHTML: assetsVivosPorCaminho[estado().pagina.caminho] || undefined })
       : gerarSiteHTML(estado(), { editor: true, ajustesModelos: ajustesModelos.modelos });
     const iframe = $('#canvas');
     iframe.srcdoc = html;
@@ -1204,14 +1491,16 @@ function htmlConteudo() {
     case 'para-quem': return grupo(e.paraQuem.tituloSecao || 'Para quem é',
       campo('paraQuem.tituloSecao', 'Título da seção') +
       campo('paraQuem.intro', 'Texto de introdução', 'textarea') +
-      e.paraQuem.cartoes.map((c, i) => `<div class="faq-item-ed"><div class="topo"><strong>Cartão ${i + 1}</strong></div>${campo(`paraQuem.cartoes.${i}.frase`, 'Frase de abertura')}${campo(`paraQuem.cartoes.${i}.titulo`, 'Título')}${campo(`paraQuem.cartoes.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
+      e.paraQuem.cartoes.map((c, i) => `<div class="faq-item-ed"><div class="topo"><strong>Cartão ${i + 1}</strong><span><button class="btn-neutro mini" data-listaop="paraQuem.cartoes" data-op="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-listaop="paraQuem.cartoes" data-op="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-listaop="paraQuem.cartoes" data-op="remover" data-i="${i}">Remover</button></span></div>${campo(`paraQuem.cartoes.${i}.frase`, 'Frase de abertura')}${campo(`paraQuem.cartoes.${i}.titulo`, 'Título')}${campo(`paraQuem.cartoes.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
+      `<button class="btn-neutro" data-listaop="paraQuem.cartoes" data-op="adicionar" data-novo='{"frase":"","titulo":"","texto":""}'>+ Adicionar cartão</button>` +
       campo('paraQuem.disposicao', 'Disposição dos cartões', 'select', { valores: [['grade', 'Grade'], ['lista', 'Lista']] }));
     case 'citacao': return grupo('Citação',
       campo('citacao.frase', 'Frase', 'textarea') + campo('citacao.autoria', 'Autoria') +
       `<label class="campo"><span>Tamanho da citação</span><input type="range" min="0.8" max="1.3" step="0.05" data-campo="design.citacaoTamanho" value="${e.design.citacaoTamanho || 1}"></label>`);
     case 'como-funciona': return grupo(e.comoFunciona.tituloSecao || 'Como funciona',
       campo('comoFunciona.tituloSecao', 'Título da seção') +
-      e.comoFunciona.passos.map((p, i) => `<div class="faq-item-ed"><div class="topo"><strong>Passo ${i + 1}</strong></div>${campo(`comoFunciona.passos.${i}.titulo`, 'Título')}${campo(`comoFunciona.passos.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
+      e.comoFunciona.passos.map((p, i) => `<div class="faq-item-ed"><div class="topo"><strong>Passo ${i + 1}</strong><span><button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-listaop="comoFunciona.passos" data-op="remover" data-i="${i}">Remover</button></span></div>${campo(`comoFunciona.passos.${i}.titulo`, 'Título')}${campo(`comoFunciona.passos.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
+      `<button class="btn-neutro" data-listaop="comoFunciona.passos" data-op="adicionar" data-novo='{"titulo":"","texto":""}'>+ Adicionar passo</button>` +
       campo('comoFunciona.botaoMeio', 'Texto do botão intermediário'));
     case 'espaco': return grupo(e.espaco.titulo || 'O espaço',
       campo('espaco.titulo', 'Título da seção') + campo('espaco.texto', 'Texto', 'textarea') +
@@ -1354,6 +1643,19 @@ function ligarEventosPainel() {
     if (j < 0 || j >= ordem.length) return;
     [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
     mudou('design.ordem', ordem); renderPainelLateral();
+  });
+  // Listas de conteúdo dos modelos (cartões de Para quem é, passos
+  // de Como funciona): adicionar, remover e reordenar — o gerador
+  // sempre aceitou qualquer quantidade; o editor é que fixava em 3.
+  corpo.querySelectorAll('[data-listaop]').forEach(b => b.onclick = () => {
+    const caminho = b.dataset.listaop;
+    const arr = [...(lerCaminho(estado(), caminho) || [])];
+    const i = Number(b.dataset.i);
+    if (b.dataset.op === 'adicionar') { try { arr.push(JSON.parse(b.dataset.novo || '{}')); } catch (e) { arr.push({}); } }
+    if (b.dataset.op === 'remover') arr.splice(i, 1);
+    if (b.dataset.op === 'subir' && i > 0) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+    if (b.dataset.op === 'descer' && i < arr.length - 1) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+    mudou(caminho, arr); renderPainelLateral();
   });
   corpo.querySelectorAll('[data-faq]').forEach(b => b.onclick = () => {
     const faq = [...estado().faq]; const i = Number(b.dataset.i);
@@ -2164,13 +2466,14 @@ const J_NOVOS = {
   'painel': () => ({ periodo: '', titulo: '', textoHTML: '', botao: { rotulo: '', href: '' }, foto: { src: '', alt: '' } }),
   'capitulo': () => ({ periodo: '', titulo: '', textoHTML: '', foto: { src: '', alt: '' } }),
   'botao-link': () => ({ rotulo: '', via: '', href: '', destaque: false, iconeSVG: '' }),
-  'faq-item': () => ({ p: '', r: '' }),
+  'faq-item': () => ({ p: '', r: '', r2: '' }),
+  'pacote': () => ({ qtd: '', total: '', porSessao: '' }),
   'plano': () => ({ nome: '', valor: '', detalhe: '' }),
   'passo': () => ({ num: '', titulo: '', texto: '' }),
   'cartao': () => ({ frase: '', titulo: '', texto: '' }),
   'caso': () => ({ num: '', meta: ['', '', ''], cliente: '', resumo: '', foto: '', alt: '', botao: '' }),
   'indice-item': () => ({ cat: 'artes-visuais', ano: '', nome: '', frente: '', cidade: '', foto: '', descricaoHTML: '' }),
-  'foto-flutuante': () => ({ src: '', alt: '', classe: 'flutuante' }),
+  'foto-flutuante': () => ({ src: '', alt: '', x: 10, y: 10, w: 14, p: 0.9 }),
   'bloco-grade': () => ({ tipo: 'grade', rotulo: '', fotos: [] }),
   'menu-ancora': () => ({ rotulo: '', ancora: '' }),
   'menu-frente': () => ({ rotulo: '', caminho: '' }),
@@ -2247,7 +2550,8 @@ function htmlConteudoJonas() {
           campo(`${cam}.cliente`, 'Título do caso') +
           campo(`${cam}.resumo`, 'Resumo', 'textarea') +
           campo(`${cam}.foto`, 'Foto (endereço)') + campo(`${cam}.alt`, 'Foto (texto alternativo)') +
-          campo(`${cam}.botao`, 'Botão do caso (texto, vazio = sem botão)'),
+          `<label class="campo"><span>Botão do caso — texto (os dois vazios = sem botão)</span><input type="text" data-botao-caso="rotulo" data-i="${i}" value="${escHTML(caso.botao ? caso.botao.rotulo || '' : '')}"></label>` +
+          `<label class="campo"><span>Botão do caso — endereço do link</span><input type="text" data-botao-caso="href" data-i="${i}" value="${escHTML(caso.botao ? caso.botao.href || '' : '')}"></label>`,
           { fabrica: 'caso', rotulo: (caso, i) => 'Caso ' + (i + 1) + (caso.cliente ? ' — ' + escHTML(caso.cliente) : '') }));
     }
     case 'estudio':
@@ -2265,6 +2569,7 @@ function htmlConteudoJonas() {
           { fabrica: 'cartao', rotulo: (et, i) => 'Etapa ' + (i + 1), semAdicionar: true }));
     case 'indice':
       return grupo('Índice de trabalhos',
+        campo('conteudo.indice.cabecalhoHTML', 'Cabeçalho da seção (HTML preservado)', 'textarea', { dica: 'O cabeçalho do Índice (título e filtros) guarda marcação própria do site; é editável como HTML para a migração não perder nada.' }) +
         `<small class="dica" style="display:block;margin-bottom:.5rem">${escHTML(c.indice.notaConta || '')}</small>` +
         campo('conteudo.indice.conta.visiveis', 'Contador — visíveis (número exibido)', 'numero') +
         campo('conteudo.indice.conta.total', 'Contador — total (número exibido)', 'numero') +
@@ -2280,17 +2585,24 @@ function htmlConteudoJonas() {
         campo('conteudo.contato.citacaoHTML', 'Citação do contato (HTML da figura)', 'textarea') +
         `<p style="margin:.5rem 0 .25rem"><strong>Fotos flutuantes do céu do contato</strong></p>` +
         editorLista('conteudo.contato.fotosFlutuantes', c.contato.fotosFlutuantes, (f, i, cam) =>
-          campo(`${cam}.src`, 'Foto (endereço)') + campo(`${cam}.alt`, 'Texto alternativo') + campo(`${cam}.classe`, 'Classe (posição no céu)'),
+          campo(`${cam}.src`, 'Foto (endereço)') + campo(`${cam}.alt`, 'Texto alternativo') +
+          campo(`${cam}.x`, 'Posição horizontal no céu — x (%)', 'numero') + campo(`${cam}.y`, 'Posição vertical no céu — y (%)', 'numero') +
+          campo(`${cam}.w`, 'Largura (unidade do céu)', 'numero') + campo(`${cam}.p`, 'Parallax (profundidade, ex.: 0.95)', 'numero'),
           { fabrica: 'foto-flutuante', rotulo: (f, i) => 'Foto ' + (i + 1) }) +
         `<small class="dica" style="display:block;margin-top:.5rem">O rodapé desta página é o global — edite em Elementos globais.</small>`);
     case 'hero': {
       const h = c.hero;
       return grupo('Abertura da campanha',
         `<div class="prot-box">Página de campanha: o WhatsApp, o valor do FAQ e a tag do Ads moram na seção <strong>Campos protegidos</strong> — confira lá antes de qualquer mudança.</div>` +
-        campo('conteudo.hero.rotulo', 'Rótulo (públicos, separados por ·)') +
+        `<label class="campo"><span>Rótulo (as palavras do topo, separadas por espaço)</span><input type="text" data-palavras="conteudo.hero.rotuloPalavras" value="${escHTML((h.rotuloPalavras || []).join(' '))}"></label>` +
         campo('conteudo.hero.titulo', 'Título') +
-        campo('conteudo.hero.texto', 'Texto de abertura', 'textarea') +
+        campo('conteudo.hero.nome', 'Nome (linha “quem”)') +
+        campo('conteudo.hero.profissaoCrp', 'Profissão e CRP (linha “quem”)') +
+        campo('conteudo.hero.linhaAbordagem', 'Linha da abordagem (texto corrido)') +
+        campo('conteudo.hero.linhaPara', 'Linha “Para:” (sem o “Para:” — ele é fixo)') +
         campo('conteudo.hero.valorExibido', 'Valor exibido na abertura') +
+        campo('conteudo.hero.duracaoTexto', 'Texto da duração (ao lado do valor)') +
+        campo('conteudo.hero.botaoHero', 'Texto do botão da abertura') +
         campo('conteudo.hero.foto.src', 'Foto (endereço)') +
         campo('conteudo.hero.foto.alt', 'Foto (texto alternativo)'));
     }
@@ -2307,21 +2619,23 @@ function htmlConteudoJonas() {
     }
     case 'faq':
       return grupo('Perguntas frequentes',
-        campo('conteudo.faqTitulo', 'Título da seção') +
+        campo('conteudo.faq.titulo', 'Título da seção') +
         `<small class="dica" style="display:block;margin-bottom:.5rem">A resposta da pergunta 1 (o valor) vem dos Campos protegidos e não se edita aqui — é de propósito.</small>` +
-        editorLista('conteudo.faq', c.faq, (it, i, cam) =>
+        editorLista('conteudo.faq.itens', c.faq.itens, (it, i, cam) =>
           campo(`${cam}.p`, 'Pergunta') + (i === 0
-            ? `<label class="campo"><span>Resposta</span><input type="text" value="${escHTML(c.protegido.valorFaq + ' ' + c.protegido.valorFaqComplemento)}" disabled></label>`
-            : campo(`${cam}.r`, 'Resposta', 'textarea')),
+            ? `<label class="campo"><span>Resposta (linha maior)</span><input type="text" value="${escHTML(c.protegido.valorFaq)}" disabled></label><label class="campo"><span>Complemento (linha menor)</span><input type="text" value="${escHTML(c.protegido.valorFaqComplemento)}" disabled></label>`
+            : campo(`${cam}.r`, 'Resposta (linha maior)') + campo(`${cam}.r2`, 'Complemento (linha menor)')),
           { fabrica: 'faq-item', rotulo: (it, i) => 'Pergunta ' + (i + 1) }));
     case 'valor':
       return grupo('Pacotes e valor',
+        campo('conteudo.valor.nota', 'Nota acima do título (linha pequena)') +
         campo('conteudo.valor.titulo', 'Título da seção') +
-        campo('conteudo.valor.texto', 'Texto', 'textarea') +
-        editorLista('conteudo.valor.planos', c.valor.planos, (p, i, cam) =>
-          campo(`${cam}.nome`, 'Nome do plano') + campo(`${cam}.valor`, 'Valor') + campo(`${cam}.detalhe`, 'Detalhe (por sessão)'),
-          { fabrica: 'plano', rotulo: (p, i) => 'Plano ' + (i + 1), semAdicionar: true }) +
-        campo('conteudo.valor.selo', 'Selo (ex.: o que os pacotes garantem)', 'textarea'));
+        campo('conteudo.valor.numero', 'Número em destaque (o valor “solto”)') +
+        campo('conteudo.valor.intro', 'Texto de introdução', 'textarea') +
+        editorLista('conteudo.valor.pacotes', c.valor.pacotes, (p, i, cam) =>
+          campo(`${cam}.qtd`, 'Quantidade (ex.: 5 sessões)') + campo(`${cam}.total`, 'Total do pacote') + campo(`${cam}.porSessao`, 'Valor por sessão'),
+          { fabrica: 'pacote', rotulo: (p, i) => 'Pacote ' + (i + 1) }) +
+        campo('conteudo.valor.notaFinal', 'Nota final (sob os pacotes)', 'textarea'));
     case 'secoes': {
       const pq = c.paraQuem, cf = c.comoFunciona, pil = c.pilares, esp = c.espaco, sb = c.sobre, aj = c.ajuda;
       return grupo('Para quem é',
@@ -2330,7 +2644,12 @@ function htmlConteudoJonas() {
             campo(`${cam}.frase`, 'Frase de abertura') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
             { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true }) +
           campo('conteudo.paraQuem.notaFinal', 'Nota final da seção', 'textarea')) +
-        grupo('Citação', campo('conteudo.citacao.frase', 'Frase', 'textarea') + campo('conteudo.citacao.autoria', 'Autoria')) +
+        grupo('Citação',
+          `<span style="display:block;font-size:.8rem;color:var(--suave);margin-bottom:.35rem">Frase (uma linha por campo — as linhas saem lado a lado na página)</span>` +
+          editorLista('conteudo.citacao.linhas', c.citacao.linhas, (l, i, cam) =>
+            campo(cam, 'Linha ' + (i + 1)),
+            { fabrica: 'paragrafo', rotulo: (l, i) => 'Linha ' + (i + 1) }) +
+          campo('conteudo.citacao.autoria', 'Autoria')) +
         grupo('Como funciona',
           campo('conteudo.comoFunciona.titulo', 'Título da seção') +
           editorLista('conteudo.comoFunciona.passos', cf.passos, (p, i, cam) =>
@@ -2359,12 +2678,17 @@ function htmlConteudoJonas() {
             campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
             { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true })) +
         grupo('Convite e rodapé próprio',
-          campo('conteudo.convite.titulo', 'Título do convite') + campo('conteudo.convite.texto', 'Texto do convite', 'textarea') +
-          campo('conteudo.rodapeHTML', 'Rodapé da campanha (HTML)', 'textarea', { dica: 'Esta página tem rodapé próprio (não usa o global).' }) +
+          campo('conteudo.convite.titulo', 'Título do convite') +
+          campo('conteudo.convite.botao', 'Texto do botão do convite') +
+          `<span style="display:block;font-size:.8rem;color:var(--suave);margin:.5rem 0 .35rem">Rodapé da campanha (uma linha por campo, em HTML — esta página tem rodapé próprio, não usa o global)</span>` +
+          editorLista('conteudo.rodapeLinhasHTML', c.rodapeLinhasHTML, (l, i, cam) =>
+            campo(cam, 'Linha ' + (i + 1) + ' (HTML)', 'textarea'),
+            { fabrica: 'paragrafo', rotulo: (l, i) => 'Linha ' + (i + 1) }) +
           campo('conteudo.botaoFixo', 'Texto do botão fixo de WhatsApp')) +
         grupo('Bastidores da página',
           campo('conteudo.cssInline', 'CSS embutido da página', 'textarea', { dica: 'A Psicoterapia é autossuficiente: o CSS mora na própria página. Mexer aqui muda o visual inteiro dela.' }) +
-          campo('conteudo.adsHTML', 'HTML da tag do Ads (cabeça)', 'textarea', { dica: 'Os códigos {{ADS_ID}} e {{ROTULO_CONVERSAO}} são preenchidos a partir dos Campos protegidos.' }));
+          campo('conteudo.adsHTML', 'HTML da tag do Ads (cabeça)', 'textarea', { dica: 'Os códigos {{ADS_ID}} e {{ROTULO_CONVERSAO}} são preenchidos a partir dos Campos protegidos.' }) +
+          campo('conteudo.scriptsFinaisHTML', 'Scripts do fim da página (HTML)', 'textarea', { dica: 'Os scripts que a página carrega antes de fechar (FAQ, animações, conversão). Os códigos {{WHATSAPP}} e {{ROTULO_CONVERSAO}} são preenchidos a partir dos Campos protegidos.' }));
     }
   }
   return htmlConteudoJonas2();
@@ -2376,19 +2700,32 @@ function htmlConteudoJonas2() {
     case 'conteudo': { // galeria
       const blocosHTML = (c.blocos || []).map((b, bi) => {
         const cam = `conteudo.blocos.${bi}`;
+        // Parâmetros do bloco que a página real tem (rótulo de
+        // acessibilidade, grupo do lightbox e, na grade, as classes
+        // de colunas/proporção do CSS do site) — v17: antes só as
+        // fotos eram editáveis e o resto do bloco ficava invisível.
+        const comuns = (b.tipo === 'grade' || b.tipo === 'galeria' || b.tipo === 'justa' || b.tipo === 'carrossel' || b.tipo === 'mergulhe' || b.tipo === 'hero')
+          ? campo(`${cam}.rotulo`, 'Rótulo do bloco (acessibilidade)') + campo(`${cam}.grupo`, 'Grupo das fotos (lightbox/navegação)')
+          : '';
         let corpo = '';
         if (b.tipo === 'manifesto' || b.tipo === 'fecho') {
           corpo = campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea');
         } else if (b.tipo === 'citacaoFoto') {
-          corpo = campo(`${cam}.frase`, 'Frase', 'textarea') + campo(`${cam}.autoria`, 'Autoria');
+          corpo = campo(`${cam}.frase`, 'Frase', 'textarea') + campo(`${cam}.autoria`, 'Autoria') +
+            campo(`${cam}.classe`, 'Classe da citação (posição/estilo no CSS do site)');
         } else if (b.tipo === 'html') {
           corpo = campo(`${cam}.html`, 'Trecho (HTML preservado)', 'textarea');
         } else if (b.tipo === 'mergulhe') {
-          corpo = campo(`${cam}.convite`, 'Convite') + campo(`${cam}.texto`, 'Texto', 'textarea') + editorFotosBloco(bi, b);
+          corpo = comuns + campo(`${cam}.convite`, 'Convite') + campo(`${cam}.titulo`, 'Título (a frase grande)') + editorFotosBloco(bi, b);
         } else if (b.tipo === 'carrossel') {
-          corpo = campo(`${cam}.grupo`, 'Grupo (data-grupo)') + editorFotosBloco(bi, b);
+          corpo = comuns + editorFotosBloco(bi, b);
+        } else if (b.tipo === 'grade') {
+          corpo = comuns +
+            campo(`${cam}.colunas`, 'Colunas (classe do CSS do site, ex.: 4, 6, 7)') +
+            campo(`${cam}.proporcao`, 'Proporção (classe do CSS do site, ex.: c45, c23 — vazio = livre)') +
+            editorFotosBloco(bi, b);
         } else {
-          corpo = editorFotosBloco(bi, b);
+          corpo = comuns + editorFotosBloco(bi, b);
         }
         return `<div class="faq-item-ed"><div class="topo"><strong>${bi + 1} · ${ROTULOS_BLOCO[b.tipo] || b.tipo}${b.rotulo ? ' — ' + escHTML(b.rotulo) : ''}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="conteudo.blocos" data-i="${bi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="conteudo.blocos" data-i="${bi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="conteudo.blocos" data-i="${bi}">Remover</button></span></div>${corpo}</div>`;
       }).join('');
@@ -2402,6 +2739,7 @@ function htmlConteudoJonas2() {
       return grupo('Linha do tempo',
         campo('conteudo.titulo', 'Título da página') +
         campo('conteudo.intro', 'Introdução', 'textarea') +
+        campo('conteudo.parametros.ordem', 'Ordem dos marcos', 'select', { valores: [['crescente', 'Cronológica — do mais antigo ao mais recente'], ['decrescente', 'Inversa — do mais recente ao mais antigo']] }) +
         editorLista('conteudo.marcos', c.marcos, (m, i, cam) =>
           campo(`${cam}.ano`, 'Ano/período') + campo(`${cam}.titulo`, 'Título') +
           campo(`${cam}.textoHTML`, 'Texto (aceita links em HTML)', 'textarea') +
@@ -2485,6 +2823,26 @@ function ligarEventosJonas() {
       if (el.type === 'number') v = v === '' ? null : Number(v);
       if (el.dataset.campo.endsWith('.destaque')) v = v === 'true';
       mudou(el.dataset.campo, v);
+    });
+  });
+  // Rótulo da campanha em palavras (hero.rotuloPalavras é uma LISTA
+  // de palavras no estado; o campo edita a lista como uma linha só).
+  corpo.querySelectorAll('[data-palavras]').forEach(el => {
+    el.addEventListener('input', () => {
+      mudou(el.dataset.palavras, el.value.split(/\s+/).filter(Boolean));
+    });
+  });
+  // Botão dos casos do túnel: objeto {rotulo, href} ou null — os dois
+  // campos vazios voltam o caso para "sem botão" (null), como no ar.
+  corpo.querySelectorAll('[data-botao-caso]').forEach(el => {
+    el.addEventListener('input', () => {
+      const i = Number(el.dataset.i);
+      const casos = [...(estado().conteudo.tunel.casos || [])];
+      const rot = corpo.querySelector(`[data-botao-caso="rotulo"][data-i="${i}"]`);
+      const hr = corpo.querySelector(`[data-botao-caso="href"][data-i="${i}"]`);
+      const rotulo = (rot && rot.value || '').trim(), href = (hr && hr.value || '').trim();
+      casos[i] = { ...casos[i], botao: (rotulo || href) ? { rotulo, href } : null };
+      mudou('conteudo.tunel.casos', casos);
     });
   });
   corpo.querySelectorAll('[data-jop]').forEach(b => b.onclick = () => opEmLista(b.dataset.caminho, b.dataset.jop, Number(b.dataset.i)));
@@ -2622,11 +2980,29 @@ function abrirPublicarQualquer() {
 }
 
 $('#btn-globais')?.addEventListener('click', () => abrirGlobais());
+// Fechar as folhas inferiores do mobile (v17): qualquer botão
+// [data-fechar-folha] — no painel de abas ou no trilho de seções —
+// recolhe as duas folhas e devolve a tela ao canvas.
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-fechar-folha]')) {
+    $('#trilho-secoes')?.classList.remove('aberto');
+    $('#painel')?.classList.remove('aberto');
+  }
+});
+// Entrar (faixa de sessão do Painel, v17): limpa a sessão guardada
+// e recarrega — o portão de entrada (gate.js) assume daí.
+$('#btn-entrar-sessao')?.addEventListener('click', () => {
+  try { localStorage.removeItem('studio_sessao'); } catch (e) { /* sem storage */ }
+  try { sessionStorage.removeItem('studio_sessao'); } catch (e) { /* idem */ }
+  location.reload();
+});
 
 // ————————————————— Início —————————————————
 aplicarTema();
 semearSeVazio();
 semearJonas();
+semearClientes();
+semearServico();
 sincronizarAjustesModelos();
 sincronizarModelosDocumentos();
 sincronizarGlobais();

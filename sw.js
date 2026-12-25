@@ -1,7 +1,7 @@
 /* Service worker do Studio — cacheia a casca do programa para
    abrir instalado (PWA) e funcionar com conexão fraca. Os RASCUNHOS moram
    no localStorage; o service worker só cuida dos arquivos do programa. */
-const CACHE = 'editor-sites-v16';
+const CACHE = 'editor-sites-v17';
 const CASCA = [
   './', './index.html', './manifest.webmanifest', './favicon.svg',
   './css/editor.css',
@@ -11,8 +11,17 @@ const CASCA = [
   './js/documentos.js', './js/documentos-semente.js', './js/midia.js'
 ];
 
+// Instalação SEM skipWaiting (v17): a versão nova fica ESPERANDO e a
+// página mostra o aviso "Nova versão do Studio — toque para
+// atualizar"; é o toque dele que aplica (mensagem abaixo) e
+// recarrega. Antes o skipWaiting trocava a casca no meio do uso — e,
+// combinado ao cache do iPhone, ele acabou auditando versão velha
+// sem saber (prints da v15 com a v16 no ar, 2026-12-25).
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CASCA)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CASCA)));
+});
+self.addEventListener('message', e => {
+  if (e.data && e.data.tipo === 'aplicar-atualizacao') self.skipWaiting();
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(chaves =>
