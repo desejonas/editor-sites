@@ -2,10 +2,26 @@
    UM destaque: laranja terracota do serviço (#d9622b).
    A prévia dos sites mantém as cores de cada modelo/cliente. */
 :root{
+  color-scheme:dark;
   --fundo:#131315; --superficie:#1c1c1f; --superficie2:#232327; --linha:#2e2e33;
   --texto:#f2f0eb; --suave:#a49e92; --destaque:#d9622b; --destaque-texto:#fff;
   --ok:#5da271; --alerta:#d9a441; --raio:12px;
 }
+/* Tema CLARO do programa — mesmas variáveis, outra paleta. Vale só
+   para a interface: a prévia é um documento gerado à parte e continua
+   mostrando as cores reais de cada site. O atributo data-tema é
+   resolvido antes da primeira pintura (boot no index.html) a partir
+   da escolha guardada: auto (segue o sistema) · claro · escuro. */
+html[data-tema="claro"]{
+  color-scheme:light;
+  --fundo:#f3f1ec; --superficie:#fffdf8; --superficie2:#eae7df; --linha:#d9d4c7;
+  --texto:#221e17; --suave:#6f6a5c; --destaque:#d9622b; --destaque-texto:#fff;
+  --ok:#3d7a4e; --alerta:#a8741a;
+}
+html[data-tema="claro"] .canvas-wrap{background:#d8d4ca}
+html[data-tema="claro"] .gate-erro{color:#c2452d}
+html[data-tema="claro"] .perigo{color:#c2452d}
+html[data-tema="claro"] .modal-corpo .pub-bloqueios{color:#c22f27}
 *{box-sizing:border-box; margin:0; padding:0}
 /* O atributo hidden vence qualquer display (modais, avisos, selos) */
 [hidden]{display:none!important}
@@ -130,6 +146,11 @@ small.dica{display:block; color:var(--suave); font-size:.78rem; margin-top:.3rem
 .modal-corpo{overflow-y:auto; line-height:1.55}
 .modal-corpo .check{display:flex; gap:.6rem; align-items:flex-start; padding:.45rem 0; border-bottom:1px solid var(--linha)}
 .modal-corpo .check:last-child{border-bottom:0}
+.modal-corpo .check.aviso{background:rgba(217,98,43,.10); border-radius:8px; padding-left:.55rem; padding-right:.55rem}
+.modal-corpo .check.bloqueio{background:rgba(198,52,43,.14); border-radius:8px; padding-left:.55rem; padding-right:.55rem}
+.modal-corpo .check .check-dica{color:var(--suave); font-size:.85em}
+.modal-corpo .pub-avisos{margin-top:.85rem; color:var(--destaque); font-weight:700}
+.modal-corpo .pub-bloqueios{margin-top:.85rem; color:#e0655f; font-weight:700}
 #modal-rodape{display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem; flex-wrap:wrap}
 #modal-rodape .btn-laranja, #modal-rodape .btn-neutro{white-space:nowrap}
 #toast{position:fixed; left:50%; bottom:1.4rem; transform:translateX(-50%); background:var(--superficie2); border:1px solid var(--destaque); color:var(--texto); padding:.65rem 1.1rem; border-radius:999px; z-index:90; font-size:.9rem; box-shadow:0 10px 30px rgba(0,0,0,.45)}

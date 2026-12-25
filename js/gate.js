@@ -175,6 +175,21 @@
     erro.hidden = false;
   }
 
+  // Bloquear: encerra a sessão (no servidor e neste aparelho) e volta
+  // à tela de entrada. A fiação vem ANTES das ramificações abaixo —
+  // quem entra por sessão guardada também precisa do botão vivo.
+  var bloquear = document.getElementById('btn-bloquear');
+  if (bloquear) {
+    bloquear.addEventListener('click', function () {
+      var s = lerSessao();
+      try {
+        localStorage.removeItem(SES); sessionStorage.removeItem(SES);
+      } catch (e) { /* ignora */ }
+      if (s && s.t) { post({ tipo: 'sair', sessao: s.t }).catch(function () {}); }
+      location.reload();
+    });
+  }
+
   // Redefinição vinda do e-mail: #redefinir=<código>
   var matchRedef = (location.hash || '').match(/#redefinir=([\w-]+)/);
   if (matchRedef) {
@@ -233,16 +248,5 @@
     });
   });
 
-  var bloquear = document.getElementById('btn-bloquear');
-  if (bloquear) {
-    bloquear.addEventListener('click', function () {
-      var s = lerSessao();
-      try {
-        localStorage.removeItem(SES); sessionStorage.removeItem(SES);
-      } catch (e) { /* ignora */ }
-      if (s && s.t) { post({ tipo: 'sair', sessao: s.t }).catch(function () {}); }
-      location.reload();
-    });
-  }
   if (senha) senha.focus();
 })();

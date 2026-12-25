@@ -4,7 +4,8 @@
 import { MODELOS, modeloPorId, CLIMAS, PUBLICOS } from './presets.js';
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
-import { lerConfig, salvarConfig, intermediarioConfigurado, publicarSite, repoDoSite } from './intermediario.js';
+import { publicarSite, repoDoSite, lerSessao } from './intermediario.js';
+import { explicarErro, ehErroCota, erroDeSessao } from './mensagens.js';
 
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -15,10 +16,40 @@ const chaveSite = id => 'editor-sites:site:' + id;
 function carregarIndice() {
   try { return JSON.parse(localStorage.getItem(CHAVE_INDICE)) || null; } catch (e) { return null; }
 }
+let avisouArmazenamento = false;
 function salvarRegistro(id, reg) {
-  localStorage.setItem(chaveSite(id), JSON.stringify(reg));
+  // A pilha de Desfazer/Refazer vive na MEMÓRIA durante o uso; no
+  // armazenamento local persistem no máximo as últimas 3 posições.
+  // Persistir a pilha inteira multiplicava o peso do estado (fotos
+  // embutidas) e estourou a cota do Safari em 2026-12-25.
+  const fatia = reg.historico.slice(Math.max(0, reg.histIdx - 2), reg.histIdx + 1);
+  const grav = { ...reg, historico: fatia, histIdx: fatia.length - 1 };
+  try {
+    localStorage.setItem(chaveSite(id), JSON.stringify(grav));
+    avisouArmazenamento = false;
+  } catch (e) {
+    if (!ehErroCota(e)) {
+      if (!avisouArmazenamento) { avisouArmazenamento = true; toast(explicarErro(e)); }
+      return;
+    }
+    // Cota estourada: descarta a pilha persistida e tenta de novo —
+    // o rascunho em si é o que não pode se perder.
+    try {
+      localStorage.setItem(chaveSite(id), JSON.stringify({ ...grav, historico: [], histIdx: -1 }));
+      if (!avisouArmazenamento) {
+        avisouArmazenamento = true;
+        toast('Armazenamento deste navegador quase cheio: descartei a pilha de Desfazer salva para o rascunho caber.');
+      }
+    } catch (e2) {
+      if (!avisouArmazenamento) { avisouArmazenamento = true; toast(explicarErro(e2)); }
+      return;
+    }
+  }
   const idx = carregarIndice() || [];
-  if (!idx.includes(id)) { idx.push(id); localStorage.setItem(CHAVE_INDICE, JSON.stringify(idx)); }
+  if (!idx.includes(id)) {
+    idx.push(id);
+    try { localStorage.setItem(CHAVE_INDICE, JSON.stringify(idx)); } catch (e) { /* índice se reconstrói no uso */ }
+  }
 }
 function carregarRegistro(id) {
   try { return JSON.parse(localStorage.getItem(chaveSite(id))); } catch (e) { return null; }
@@ -55,6 +86,45 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 3400);
 }
+
+// ————————————————— Tema do programa (só a interface) —————————————————
+// Três estados: auto (segue o sistema, padrão) · claro · escuro.
+// A escolha persiste por aparelho ('studio_tema'); o atributo
+// data-tema no <html> é quem o CSS lê — e já nasce certo na abertura
+// pelo boot do index.html, sem flash. No automático, se o sistema
+// virar o tema com o programa aberto, a interface acompanha na hora.
+// A prévia NUNCA é afetada: ela é um documento gerado à parte, com as
+// cores reais de cada site.
+const CHAVE_TEMA = 'studio_tema';
+const mqTemaSistema = window.matchMedia('(prefers-color-scheme: dark)');
+function escolhaTema() {
+  try { return localStorage.getItem(CHAVE_TEMA) || 'auto'; } catch (e) { return 'auto'; }
+}
+function aplicarTema() {
+  const esc = escolhaTema();
+  const escuro = esc === 'escuro' || (esc === 'auto' && mqTemaSistema.matches);
+  document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+  document.documentElement.dataset.temaEscolha = esc;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = escuro ? '#17171a' : '#f3f1ec';
+  document.querySelectorAll('[data-tema-op]').forEach(b =>
+    b.classList.toggle('ativo', b.dataset.temaOp === esc));
+}
+function definirTema(esc) {
+  try { localStorage.setItem(CHAVE_TEMA, esc); } catch (e) { /* vale para a sessão */ }
+  aplicarTema();
+}
+if (mqTemaSistema.addEventListener) mqTemaSistema.addEventListener('change', () => { if (escolhaTema() === 'auto') aplicarTema(); });
+else if (mqTemaSistema.addListener) mqTemaSistema.addListener(() => { if (escolhaTema() === 'auto') aplicarTema(); });
+// ⌘⇧M / Ctrl+⇧M: circula Automático → Claro → Escuro (vale em qualquer tela).
+document.addEventListener('keydown', ev => {
+  if (!(ev.metaKey || ev.ctrlKey) || !ev.shiftKey || ev.key.toLowerCase() !== 'm') return;
+  ev.preventDefault();
+  const ordem = ['auto', 'claro', 'escuro'];
+  const prox = ordem[(ordem.indexOf(escolhaTema()) + 1) % ordem.length];
+  definirTema(prox);
+  toast('Tema do programa: ' + ({ auto: 'Automático (segue o sistema)', claro: 'Claro', escuro: 'Escuro' })[prox] + '.');
+});
 
 // ————————————————— PAINEL —————————————————
 function renderPainel() {
@@ -101,19 +171,14 @@ function renderPainel() {
     faixa.hidden = false;
     $('#faixa-texto').textContent = pendentes.join(' · ');
   } else faixa.hidden = true;
-  $('#modo-intermediario').textContent = 'Studio v9 · ' + (intermediarioConfigurado()
-    ? 'Intermediário conectado: publicação e sincronização ativas.'
-    : 'Modo local: rascunhos neste aparelho; publicar gera os arquivos para envio. Configure o intermediário em Configurações para publicar direto.');
+  $('#modo-intermediario').textContent = 'Studio v10 · ' + (lerSessao()
+    ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
+    : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
 }
 
 function baixarJSON(obj, nome) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
-  a.download = nome; a.click(); URL.revokeObjectURL(a.href);
-}
-function baixarTexto(texto, nome, tipo = 'text/html') {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([texto], { type: tipo }));
   a.download = nome; a.click(); URL.revokeObjectURL(a.href);
 }
 
@@ -432,19 +497,50 @@ function aplicarClima(clima) {
 }
 
 // ————————————————— Fotos: trocar e enquadrar —————————————————
+// Foto que entra por upload é comprimida no navegador ANTES de virar
+// parte do estado: no máximo 1600px no maior lado, JPEG qualidade 0,82.
+// Foto crua de celular embutida no estado foi o que estourou a cota do
+// Safari em 2026-12-25. SVG não é raster — passa intocado.
+function comprimirFoto(arquivo) {
+  if (arquivo.type === 'image/svg+xml') {
+    return new Promise((resolve, reject) => {
+      const leitor = new FileReader();
+      leitor.onload = () => resolve(leitor.result);
+      leitor.onerror = reject;
+      leitor.readAsDataURL(arquivo);
+    });
+  }
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(arquivo);
+    const img = new Image();
+    img.onload = () => {
+      const maior = Math.max(img.naturalWidth, img.naturalHeight);
+      const escala = maior > 1600 ? 1600 / maior : 1;
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.naturalWidth * escala));
+      cv.height = Math.max(1, Math.round(img.naturalHeight * escala));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
 function trocarFoto(slot) {
   abrirModal('Trocar foto', `
     <label class="campo"><span>Endereço da foto (URL)</span><input type="text" id="foto-url" placeholder="https://…"></label>
     <label class="campo"><span>…ou um arquivo deste aparelho</span><input type="file" id="foto-arquivo" accept="image/*"></label>
-    <small class="dica">Arquivo vira parte do estado (base64) — para fotos grandes, prefira a URL do repositório do site.</small>`,
+    <small class="dica">Arquivo vira parte do estado — ao entrar, ele é comprimido automaticamente (no máximo 1600px, JPEG) para o site continuar leve.</small>`,
     [{ rotulo: 'Cancelar' }, {
       rotulo: 'Usar foto', primario: true, acao: () => {
         const url = $('#foto-url').value.trim();
         const arq = $('#foto-arquivo').files[0];
         if (arq) {
-          const leitor = new FileReader();
-          leitor.onload = () => { mudou(`fotos.${slot}.src`, leitor.result); renderPainelLateral(); };
-          leitor.readAsDataURL(arq);
+          comprimirFoto(arq)
+            .then(src => { mudou(`fotos.${slot}.src`, src); renderPainelLateral(); })
+            .catch(() => toast('Não consegui ler esse arquivo de foto. Tente outro arquivo ou use uma URL.'));
         } else if (url) { mudou(`fotos.${slot}.src`, url); renderPainelLateral(); }
       }
     }]);
@@ -541,40 +637,43 @@ $('#modal-fechar').addEventListener('click', fecharModal);
 function abrirPublicar() {
   const e = estado();
   const itens = checklistPublicacao(e, mobileConferida);
-  const tudoOk = itens.every(i => i.ok);
+  // A lista AVISA; só o endereço bloqueia (sem ele não há onde
+  // publicar). Publicar com pendências é decisão do Jonas.
+  const bloqueios = itens.filter(i => !i.ok && i.bloqueia);
+  const avisos = itens.filter(i => !i.ok && !i.bloqueia);
   abrirModal('Publicar site', `
     <div style="background:var(--superficie2);border:1px solid var(--destaque);border-radius:12px;padding:1rem;margin-bottom:1rem">
       <small style="letter-spacing:.14em;color:var(--suave)">VOCÊ VAI PUBLICAR</small>
       <p style="font-size:1.25rem;font-weight:800;margin:.2rem 0">${nomeExibicao(e)}</p>
       <p style="color:var(--suave)">${e.ficha.dominio || e.publicacao.endereco || 'sem endereço'} · repositório clientes-jonasaraujo/${repoDoSite(e)}</p>
     </div>
-    ${itens.map(i => `<div class="check"><span>${i.ok ? '✅' : '⬜'}</span><span>${i.rotulo}</span></div>`).join('')}
-    ${intermediarioConfigurado() ? '' : '<small class="dica" style="margin-top:.8rem;display:block">Modo local (intermediário não configurado): confirmar gera o index.html e o estado.json para envio manual ao repositório.</small>'}`,
+    ${itens.map(i => `<div class="check ${i.ok ? 'ok' : (i.bloqueia ? 'bloqueio' : 'aviso')}"><span>${i.ok ? '✅' : (i.bloqueia ? '⛔' : '⚠️')}</span><span>${i.rotulo}${i.ok ? '' : `<br><small class="check-dica">${i.dica}</small>`}</span></div>`).join('')}
+    ${avisos.length ? '<p class="pub-avisos">Há pendências — você pode publicar mesmo assim.</p>' : ''}
+    ${bloqueios.length ? '<p class="pub-bloqueios">Falta o endereço de publicação — sem ele, não há onde publicar. A dica está no item marcado acima.</p>' : ''}`,
     [{ rotulo: 'Cancelar' }, {
-      rotulo: 'Confirmar publicação', primario: true, desabilitado: !tudoOk, manterAberto: true,
+      rotulo: 'Confirmar publicação', primario: true, desabilitado: bloqueios.length > 0, manterAberto: true,
       acao: async () => { await executarPublicacao(); }
     }]);
 }
 
 async function executarPublicacao() {
   const e = estado();
+  if (!lerSessao()) {
+    $('#modal-corpo').innerHTML = `<p>Não foi possível publicar. ${explicarErro(erroDeSessao())}</p>`;
+    return;
+  }
   const html = gerarSiteHTML(e);
   try {
-    if (intermediarioConfigurado()) {
-      $('#modal-corpo').innerHTML = '<p>Publicando pelo intermediário…</p>';
-      await publicarSite(e, html);
-    } else {
-      baixarTexto(html, 'index.html');
-      baixarJSON(e, 'estado.json');
-    }
+    $('#modal-corpo').innerHTML = '<p>Publicando pelo intermediário…</p>';
+    await publicarSite(e, html);
     atual.reg.publicado = clone(e);
     atual.reg.publicado.saude.ultimaPublicacao = new Date().toISOString();
     atual.reg.rascunho.saude.ultimaPublicacao = atual.reg.publicado.saude.ultimaPublicacao;
     salvarRegistro(atual.id, atual.reg);
     fecharModal(); renderBarra();
-    toast(intermediarioConfigurado() ? 'Publicado. O GitHub Pages leva ~1–2 min para refletir.' : 'Arquivos gerados. Envie index.html e estado.json ao repositório para concluir (modo local).');
+    toast('Publicado. O GitHub Pages leva ~1–2 min para refletir.');
   } catch (err) {
-    $('#modal-corpo').innerHTML = `<p>Não foi possível publicar: ${err.message}</p>`;
+    $('#modal-corpo').innerHTML = `<p>Não foi possível publicar. ${explicarErro(err)}</p>`;
   }
 }
 
@@ -644,19 +743,16 @@ $('#btn-novo-site').addEventListener('click', () => {
     }]);
 });
 $('#btn-config').addEventListener('click', () => {
-  const cfg = lerConfig();
   abrirModal('Configurações', `
-    <p style="margin-bottom:.8rem"><strong>Intermediário (Apps Script)</strong></p>
-    <label class="campo"><span>URL da web app</span><input type="text" id="cfg-url" value="${cfg.url || ''}" placeholder="https://script.google.com/macros/s/…/exec"></label>
-    <label class="campo"><span>Segredo compartilhado</span><input type="password" id="cfg-segredo" value="${cfg.segredo || ''}"></label>
-    <small class="dica">Sem URL, o editor roda em modo local. A implantação do intermediário está no RUNBOOK do editor (passo do Jonas: colar o código, definir as Propriedades do Script e publicar a web app).</small>
-        <p style="margin:1.1rem 0 .5rem"><strong>Senha do Studio</strong></p>
-    <label class="campo"><span>Código de ativação — envie à Tilda para fixar a senha única</span><input type="text" id="cfg-codigo" readonly value="${window.StudioSenha ? StudioSenha.codigoAtivacao() : ''}"></label>
-    <small class="dica">${window.StudioSenha && StudioSenha.ativado() ? 'Senha única ativa: nenhum aparelho novo oferece criar senha.' : 'Enquanto a senha única não é ativada, cada aparelho novo oferece criar a própria senha (que só vale nele). Com o código fixado no programa, essa oferta some de vez.'}</small>
-    <label class="campo"><span>Senha atual</span><input type="password" id="cfg-senha-atual"></label>
-    <label class="campo"><span>Nova senha</span><input type="password" id="cfg-senha-nova"></label>
-    <label class="campo"><span>Repita a nova senha</span><input type="password" id="cfg-senha-nova2"></label>
-    <small class="dica">Trocar a senha vale na hora neste aparelho e gera um código de ativação novo. Nos outros aparelhos, a troca passa a valer quando o código novo for fixado.</small>
+    <p style="margin-bottom:.5rem"><strong>Aparência</strong></p>
+    <div class="segmentado" role="group" aria-label="Tema do programa">
+      <button type="button" data-tema-op="auto">Automático</button>
+      <button type="button" data-tema-op="claro">Claro</button>
+      <button type="button" data-tema-op="escuro">Escuro</button>
+    </div>
+    <small class="dica" style="display:block;margin-top:.5rem">Automático acompanha o tema do sistema deste aparelho — inclusive se ele virar com o Studio aberto. A escolha vale só para a interface do programa: a prévia continua mostrando as cores reais de cada site. Atalho: ⌘⇧M troca o tema de qualquer tela.</small>
+    <p style="margin:1.1rem 0 .8rem"><strong>Acesso</strong></p>
+    <small class="dica">O Studio fala com o intermediário pela sua sessão — não há nada para configurar por aparelho. Aparelho novo: é só abrir o Studio e entrar com a sua senha. Troca de senha: pelo “Esqueci a senha” na tela de entrada (o link vai para o seu e-mail).</small>
     <p style="margin:1.1rem 0 .5rem"><strong>Face ID / Touch ID neste aparelho</strong></p>
     <small class="dica" id="cfg-bio-estado">Verificando disponibilidade…</small>
     <div style="display:flex; gap:.6rem; margin-top:.6rem">
@@ -664,26 +760,10 @@ $('#btn-config').addEventListener('click', () => {
       <button type="button" class="btn-fantasma" id="cfg-bio-desativar">Desativar</button>
     </div>
     <small class="dica">Atalho deste aparelho: a biometria destrava a entrada sem digitar a senha. A senha continua existindo (é ela que vale em aparelho novo e na redefinição por e-mail). A opção precisa do endereço em HTTPS para funcionar.</small>
-
-<p style="margin:1.1rem 0 .5rem"><strong>Importar estado</strong></p>
+    <p style="margin:1.1rem 0 .5rem"><strong>Importar estado</strong></p>
     <label class="campo"><span>Arquivo estado.json de um site</span><input type="file" id="cfg-importar" accept="application/json"></label>`,
-    [{ rotulo: 'Fechar' }, { rotulo: 'Copiar código', manterAberto: true, acao: () => {
-        const i = $('#cfg-codigo'); i.select();
-        try { if (navigator.clipboard) navigator.clipboard.writeText(i.value); } catch (e) {}
-        toast('Código de ativação pronto: cole aqui no chat para a Tilda fixar.');
-      } }, {
-        rotulo: 'Trocar a senha', manterAberto: true, acao: () => {
-          const nova = $('#cfg-senha-nova').value;
-          if (nova !== $('#cfg-senha-nova2').value) { toast('A nova senha e a repetição não conferem.'); return; }
-          const r = StudioSenha.trocar($('#cfg-senha-atual').value, nova);
-          if (r.erro) { toast(r.erro); return; }
-          $('#cfg-codigo').value = r.codigo;
-          $('#cfg-senha-atual').value = ''; $('#cfg-senha-nova').value = ''; $('#cfg-senha-nova2').value = '';
-          toast('Senha trocada neste aparelho. O código de ativação foi atualizado.');
-        }
-      }, {
+    [{ rotulo: 'Fechar' }, {
       rotulo: 'Salvar configurações', primario: true, acao: () => {
-        salvarConfig({ url: $('#cfg-url').value.trim(), segredo: $('#cfg-segredo').value });
         const arq = $('#cfg-importar').files[0];
         if (arq) {
           arq.text().then(t => {
@@ -692,7 +772,13 @@ $('#btn-config').addEventListener('click', () => {
             renderPainel(); toast('Estado importado: ' + nomeExibicao(e));
           });
         } else renderPainel();
-  // Face ID / Touch ID — fiação dos botões da seção (desbloqueio local)
+      }
+    }]);
+  // Aparência — fiação do controle segmentado de tema.
+  document.querySelectorAll('[data-tema-op]').forEach(b =>
+    b.addEventListener('click', () => definirTema(b.dataset.temaOp)));
+  aplicarTema();
+  // Face ID / Touch ID — fiação dos botões da seção, na abertura do modal.
   const bioEstado = document.getElementById('cfg-bio-estado');
   if (bioEstado && window.StudioBio) {
     StudioBio.disponivel().then(function (d) {
@@ -711,10 +797,9 @@ $('#btn-config').addEventListener('click', () => {
       toast('Face ID / Touch ID desativado neste aparelho.');
     });
   }
-      }
-    }]);
 });
 
 // ————————————————— Início —————————————————
+aplicarTema();
 semearSeVazio();
 renderPainel();

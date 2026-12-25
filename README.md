@@ -10,13 +10,18 @@ cliente do serviço Sites para Psicólogos a partir dos 8 modelos.
   O HTML é sempre **gerado** dele por `js/gerador.js` — nunca editado à mão.
   A prévia do editor usa o mesmo gerador da publicação: prévia = publicado.
 - **Rascunho × publicado separados.** Salvar é automático e só mexe no
-  rascunho; publicar é manual, com checklist que bloqueia.
+  rascunho; publicar é manual. A lista pré-publicar **avisa** (só o
+  endereço de publicação bloqueia) — publicar com pendências é decisão
+  do Jonas.
 - **Publicação via intermediário** (Apps Script): o editor não guarda
   segredos; o intermediário guarda o token do GitHub nas Propriedades do
   Script e faz o commit de `index.html` + `estado.json` no repositório da
   cliente (organização `clientes-jonasaraujo`, GitHub Pages).
-- **Sem intermediário configurado**, o editor roda em **modo local**:
-  rascunhos no aparelho e publicação = baixar os arquivos gerados.
+- **Entrada = login do intermediário**, em qualquer aparelho: abrir o
+  Studio e digitar a senha (sessão de 30 dias por aparelho). A URL do
+  intermediário é constante do programa — nada se configura por
+  aparelho. Sem conexão, o rascunho continua no aparelho e o Publicar
+  avisa que precisa de conexão.
 - **IA é módulo opcional e isolado** (adaptar textos, via intermediário,
   com a chave guardada lá). Desligada, o editor inteiro funciona.
 - **Backups em três camadas:** código versionado no GitHub; estado de cada
@@ -33,6 +38,8 @@ js/presets.js     os 8 modelos (7 parâmetros reais de cada um)
 js/estado.js      esquema do estado + demonstração fictícia + checklist
 js/gerador.js     estado + preset → HTML do site (navegador e Node)
 js/intermediario.js  cliente do Apps Script (publicar/estado/IA)
+js/mensagens.js   mensagens ao usuário em português (causa + próximo passo)
+js/gate.js        tela de entrada (login, esqueci a senha, Face ID)
 js/app.js         a aplicação do editor
 intermediario/apps-script-editor.gs   o intermediário (implantar 1 vez)
 scripts/gerar-site.mjs   gera um site pela linha de comando (teste/emergência)

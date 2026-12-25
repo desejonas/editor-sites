@@ -26,13 +26,17 @@ republica sozinho e o service worker troca a casca na abertura seguinte.
 
 ## 2. Implantar o intermediário (uma vez) — **[passo do Jonas]**
 
-Sem ele, o editor roda em **modo local** (rascunhos no aparelho;
-publicar baixa os arquivos). Com ele: publicação real e sincronização.
+Ele é a porta de entrada do Studio: sem ele não há login nem
+publicação. Com ele: login, publicação real e sincronização. (O antigo
+"modo local" — rascunhos no aparelho e publicação baixando arquivos —
+foi aposentado em 2026-12-25.)
 
 1. Em script.google.com, criar um projeto novo e colar o conteúdo de
    `intermediario/apps-script-editor.gs`.
 2. Configurações do projeto → **Propriedades do script**:
-   - `SEGREDO` — uma senha combinada (a mesma que vai no editor);
+   - `SEGREDO` — uma senha combinada; ela mora **só** no servidor
+     (protege a página de configuração da senha) e **não** é digitada
+     no editor;
    - `GITHUB_TOKEN` — token fine-grained do GitHub com acesso de
      leitura/escrita de conteúdo aos repositórios da organização
      `clientes-jonasaraujo`;
@@ -40,7 +44,10 @@ publicar baixa os arquivos). Com ele: publicação real e sincronização.
      `gemini`), `IA_CHAVE`, `IA_MODELO` (modelo pequeno/barato).
 3. Implantar → Nova implantação → **Web app**: executar como "Eu",
    acesso "Qualquer pessoa". Copiar a URL `/exec`.
-4. No editor: Painel → Configurações → colar URL e segredo → Salvar.
+4. A URL `/exec` é **constante do programa** (`URL_INTERMEDIARIO` em
+   `js/intermediario.js` e em `js/gate.js` — manter as duas iguais).
+   Nada se cola no editor: se a implantação mudar de URL, troca-se a
+   constante no código e publica-se uma versão nova do editor.
 5. Para cada cliente nova, o repositório é criado pelo intermediário na
    primeira publicação; **ativar o GitHub Pages** do repositório dela
    (Settings → Pages → branch `main`) e ligar o domínio personalizado
@@ -73,9 +80,12 @@ verdade — usuário único, sem criação de conta:
    só destrava a sessão guardada naquele aparelho — nunca substitui a
    senha — e exige o endereço em HTTPS (contexto seguro).
 
-Enquanto o intermediário não é implantado, vale a trava local por
-aparelho (a senha criada no primeiro uso de cada aparelho, com troca
-nas Configurações e código de ativação para fixá-la no programa).
+**Aparelho novo (ou navegador novo): é só abrir o Studio e entrar com
+a senha** — não há nada para configurar, colar ou ativar. A trava local
+por aparelho que existia antes do intermediário (senha criada no
+primeiro uso de cada aparelho, código de ativação, troca local) foi
+**aposentada em 2026-12-25**: a entrada é sempre o login acima, e as
+chamadas do editor ao intermediário vão com a sessão desse login.
 
 ## 3. Fluxo de uso (por site)
 
@@ -88,9 +98,12 @@ nas Configurações e código de ativação para fixá-la no programa).
 4. Clicar na prévia seleciona o elemento e abre o campo certo; os
    aparelhos (desktop/tablet/mobile) alternam a largura da prévia.
    Conferir o mobile marca o item do checklist.
-5. **Publicar**: o modal mostra nome + endereço em destaque e o
-   checklist (nome+CRP, WhatsApp, domínio, título da aba, imagem de
-   compartilhamento, prévia mobile). Bloqueia enquanto faltar item.
+5. **Publicar**: o modal mostra nome + endereço em destaque e a lista
+   pré-publicar (nome+CRP, WhatsApp, domínio, título da aba, imagem de
+   compartilhamento, prévia mobile). A lista **avisa, não bloqueia**:
+   cada pendência aparece em laranja com a dica de onde se resolve, e
+   publicar com pendências é decisão do Jonas. Só o **endereço de
+   publicação** bloqueia — sem ele, não há onde publicar.
 6. Publicar grava `index.html` + `estado.json` no repositório da cliente;
    o Pages reflete em ~1–2 min. O selo do site vira "Publicado" e a
    saúde registra a data.
@@ -98,9 +111,17 @@ nas Configurações e código de ativação para fixá-la no programa).
    Publicação (aguardando/aprovado/pediu alterações) — o Painel lista o
    que precisa dele na faixa "Precisa de você".
 
-Desfazer/Refazer: botões na barra e Ctrl+Z / Ctrl+Shift+Z — a pilha é
-salva junto do rascunho (dá para desfazer num aparelho o que foi feito
-noutro, com o intermediário sincronizando o estado publicado).
+Desfazer/Refazer: botões na barra e Ctrl+Z / Ctrl+Shift+Z — a pilha
+vive na memória durante o uso; no armazenamento do aparelho persistem
+só as **últimas 3 posições** (a pilha inteira multiplicava o peso do
+estado e estourou a cota do Safari em 2026-12-25). O que sincroniza
+entre aparelhos é o estado **publicado**, via intermediário.
+
+Tema do programa: Configurações → Aparência —
+**Automático** (segue o sistema, inclusive ao vivo) · **Claro** ·
+**Escuro**; a escolha persiste por aparelho e o atalho **⌘⇧M** circula
+pelos três estados. O tema muda só a interface; a prévia mantém as
+cores reais de cada site.
 
 ## 4. Backups (pedido do Jonas, 2026-12-24)
 
