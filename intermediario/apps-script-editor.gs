@@ -56,6 +56,15 @@
  *                     desatualizado" no rodapé. (Implantação antiga
  *                     nem conhece este tipo — o Studio trata como
  *                     "não confirmado", sem alarme.)
+ *   tipos 'receber-pedido' / 'ler-pedidos' / 'gravar-pedidos' e
+ *   'ler-opcoes-cliente' / 'gravar-opcoes-cliente' (v20, versão 6
+ *   deste intermediário) → os pedidos automáticos do briefing e o
+ *                     cardápio de opções da cliente, como documentos
+ *                     (pedidos.json / opcoes-cliente.json) no
+ *                     repositório studio-documentos. 'receber-pedido'
+ *                     é chamado pelo script do briefing (não pelo
+ *                     Studio): aceita a chave compartilhada da
+ *                     propriedade PEDIDOS_CHAVE, quando definida.
  *
  * LOGIN DO STUDIO (usuário único: o Jonas, em qualquer aparelho):
  *   tipo 'login'             → confere a senha (hash SHA-256 com sal,
@@ -98,8 +107,8 @@ var ORG = 'clientes-jonasaraujo';
 // Versão DESTE intermediário e os recursos que ele traz — é o que o
 // tipo 'versao' responde ao Studio. Subir a versão a cada leva nova
 // de tipos; o Studio compara com a esperada por ele.
-var VERSAO_INTERMEDIARIO = 5;
-var RECURSOS_INTERMEDIARIO = ['ajustes-modelos', 'globais', 'publicar-pagina', 'modelos-documentos', 'apagar-repo', 'rascunhos'];
+var VERSAO_INTERMEDIARIO = 6;
+var RECURSOS_INTERMEDIARIO = ['ajustes-modelos', 'globais', 'publicar-pagina', 'modelos-documentos', 'apagar-repo', 'rascunhos', 'pedidos', 'opcoes-cliente'];
 
 function props() { return PropertiesService.getScriptProperties(); }
 
@@ -117,6 +126,10 @@ function doPost(e) {
     }
     // Tipos do login: não pedem segredo (a senha/código É a credencial).
     if (d.tipo === 'login') return saida(login(d));
+    // Pedido do briefing (v20): quem chama é o script do briefing,
+    // não o Studio — a credencial é a chave de pedido compartilhada
+    // (propriedade PEDIDOS_CHAVE, quando definida nos dois projetos).
+    if (d.tipo === 'receber-pedido') return saida(receberPedido(d));
     if (d.tipo === 'pedir_redefinicao') return saida(pedirRedefinicao());
     if (d.tipo === 'redefinir') return saida(redefinir(d));
     if (d.tipo === 'definir_senha') return saida(definirSenha(d));
@@ -136,6 +149,10 @@ function doPost(e) {
     if (d.tipo === 'apagar-repo') return saida(apagarRepo(d));
     if (d.tipo === 'ler-rascunhos') return saida(lerRascunhos());
     if (d.tipo === 'gravar-rascunhos') return saida(gravarRascunhos(d));
+    if (d.tipo === 'ler-pedidos') return saida(lerPedidos());
+    if (d.tipo === 'gravar-pedidos') return saida(gravarPedidos(d));
+    if (d.tipo === 'ler-opcoes-cliente') return saida(lerOpcoesCliente());
+    if (d.tipo === 'gravar-opcoes-cliente') return saida(gravarOpcoesCliente(d));
     if (d.tipo === 'versao') return saida({ ok: true, versao: VERSAO_INTERMEDIARIO, recursos: RECURSOS_INTERMEDIARIO });
     if (d.tipo === 'adaptar') return saida(adaptar(d));
     return saida({ ok: false, erro: 'Tipo desconhecido: ' + d.tipo });
@@ -533,6 +550,98 @@ function apagarRepo(d) {
   }
   gh('delete', '/repos/' + ORG + '/' + d.repo);
   return { ok: true, repo: ORG + '/' + d.repo };
+}
+
+// ————————————————— Pedidos do briefing e cardápio (v20) —————————————————
+// Pedidos automáticos: o formulário do briefing (script próprio
+// dele) encaminha cada envio para cá (tipo 'receber-pedido'); o
+// pedido cai no documento pedidos.json do repositório de
+// documentos do Studio e o Studio o lista na seção Pedidos, onde
+// o Jonas aprova (vira rascunho de site) ou arquiva. NADA é
+// publicado por este caminho — a conversão mora no Studio.
+// O cardápio de opções da cliente (o que ela pode escolher no
+// briefing, por modelo) é outro documento do mesmo repositório
+// (opcoes-cliente.json): o Studio grava; a página do briefing lê
+// o arquivo publicado direto do repositório (ele é público, como
+// os sites) e cai nos padrões embutidos se a leitura falhar.
+var ARQ_PEDIDOS = 'pedidos.json';
+var ARQ_OPCOES_CLIENTE = 'opcoes-cliente.json';
+
+function lerDocumentoStudio(arquivo) {
+  try {
+    var arq = gh('get', '/repos/' + ORG + '/' + REPO_DOCS + '/contents/' + arquivo);
+    var json = Utilities.newBlob(Utilities.base64Decode(arq.content)).getDataAsString();
+    return JSON.parse(json);
+  } catch (e) {
+    return null;
+  }
+}
+
+function gravarDocumentoStudio(arquivo, documento, mensagem) {
+  try { gh('get', '/repos/' + ORG + '/' + REPO_DOCS); }
+  catch (e) {
+    gh('post', '/orgs/' + ORG + '/repos', {
+      name: REPO_DOCS, private: false, auto_init: true,
+      description: 'Documentos do Studio — Sites para Psicólogos'
+    });
+    Utilities.sleep(1500);
+  }
+  commitArquivo(REPO_DOCS, arquivo, JSON.stringify(documento, null, 2), mensagem);
+  return { ok: true };
+}
+
+function receberPedido(d) {
+  // A chave compartilhada é OPCIONAL na implantação: sem a
+  // propriedade PEDIDOS_CHAVE definida, o tipo aceita (a URL do
+  // intermediário não é pública e o pedido é dado inerte — nada
+  // publica sozinho; quem aprova é o Jonas, no Studio). Com a
+  // propriedade definida AQUI e no projeto do briefing, a chave
+  // errada é recusada.
+  var esperada = props().getProperty('PEDIDOS_CHAVE');
+  if (esperada && d.chavePedido !== esperada) {
+    return { ok: false, erro: 'Chave de pedido inválida.' };
+  }
+  var p = d.pedido || {};
+  var respostas = (p.respostas && typeof p.respostas === 'object') ? p.respostas : {};
+  var doc = lerDocumentoStudio(ARQ_PEDIDOS) || { versao: 1, pedidos: [] };
+  doc.pedidos = Array.isArray(doc.pedidos) ? doc.pedidos : [];
+  var registro = {
+    id: 'ped-' + new Date().getTime().toString(36) + '-' + Utilities.getUuid().slice(0, 6),
+    recebidoEm: new Date().toISOString(),
+    situacao: 'novo',
+    respostas: respostas,
+    escolhas: (p.escolhas && typeof p.escolhas === 'object') ? p.escolhas
+      : (respostas.escolhas && typeof respostas.escolhas === 'object' ? respostas.escolhas : null),
+    siteId: null
+  };
+  doc.pedidos.push(registro);
+  // Teto de sanidade: no máximo 200 registros; ao estourar, saem
+  // primeiro os já resolvidos (aprovados/arquivados), do mais
+  // antigo — pedido novo nunca é descartado em silêncio.
+  while (doc.pedidos.length > 200) {
+    var idx = doc.pedidos.findIndex(function (x) { return x.situacao !== 'novo'; });
+    doc.pedidos.splice(idx >= 0 ? idx : 0, 1);
+  }
+  gravarDocumentoStudio(ARQ_PEDIDOS, doc, 'Studio: pedido recebido pelo briefing');
+  return { ok: true, id: registro.id };
+}
+
+function lerPedidos() {
+  return { ok: true, documento: lerDocumentoStudio(ARQ_PEDIDOS) };
+}
+
+function gravarPedidos(d) {
+  if (!d.documento) throw new Error('Falta o documento de pedidos.');
+  return gravarDocumentoStudio(ARQ_PEDIDOS, d.documento, 'Studio: pedidos atualizados');
+}
+
+function lerOpcoesCliente() {
+  return { ok: true, documento: lerDocumentoStudio(ARQ_OPCOES_CLIENTE) };
+}
+
+function gravarOpcoesCliente(d) {
+  if (!d.documento) throw new Error('Falta o documento de opções da cliente.');
+  return gravarDocumentoStudio(ARQ_OPCOES_CLIENTE, d.documento, 'Studio: opções da cliente atualizadas');
 }
 
 // ————————————————— IA opcional (só textos) —————————————————

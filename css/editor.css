@@ -481,3 +481,9 @@ button.mig-item:hover{background:var(--fundo-2,rgba(127,127,127,.14))}
   .barra-selecao{bottom:calc(4.2rem + env(safe-area-inset-bottom, 0px))}
   .bs-rotulo{max-width:26vw}
 }
+/* ——— v20: cardápio do modelo + pedidos ——— */
+.opc-amostra{width:1.4rem;height:1.4rem;border-radius:6px;border:1px solid var(--linha);display:inline-block;flex:none}
+.pedido-tabela{width:100%;border-collapse:collapse;font-size:.92rem}
+.pedido-tabela td{padding:.3rem .5rem;border-bottom:1px solid var(--linha);vertical-align:top}
+.pedido-tabela td:first-child{color:var(--suave);width:34%;white-space:nowrap}
+.modal-caixa.larga{width:min(880px,100%)}

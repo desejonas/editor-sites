@@ -226,7 +226,7 @@ export async function apagarRepoSite(estado) {
 //   nao-confirmado → sem sessão, sem rede, ou a implantação é tão
 //                    antiga que nem o ping existe — nada quebra; o
 //                    Studio só não pode afirmar a versão.
-export const VERSAO_INTERMEDIARIO_ESPERADA = 5;
+export const VERSAO_INTERMEDIARIO_ESPERADA = 6;
 
 export async function pingIntermediario() {
   const ses = lerSessao();
@@ -262,6 +262,26 @@ export async function buscarRascunhos() {
 }
 export async function gravarRascunhos(documento) {
   return post('gravar-rascunhos', { documento });
+}
+
+// ————————————————— Pedidos automáticos e cardápio (v20) —————————————————
+// Os pedidos que o briefing encaminha (documento pedidos.json) e o
+// cardápio de opções da cliente (documento opcoes-cliente.json),
+// no mesmo repositório de documentos dos ajustes de modelo — a
+// mesma máquina de leitura/escrita. Implantação anterior à versão
+// 6 do intermediário não conhece estes tipos: a chamada volta erro
+// e quem chama segue com o que há no aparelho, em silêncio.
+export async function buscarPedidos() {
+  return post('ler-pedidos', {});
+}
+export async function gravarPedidos(documento) {
+  return post('gravar-pedidos', { documento });
+}
+export async function buscarOpcoesCliente() {
+  return post('ler-opcoes-cliente', {});
+}
+export async function gravarOpcoesCliente(documento) {
+  return post('gravar-opcoes-cliente', { documento });
 }
 
 export function repoDoSite(estado) {

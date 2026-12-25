@@ -63,23 +63,26 @@ conteúdo novo no projeto e publicar uma **nova versão da implantação**
 A URL `/exec` não muda. Sem nova versão, o código novo não entra no
 ar.
 
-**PENDENTE (2026-12-25) — a versão 4 do intermediário.** O `.gs` local
-já contém, numa versão só, TUDO o que falta entrar no ar:
-(1) `ler-ajustes-modelos`/`gravar-ajustes-modelos` (v13);
-(2) `ler-globais`/`gravar-globais` (Fase 2);
-(3) `publicar-pagina`/`ler-pagina-estado` (Fase 2);
-(4) `ler-modelos-documentos`/`gravar-modelos-documentos` (Fase 3);
-(5) `apagar-repo` (Fase 3, Bloco 4 — apagar o repositório de um site
-de cliente; exige que o token tenha permissão de apagar repositórios
-da organização);
-(6) `versao` (ping de versão do Bloco 4).
+**PENDENTE (2026-12-25) — a versão 6 do intermediário.** As versões
+4 (ajustes de modelo, globais, publicar-pagina, modelos-documentos,
+apagar-repo, versao) e 5 (rascunhos sincronizados entre aparelhos)
+já foram publicadas e confirmadas por ping. O `.gs` local está na
+**versão 6**, que acrescenta os pedidos automáticos da rodada v20:
+(1) `receber-pedido` (chamado pelo script do briefing, não pelo
+Studio; aceita a chave compartilhada da propriedade opcional
+`PEDIDOS_CHAVE`);
+(2) `ler-pedidos`/`gravar-pedidos` (documento `pedidos.json`);
+(3) `ler-opcoes-cliente`/`gravar-opcoes-cliente` (documento
+`opcoes-cliente.json` — o cardápio que a página do briefing lê).
 **Falta só o Jonas publicar essa nova versão da implantação** — uma
-vez, cobrindo os seis conjuntos. Até lá: ajustes de modelo, globais e
-modelos de documentos funcionam só localmente em cada aparelho (sem
-erro, só sem sincronizar); "Apagar site publicado" fica desabilitado
-com o motivo; o rodapé do Painel mostra "Versão do intermediário não
-confirmada". Depois de publicar, o rodapé passa a "Intermediário
-atualizado" sozinho, na abertura seguinte.
+vez, pelo mesmo caminho de sempre. Até lá: o bloco Pedidos do
+Painel mostra o aviso de que a lista espera a nova versão e o
+cardápio vale só no aparelho (sem erro, só sem sincronizar); os
+pedidos seguem chegando por e-mail e pela planilha. Depois de
+publicar, o rodapé passa a "Intermediário atualizado" sozinho, na
+abertura seguinte. O script do briefing v15 (que encaminha os
+pedidos) é uma troca separada e posterior — pacote pronto, com o
+passo a passo, em `~/workspace/sites-para-psicologos/v20-pacote-troca/`.
 
 ### 2.1 Login do Studio (senha única, qualquer aparelho)
 

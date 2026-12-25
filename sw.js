@@ -1,11 +1,11 @@
 /* Service worker do Studio — cacheia a casca do programa para
    abrir instalado (PWA) e funcionar com conexão fraca. Os RASCUNHOS moram
    no localStorage; o service worker só cuida dos arquivos do programa. */
-const CACHE = 'editor-sites-v19';
+const CACHE = 'editor-sites-v20';
 const CASCA = [
   './', './index.html', './manifest.webmanifest', './favicon.svg',
   './css/editor.css',
-  './js/gate.js', './js/app.js', './js/gerador.js', './js/presets.js',
+  './js/gate.js', './js/app.js', './js/gerador.js', './js/presets.js', './js/pedidos.js',
   './js/estado.js', './js/intermediario.js', './js/mensagens.js',
   './js/gerador-jonas.js', './js/estado-jonas.js',
   './js/documentos.js', './js/documentos-semente.js', './js/midia.js'

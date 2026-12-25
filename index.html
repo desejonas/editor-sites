@@ -87,6 +87,17 @@
     </div>
   </section>
 
+  <!-- Pedidos (v20): o que o briefing recebeu e encaminhou sozinho.
+       Cada pedido vira rascunho pronto ao ser aprovado aqui — a
+       conversão nunca publica nada. Nasce fechado, como os outros. -->
+  <section class="bloco-painel" data-bloco="pedidos">
+    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="pedidos" aria-expanded="false" aria-controls="bloco-corpo-pedidos"><span>Pedidos</span><span class="bloco-meta"><span data-bloco-conta="pedidos"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-corpo" id="bloco-corpo-pedidos" hidden>
+      <p class="sub" style="margin:0 0 1rem">Os briefings que chegaram pelo site do serviço, já montados: abrir um pedido mostra o site pronto na prévia — aprovar cria o rascunho editável; arquivar tira da frente sem apagar o registro.</p>
+      <div id="lista-pedidos"></div>
+    </div>
+  </section>
+
   <section class="bloco-painel" data-bloco="paginas">
     <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="paginas" aria-expanded="false" aria-controls="bloco-corpo-paginas"><span>Minhas páginas</span><span class="bloco-meta"><span data-bloco-conta="paginas"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
     <div class="bloco-corpo" id="bloco-corpo-paginas" hidden>

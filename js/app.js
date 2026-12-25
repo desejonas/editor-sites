@@ -5,7 +5,8 @@ import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GA
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao, DOCUMENTOS_SERVICO, documentosDoEstado, midiaBancoDoEstado, estadoLivreNovo, estadoLivreJonas, blocoLivreNovo, TIPOS_BLOCO_LIVRE, PARADAS_TAMANHO_LIVRE, moverNaLista } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
 import { gerarPaginaLivreHTML } from './gerador-livre.js';
-import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarEstadoPublicadoCandidatos, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario } from './intermediario.js';
+import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarEstadoPublicadoCandidatos, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario, buscarPedidos, gravarPedidos, buscarOpcoesCliente, gravarOpcoesCliente } from './intermediario.js';
+import { normalizarOpcoesCliente, cardapioDoModelo, estadoDoPedido, resumoEscolhas, MODOS_PUBLICOS, ROTULOS_FORMA_FOTO, ROTULOS_CANTOS, idModeloDoFormulario } from './pedidos.js';
 import { tipoDeMidia, nomeDeMidia, coletarMidiasDoSite, coletarMidiasDaPaginaJonas, juntarBanco } from './midia.js';
 import { gerarPaginaJonasHTML } from './gerador-jonas.js';
 import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas } from './estado-jonas.js';
@@ -205,6 +206,110 @@ function modeloEfetivo(id) {
   if (aj.botaoFator != null) M.botaoFator = aj.botaoFator;
   return M;
 }
+
+// ————————————————— Pedidos automáticos + cardápio (v20) —————————————————
+// O cardápio de opções da cliente (o que ela pode escolher no
+// briefing, por modelo) é um documento próprio, irmão dos ajustes
+// de modelo: mora neste aparelho (localStorage) e sincroniza pelo
+// intermediário (tipos ler/gravar-opcoes-cliente, documento
+// opcoes-cliente.json no studio-documentos). A página do briefing
+// lê o arquivo publicado direto do repositório. Implantação
+// anterior à versão 6 = vale o local, em silêncio. A lógica pura
+// (padrões, normalização, conversora) mora em js/pedidos.js.
+const CHAVE_OPCOES_CLIENTE = 'editor-sites:opcoes-cliente';
+let opcoesCliente = carregarOpcoesCliente();
+let timerSyncOpcoes = null;
+function carregarOpcoesCliente() {
+  try {
+    const j = JSON.parse(localStorage.getItem(CHAVE_OPCOES_CLIENTE));
+    if (j && j.modelos) return normalizarOpcoesCliente(j);
+  } catch (e) { /* cai no padrão derivado dos presets */ }
+  return normalizarOpcoesCliente(null);
+}
+function salvarOpcoesCliente() {
+  opcoesCliente.atualizadoEm = new Date().toISOString();
+  try { localStorage.setItem(CHAVE_OPCOES_CLIENTE, JSON.stringify(opcoesCliente)); } catch (e) { /* cota: vale em memória */ }
+  clearTimeout(timerSyncOpcoes);
+  timerSyncOpcoes = setTimeout(() => {
+    if (!lerSessao()) return;
+    gravarOpcoesCliente(opcoesCliente).catch(() => { /* sem rede/sessão ou intermediário antigo: fica local */ });
+  }, 800);
+}
+function sincronizarOpcoesCliente() {
+  if (!lerSessao()) return;
+  buscarOpcoesCliente().then(j => {
+    if (j && j.documento && j.documento.modelos &&
+        (!opcoesCliente.atualizadoEm || (j.documento.atualizadoEm || '') > opcoesCliente.atualizadoEm)) {
+      opcoesCliente = normalizarOpcoesCliente(j.documento);
+      try { localStorage.setItem(CHAVE_OPCOES_CLIENTE, JSON.stringify(opcoesCliente)); } catch (e) { /* idem */ }
+    }
+  }).catch(() => { /* intermediário antigo ou sem rede: segue o local */ });
+}
+
+// Os pedidos que o briefing encaminhou (documento pedidos.json):
+// o espelho local guarda as situações (novo | aprovado |
+// arquivado); o intermediário é quem RECEBE (tipo receber-pedido,
+// chamado pelo script do briefing). A gravação das situações é
+// com RELEITURA + MESCLA por id: um pedido pode chegar entre a
+// leitura e a gravação do Studio, e a mescla por união (o registro
+// local manda na situação dos ids conhecidos) garante que ele
+// nunca se perca numa escrita do documento inteiro.
+const CHAVE_PEDIDOS = 'editor-sites:pedidos';
+let pedidosDoc = carregarPedidos();
+let timerSyncPedidos = null;
+let syncPedidosEmCurso = false;
+function carregarPedidos() {
+  try {
+    const j = JSON.parse(localStorage.getItem(CHAVE_PEDIDOS));
+    if (j && Array.isArray(j.pedidos)) return { versao: 1, atualizadoEm: j.atualizadoEm || null, pedidos: j.pedidos };
+  } catch (e) { /* cai no vazio */ }
+  return { versao: 1, atualizadoEm: null, pedidos: [] };
+}
+function salvarPedidosLocais() {
+  pedidosDoc.atualizadoEm = new Date().toISOString();
+  try { localStorage.setItem(CHAVE_PEDIDOS, JSON.stringify(pedidosDoc)); } catch (e) { /* cota: vale em memória */ }
+}
+function mesclarPedidos(local, remoto) {
+  const porId = new Map();
+  for (const p of (remoto && remoto.pedidos) || []) porId.set(p.id, p);
+  for (const p of local.pedidos || []) porId.set(p.id, p); // o local manda nos ids que conhece
+  return { versao: 1, atualizadoEm: new Date().toISOString(), pedidos: [...porId.values()] };
+}
+async function enviarPedidos() {
+  if (!lerSessao() || syncPedidosEmCurso) return;
+  syncPedidosEmCurso = true;
+  try {
+    const r = await buscarPedidos();
+    const mesclado = mesclarPedidos(pedidosDoc, r && r.documento);
+    pedidosDoc = mesclado;
+    salvarPedidosLocais();
+    await gravarPedidos(pedidosDoc);
+  } catch (e) { /* intermediário antigo ou sem rede: fica local */ }
+  syncPedidosEmCurso = false;
+}
+function agendarSyncPedidos() {
+  salvarPedidosLocais();
+  clearTimeout(timerSyncPedidos);
+  timerSyncPedidos = setTimeout(enviarPedidos, 800);
+}
+async function sincronizarPedidos() {
+  if (!lerSessao() || syncPedidosEmCurso) return;
+  syncPedidosEmCurso = true;
+  let mudou = false;
+  try {
+    const r = await buscarPedidos();
+    if (r && r.documento && Array.isArray(r.documento.pedidos)) {
+      const antes = JSON.stringify(pedidosDoc.pedidos.map(p => p.id + ':' + p.situacao));
+      pedidosDoc = mesclarPedidos(pedidosDoc, r.documento);
+      salvarPedidosLocais();
+      mudou = JSON.stringify(pedidosDoc.pedidos.map(p => p.id + ':' + p.situacao)) !== antes;
+    }
+  } catch (e) { /* intermediário antigo ou sem rede: segue o local */ }
+  syncPedidosEmCurso = false;
+  if (mudou) { pintarPedidos(); pintarBlocosPainel(); }
+}
+const pedidoPorId = id => (pedidosDoc.pedidos || []).find(p => p.id === id);
+const pedidosNovos = () => (pedidosDoc.pedidos || []).filter(p => p.situacao === 'novo');
 
 // ————————————————— Fase 2: páginas do Jonas + elementos globais —————————————————
 // Os estados dele têm tipo 'jonas' (esquema pagina/cabeca/conteudo) e
@@ -660,8 +765,8 @@ function pintarModelos() {
 // estado vive nesta variável, só na memória: NÃO persiste entre
 // aberturas (persistir era o comportamento que ele rejeitou).
 let blocoAbertoPainel = null;
-let contasBlocosPainel = { clientes: 0, paginas: 0, modelos: 0, arquivados: 0 };
-const ROTULOS_CONTA_BLOCO = { clientes: 'site(s)', paginas: 'página(s)', modelos: 'modelo(s)', arquivados: 'item(ns)' };
+let contasBlocosPainel = { clientes: 0, pedidos: 0, paginas: 0, modelos: 0, arquivados: 0 };
+const ROTULOS_CONTA_BLOCO = { clientes: 'site(s)', pedidos: 'pedido(s)', paginas: 'página(s)', modelos: 'modelo(s)', arquivados: 'item(ns)' };
 function pintarBlocosPainel() {
   document.querySelectorAll('#view-painel [data-bloco]').forEach(sec => {
     const chave = sec.dataset.bloco;
@@ -735,6 +840,110 @@ function pintarSubgruposClientes(subgrupos) {
   if (!cont.children.length) {
     cont.innerHTML = '<p class="sub">Nenhum site de cliente ainda. Use “+ Novo site” para criar o primeiro rascunho.</p>';
   }
+}
+
+// ————————————————— Pedidos (v20): a fábrica briefing → rascunho —————————————————
+// O pedido chega sozinho (o script do briefing encaminha ao
+// intermediário; o Studio busca na abertura do Painel). Abrir o
+// pedido mostra as respostas, as escolhas do visual e a PRÉVIA do
+// site já montado pela conversora; "Criar o site deste pedido"
+// grava o rascunho (editável e publicável pelo fluxo normal) e
+// marca o pedido como aprovado. A conversão NUNCA publica nada.
+const nomeDoPedido = p => {
+  const r = (p && p.respostas) || {};
+  return String(r.nome_profissional || r.nome || 'Pedido sem nome').trim() || 'Pedido sem nome';
+};
+const SITUACOES_PEDIDO = { novo: 'Novo — aguardando você', aprovado: 'Site criado', arquivado: 'Arquivado' };
+function pintarPedidos() {
+  const cont = $('#lista-pedidos'); if (!cont) return;
+  contasBlocosPainel.pedidos = (pedidosDoc.pedidos || []).length;
+  cont.innerHTML = '';
+  const ordem = { novo: 0, aprovado: 1, arquivado: 2 };
+  const lista = [...(pedidosDoc.pedidos || [])].sort((a, b) =>
+    (ordem[a.situacao] - ordem[b.situacao]) || String(b.recebidoEm || '').localeCompare(String(a.recebidoEm || '')));
+  if (infoIntermediario && !infoIntermediario.recursos.includes('pedidos')) {
+    cont.innerHTML = '<p class="sub">A lista de pedidos espera a nova versão do intermediário (a que traz os pedidos) ser publicada por você. Até lá, os pedidos seguem chegando pelo e-mail e pela planilha, como hoje — nada se perde.</p>';
+    return;
+  }
+  if (!lista.length) {
+    cont.innerHTML = '<p class="sub">Nenhum pedido por aqui ainda. Quando uma cliente enviar o briefing pelo site do serviço, o pedido aparece aqui sozinho, já montado — é só abrir, conferir e aprovar.</p>';
+    return;
+  }
+  for (const p of lista) {
+    const r = p.respostas || {};
+    const card = document.createElement('article');
+    card.className = 'cartao-site';
+    card.innerHTML = `
+      <h3>${escHTML(nomeDoPedido(p))}</h3>
+      <p class="meta">${escHTML(r.modelo || 'Modelo a definir')} · ${escHTML(r.pacote || '')}<br>recebido ${p.recebidoEm ? new Date(p.recebidoEm).toLocaleString('pt-BR') : ''}</p>
+      <div class="selos">
+        <span class="selo ${p.situacao === 'novo' ? 'alerta' : 'ok'}">${SITUACOES_PEDIDO[p.situacao] || p.situacao}</span>
+        ${p.escolhas ? '<span class="selo">Escolhas do visual no pedido</span>' : '<span class="selo">Sem escolhas do visual (envio anterior)</span>'}
+      </div>
+      <div class="acoes">
+        <button class="btn-laranja" data-acao="abrir">Abrir pedido</button>
+        ${p.situacao === 'aprovado' && p.siteId && carregarRegistro(p.siteId) ? '<button class="btn-neutro" data-acao="site">Abrir o site</button>' : ''}
+        ${p.situacao !== 'arquivado'
+          ? '<button class="btn-neutro" data-acao="arquivar">Arquivar</button>'
+          : '<button class="btn-neutro" data-acao="restaurar">Restaurar</button>'}
+      </div>`;
+    card.querySelector('[data-acao="abrir"]').onclick = () => abrirPedido(p.id);
+    const btnSite = card.querySelector('[data-acao="site"]');
+    if (btnSite) btnSite.onclick = () => abrirEditor(p.siteId);
+    const btnArq = card.querySelector('[data-acao="arquivar"]');
+    if (btnArq) btnArq.onclick = () => { p.situacao = 'arquivado'; agendarSyncPedidos(); renderPainel(); toast('Pedido arquivado: ' + nomeDoPedido(p) + '.'); };
+    const btnRes = card.querySelector('[data-acao="restaurar"]');
+    if (btnRes) btnRes.onclick = () => { p.situacao = p.siteId ? 'aprovado' : 'novo'; agendarSyncPedidos(); renderPainel(); };
+    cont.appendChild(card);
+  }
+}
+
+function abrirPedido(id) {
+  const p = pedidoPorId(id); if (!p) return;
+  const r = p.respostas || {};
+  const campos = [
+    ['Nome completo', r.nome], ['Nome profissional', r.nome_profissional], ['CRP', r.crp],
+    ['WhatsApp', r.whatsapp], ['E-mail', r.email], ['Foto (link)', r.foto],
+    ['Modelo', r.modelo], ['Pacote', r.pacote], ['Adicionais', r.adicionais],
+    ['Abordagem', r.abordagem], ['Públicos', r.publicos], ['Modalidade', r.modalidade],
+    ['Cidade/bairro', r.cidade], ['Valor da sessão', r.valor ? 'R$ ' + r.valor : ''], ['Duração', r.duracao],
+    ['Pacotes de sessões', r.pacotes], ['Domínio', r.dominio], ['Domínio atual', r.dominio_atual],
+    ['Opções de domínio', [r.dominio_opcao1, r.dominio_opcao2, r.dominio_opcao3].filter(Boolean).join(' · ')],
+    ['Campanha no Google', r.campanha_google_ads], ['Verba Google', r.verba ? 'R$ ' + r.verba + '/mês' : ''],
+    ['Sobre ela', r.sobre], ['Sobre o atendimento', r.sobre_atendimento], ['Observações', r.observacoes],
+    ['Escolhas na prévia (texto)', r.escolhas_na_previa]
+  ].filter(([, v]) => v && String(v).trim());
+  const escolhas = resumoEscolhas(p);
+  const conv = estadoDoPedido(p, modeloEfetivo(idModeloDoFormulario(r.modelo) || 3));
+  const caixa = document.querySelector('.modal-caixa'); if (caixa) caixa.classList.add('larga');
+  abrirModal('Pedido — ' + nomeDoPedido(p), `
+    <p class="meta" style="margin-bottom:.75rem">Recebido ${p.recebidoEm ? new Date(p.recebidoEm).toLocaleString('pt-BR') : ''} · Situação: ${SITUACOES_PEDIDO[p.situacao] || p.situacao}${p.situacao === 'aprovado' ? ' — o rascunho já foi criado a partir dele' : ''}</p>
+    <table class="pedido-tabela"><tbody>
+      ${campos.map(([rotulo, v]) => `<tr><td>${escHTML(rotulo)}</td><td>${escHTML(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}
+    </tbody></table>
+    ${escolhas.length ? `<p style="margin:.9rem 0 .35rem"><strong>Escolhas do visual</strong> (dentro do cardápio do modelo)</p>
+    <table class="pedido-tabela"><tbody>${escolhas.map(([rotulo, v]) => `<tr><td>${escHTML(rotulo)}</td><td>${escHTML(v)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${conv.avisos.length ? `<p style="margin:.9rem 0 .35rem"><strong>Na montagem automática</strong></p>${conv.avisos.map(a => `<p class="meta" style="margin:.15rem 0">• ${escHTML(a)}</p>`).join('')}` : ''}
+    <p style="margin:1rem 0 .4rem"><strong>Prévia do site montado</strong> — é assim que o rascunho nasce; você ajusta o que quiser no editor antes de publicar.</p>
+    <iframe id="pedido-previa" title="Prévia do site montado do pedido" style="width:100%;height:430px;border:1px solid var(--linha);border-radius:12px;background:#fff"></iframe>`,
+    [
+      ...(p.situacao === 'novo' ? [{ rotulo: 'Arquivar pedido', acao: () => { p.situacao = 'arquivado'; agendarSyncPedidos(); renderPainel(); } }] : []),
+      ...(p.situacao === 'arquivado' ? [{ rotulo: 'Restaurar pedido', acao: () => { p.situacao = p.siteId ? 'aprovado' : 'novo'; agendarSyncPedidos(); renderPainel(); } }] : []),
+      ...(p.situacao === 'novo' ? [{
+        rotulo: 'Criar o site deste pedido', primario: true, acao: () => {
+          salvarRegistro(conv.estado.id, { rascunho: conv.estado, publicado: null, historico: [], histIdx: -1 });
+          p.situacao = 'aprovado'; p.siteId = conv.estado.id;
+          agendarSyncPedidos();
+          renderPainel(); abrirEditor(conv.estado.id);
+          toast('Site criado do pedido de ' + nomeDoPedido(p) + ' — rascunho pronto para revisar.');
+        }
+      }] : []),
+      ...(p.situacao === 'aprovado' && p.siteId && carregarRegistro(p.siteId) ? [{
+        rotulo: 'Abrir o site criado', primario: true, acao: () => abrirEditor(p.siteId)
+      }] : [])
+    ]);
+  const ifr = document.getElementById('pedido-previa');
+  if (ifr) ifr.srcdoc = gerarSiteHTML(conv.estado, { ajustesModelos: ajustesModelos.modelos });
 }
 
 function renderPainel() {
@@ -877,6 +1086,9 @@ function renderPainel() {
     totalClientes++;
     (publicado ? subgrupos.publicados : subgrupos.abertos).push(card);
   });
+  // Pedidos novos também são "precisa de você" (v20): um por
+  // cliente, na mesma faixa agrupada das pendências dos sites.
+  for (const p of pedidosNovos()) anotarPendencia(nomeDoPedido(p), 'novo pedido pelo briefing — aguardando você abrir e aprovar');
   pintarSubgruposClientes(subgrupos);
   pintarGruposJonas(gruposJonas);
   // Nova página dele do zero (v19): o mesmo "Do zero — estrutura
@@ -904,7 +1116,10 @@ function renderPainel() {
     listaJ0.appendChild(acaoNova);
   }
   pintarModelos();
-  contasBlocosPainel = { clientes: totalClientes, paginas: totalPaginas, modelos: MODELOS.length, arquivados: arquivadosJonas };
+  pintarPedidos();
+  sincronizarPedidos();
+  sincronizarOpcoesCliente();
+  contasBlocosPainel = { clientes: totalClientes, pedidos: (pedidosDoc.pedidos || []).length, paginas: totalPaginas, modelos: MODELOS.length, arquivados: arquivadosJonas };
   pintarBlocosPainel();
   // Faixa de sessão (v17): visível quando NÃO há sessão neste
   // aparelho — o rodapé em microcópia não bastava (ele não viu no
@@ -939,7 +1154,7 @@ let pingEmAndamento = false;
 function pintarRodapePainel() {
   const el = $('#modo-intermediario');
   if (!el) return;
-  let texto = 'Studio v19 · ' + (lerSessao()
+  let texto = 'Studio v20 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -2667,7 +2882,10 @@ function abrirModal(titulo, corpoHTML, botoes) {
   const alvo = document.querySelector('#modal-corpo input, #modal-corpo select, #modal-corpo textarea, #modal-rodape .btn-laranja, #modal-fechar');
   if (alvo) alvo.focus({ preventScroll: true });
 }
-function fecharModal() { $('#modal').hidden = true; }
+function fecharModal() {
+  $('#modal').hidden = true;
+  const caixa = document.querySelector('.modal-caixa'); if (caixa) caixa.classList.remove('larga');
+}
 $('#modal-fechar').addEventListener('click', fecharModal);
 // Esc fecha o que estiver aberto por cima (modal, depois o
 // enquadramento) — liberdade de saída sem caçar o × com o mouse.
@@ -2709,6 +2927,32 @@ function abrirAjustesModelo() {
     <p style="margin:.75rem 0 .25rem"><strong>Cores do modelo</strong></p>
     ${corAjm('papel', 'Papel')}${corAjm('tinta', 'Tinta')}${corAjm('suave', 'Suave')}${corAjm('linha', 'Linha')}${corAjm('destaque', 'Destaque')}${corAjm('cartao', 'Cartão')}
     <p style="margin:.75rem 0 0"><strong>Par tipográfico do modelo:</strong> títulos em ${nomeFonte(base.fonteTitulo)}, texto em ${nomeFonte(base.fonteTexto)} <span style="color:var(--suave)">(identidade do preset — trocar o par de um site específico é em Seus ajustes).</span></p>
+    <p style="margin:1.25rem 0 .25rem"><strong>Opções da cliente — o cardápio deste modelo no briefing</strong></p>
+    <small class="dica" style="display:block;margin-bottom:.5rem">É aqui que você decide o que a cliente pode escolher sozinha no briefing deste modelo. O que estiver ligado aparece para ela como opção (já marcado no visual do próprio modelo); o que estiver desligado, ela não vê. Cada escolha dela cai num parâmetro de verdade do site — nada é enfeite. O cardápio vale para os pedidos novos; pedidos já recebidos não mudam.</small>
+    ${(() => {
+      const card = cardapioDoModelo(opcoesCliente, base.id);
+      const amostras = chave => card[chave].opcoes.map((o, i) => `
+        <div class="linha"><span style="display:flex;gap:.5rem;align-items:center;flex:1;min-width:0">
+          <span class="opc-amostra" style="background:${o.valor}"></span>
+          <input type="text" data-opc-rotulo="${chave}:${i}" value="${escHTML(o.rotulo)}" aria-label="Nome da cor" style="flex:1;min-width:0">
+          <input type="text" data-opc-valor="${chave}:${i}" value="${o.valor}" aria-label="Cor em hexadecimal" style="width:6.2rem">
+        </span><button type="button" class="btn-neutro mini" data-opc-remover="${chave}:${i}">remover</button></div>`).join('') + `
+        <div class="linha"><span style="display:flex;gap:.5rem;align-items:center;flex:1;min-width:0">
+          <input type="text" data-opc-novo-rotulo="${chave}" placeholder="Nome da cor nova" aria-label="Nome da cor nova" style="flex:1;min-width:0">
+          <input type="text" data-opc-novo-valor="${chave}" placeholder="#000000" aria-label="Cor nova em hexadecimal" style="width:6.2rem">
+        </span><button type="button" class="btn-neutro mini" data-opc-add="${chave}">adicionar</button></div>`;
+      const liga = (chave, rotulo) => `
+        <div class="linha"><span class="rotulo">${rotulo}</span><label style="display:flex;gap:.4rem;align-items:center"><input type="checkbox" data-opc-ativa="${chave}" ${card[chave].ativa ? 'checked' : ''}> oferecida no briefing</label></div>`;
+      return `
+      ${liga('destaque', 'Cor de destaque')}${card.destaque.ativa ? amostras('destaque') : ''}
+      ${liga('papel', 'Cor de fundo')}${card.papel.ativa ? amostras('papel') : ''}
+      ${liga('formaFoto', 'Forma da foto')}
+      ${liga('cantos', 'Cantos')}
+      ${liga('botao', 'Tamanho do botão')}
+      ${liga('tipografia', 'Tipografia (o par de outro modelo)')}
+      <div class="linha"><span class="rotulo">Públicos no briefing</span><select data-opc-publicos>${MODOS_PUBLICOS.map(([v, r]) => `<option value="${v}" ${card.publicos.modo === v ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+      <small class="dica" style="display:block">Forma da foto: ${Object.values(ROTULOS_FORMA_FOTO).join(' · ')}. Cantos: ${Object.values(ROTULOS_CANTOS).join(' · ')}. Botão: Menor · Padrão · Maior. São os conjuntos fechados do próprio modelo — por isso aqui é só ligar ou desligar; as cores é que ganham amostras suas.</small>`;
+    })()}
     <p style="margin-top:1rem"><button type="button" class="btn-neutro" data-ajm-restaurar>Restaurar o modelo (voltar ao preset)</button></p>
     <small class="dica">Restaurar apaga os ajustes <strong>deste modelo</strong> (acima) <strong>e</strong> as sobreposições <strong>deste site</strong> que escondem o modelo: a cor de destaque do Design e os Seus ajustes (cores livres, par tipográfico, cantos, forma da foto e tamanho do botão). O conteúdo, a escala de fonte, os respiros e a ordem das seções deste site ficam como estão. Dá para desfazer com ⌘Z.</small>`);
   const aplicar = () => { salvarAjustesModelos(); renderPreview(true); renderPainelLateral(); };
@@ -2729,6 +2973,58 @@ function abrirAjustesModelo() {
     delete reg[b.dataset.ajmCorReset];
     ajustesModelos.modelos[base.id] = reg;
     aplicar(); fecharModal(); abrirAjustesModelo();
+  });
+  // ——— Cardápio (v20): as opções da cliente deste modelo ———
+  // Mora num documento próprio (opcoesCliente), NÃO nos ajustes
+  // do modelo: restaurar o preset não apaga o cardápio, e o
+  // cardápio não muda a prévia de site nenhum — ele só decide o
+  // que o briefing oferece. Editar grava na hora (local + sync).
+  const cardAtual = () => cardapioDoModelo(opcoesCliente, base.id);
+  const gravarCardapio = card => { opcoesCliente.modelos[base.id] = card; salvarOpcoesCliente(); };
+  document.querySelectorAll('[data-opc-ativa]').forEach(el => el.addEventListener('change', () => {
+    const card = cardAtual();
+    card[el.dataset.opcAtiva].ativa = el.checked;
+    gravarCardapio(card);
+    fecharModal(); abrirAjustesModelo();
+  }));
+  document.querySelectorAll('[data-opc-rotulo]').forEach(el => el.addEventListener('change', () => {
+    const [chave, i] = el.dataset.opcRotulo.split(':');
+    const card = cardAtual();
+    card[chave].opcoes[Number(i)].rotulo = el.value.trim() || card[chave].opcoes[Number(i)].rotulo;
+    gravarCardapio(card);
+  }));
+  document.querySelectorAll('[data-opc-valor]').forEach(el => el.addEventListener('change', () => {
+    const [chave, i] = el.dataset.opcValor.split(':');
+    const v = el.value.trim().toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(v)) { toast('Cor inválida — use o formato #rrggbb. Nada foi gravado.'); fecharModal(); abrirAjustesModelo(); return; }
+    const card = cardAtual();
+    card[chave].opcoes[Number(i)].valor = v;
+    gravarCardapio(card);
+    fecharModal(); abrirAjustesModelo();
+  }));
+  document.querySelectorAll('[data-opc-remover]').forEach(b => b.onclick = () => {
+    const [chave, i] = b.dataset.opcRemover.split(':');
+    const card = cardAtual();
+    if (card[chave].opcoes.length <= 1) { toast('A lista precisa de pelo menos uma cor — desligue a opção se não quer oferecê-la.'); return; }
+    card[chave].opcoes.splice(Number(i), 1);
+    gravarCardapio(card);
+    fecharModal(); abrirAjustesModelo();
+  });
+  document.querySelectorAll('[data-opc-add]').forEach(b => b.onclick = () => {
+    const chave = b.dataset.opcAdd;
+    const rotulo = (document.querySelector(`[data-opc-novo-rotulo="${chave}"]`) || {}).value || '';
+    const valor = ((document.querySelector(`[data-opc-novo-valor="${chave}"]`) || {}).value || '').trim().toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(valor)) { toast('Para adicionar, escreva a cor no formato #rrggbb.'); return; }
+    const card = cardAtual();
+    card[chave].opcoes.push({ valor, rotulo: rotulo.trim() || valor });
+    gravarCardapio(card);
+    fecharModal(); abrirAjustesModelo();
+  });
+  const selPublicos = document.querySelector('[data-opc-publicos]');
+  if (selPublicos) selPublicos.addEventListener('change', () => {
+    const card = cardAtual();
+    card.publicos.modo = selPublicos.value;
+    gravarCardapio(card);
   });
   const btnRest = document.querySelector('[data-ajm-restaurar]');
   if (btnRest) btnRest.onclick = () => {

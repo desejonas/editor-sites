@@ -45,7 +45,7 @@ for (const chave of ['clientes', 'paginas', 'modelos', 'arquivados']) {
   ok(html.includes(`data-bloco-cab="${chave}"`), `bloco "${chave}" tem cabeçalho de acordeão`);
   ok(html.includes(`aria-controls="bloco-corpo-${chave}"`), `bloco "${chave}" liga o cabeçalho ao corpo (ARIA)`);
 }
-ok((html.match(/class="bloco-corpo"[^>]*hidden/g) || []).length === 4, 'os quatro corpos nascem hidden (tudo fechado)');
+ok((html.match(/class="bloco-corpo"[^>]*hidden/g) || []).length === 5, 'os cinco corpos nascem hidden (tudo fechado; o quinto é o Pedidos da v20)');
 ok(app.includes('let blocoAbertoPainel = null'), 'o estado do acordeão vive numa variável da sessão');
 ok(!app.includes("localStorage.setItem('editor-sites:blocos"), 'o estado do acordeão NÃO persiste entre aberturas');
 ok(app.includes('function pintarBlocosPainel()'), 'a pintura dos blocos é função própria');
