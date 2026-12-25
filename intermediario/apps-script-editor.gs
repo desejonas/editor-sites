@@ -92,11 +92,14 @@ function doGet(e) {
       '<label>Nova senha (mínimo 6 caracteres)<br><input type="password" id="s1" style="width:100%"></label><br><br>' +
       '<label>Repita a senha<br><input type="password" id="s2" style="width:100%"></label><br><br>' +
       '<button onclick="enviar()">Definir a senha</button><p id="msg"></p>' +
-      '<script>function enviar(){var s1=document.getElementById("s1").value,s2=document.getElementById("s2").value;' +
-      'if(s1!==s2){document.getElementById("msg").textContent="As senhas não conferem.";return;}' +
-      'fetch(location.href.split("?")[0],{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},' +
-      'body:JSON.stringify({tipo:"definir_senha",chave:document.getElementById("chave").value,senha:s1})})' +
-      '.then(function(r){return r.json()}).then(function(j){document.getElementById("msg").textContent=j.ok?"Senha definida. Pode fechar esta página e entrar no Studio.":("Erro: "+j.erro)});}</scr' + 'ipt>';
+      '<script>function enviar(){var s1=document.getElementById(\"s1\").value,s2=document.getElementById(\"s2\").value;' +
+      'var msg=document.getElementById(\"msg\");' +
+      'if(s1!==s2){msg.textContent=\"As senhas não conferem.\";return;}' +
+      'if(s1.length<6){msg.textContent=\"A senha precisa de pelo menos 6 caracteres.\";return;}' +
+      'msg.textContent=\"Definindo…\";' +
+      'google.script.run.withSuccessHandler(function(j){msg.textContent=j.ok?\"Senha definida. Pode fechar esta página e entrar no Studio.\":(\"Erro: \"+j.erro);})' +
+      '.withFailureHandler(function(e){msg.textContent=\"Erro: \"+e.message;})' +
+      '.definirSenhaPelaPagina(document.getElementById(\"chave\").value,s1);}</scr' + 'ipt>';
   return HtmlService.createHtmlOutput(
     '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
     titulo + '</title><style>body{font-family:system-ui,sans-serif;background:#16130f;color:#f2ead9;max-width:26rem;margin:3rem auto;padding:0 1rem}input{background:#241f18;border:1px solid #4a4234;border-radius:8px;padding:.6rem;color:#f2ead9}button{background:#d9622b;color:#fff;border:0;border-radius:999px;padding:.7rem 1.4rem;font-weight:600}</style></head><body><h1>' +
@@ -121,6 +124,14 @@ function definirSenha(d) {
   if (!d.senha || d.senha.length < 6) return { ok: false, erro: 'A senha precisa de pelo menos 6 caracteres.' };
   props().setProperty('SENHA_HASH', hashSenha(d.senha));
   return { ok: true };
+}
+
+function definirSenhaPelaPagina(chave, senha) {
+  // Porta da página de configuração (google.script.run): a página roda
+  // dentro do Apps Script e NÃO alcança o endereço /exec por fetch —
+  // o location dela é de outro domínio e o erro morria em silêncio
+  // (defeito visto pelo Jonas em 2026-12-25: clicar e nada acontecer).
+  return definirSenha({ chave: chave, senha: senha });
 }
 
 function login(d) {
