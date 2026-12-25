@@ -9,6 +9,7 @@
 // que está no ar (mesmos textos, imagens, links e classes — o CSS e
 // os pacotes JS são os do próprio site, referenciados no estado).
 // Publicar continua gated: nada aqui publica sozinho.
+import { dividirEmFileiras, fileirasDaJusta } from './estrutura.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -225,7 +226,11 @@ function blocoFotosHTML(b, i, editor) {
   const ed = editor ? ` data-ed="bloco:${i}"` : '';
   const fotos = b.fotos || [];
   if (b.tipo === 'grade') {
-    const cls = 'grade' + (b.colunas ? ` grade--${b.colunas}` : '') + (b.proporcao ? ` grade--${b.proporcao}` : '');
+    // Recorte das células (v21): a Moda tem no ar grade--moda E
+    // grade--c23 — a migração guardou a proporção e perdeu o
+    // recorte. Campo próprio do estado (`recorte`), emitido depois
+    // da proporção, como no ar. Sem o campo, a saída é a de antes.
+    const cls = 'grade' + (b.colunas ? ` grade--${b.colunas}` : '') + (b.proporcao ? ` grade--${b.proporcao}` : '') + (b.recorte ? ` grade--${b.recorte}` : '');
     return `<section class="${cls}"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
     ${fotos.map(f => figureFoto(f, b.grupo)).join('\n    ')}
   </section>`;
@@ -241,10 +246,16 @@ function blocoFotosHTML(b, i, editor) {
   </section>`;
   }
   if (b.tipo === 'justa') {
+    // Fileiras (v21): no ar, o par justo quebra em duas fileiras
+    // (3 + 5) — a migração guardou as 8 fotos numa lista só e o
+    // gerador emitia uma fileira única. O estado agora guarda os
+    // tamanhos em `fileiras`; sem o campo, uma fileira só (a saída
+    // de antes). A divisão nunca perde foto (estrutura.js).
+    const fileiras = dividirEmFileiras(fotos, fileirasDaJusta(b));
     return `<section class="justa"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
-    <div class="justa__fileira">
-    ${fotos.map(f => figureFoto(f, b.grupo)).join('\n    ')}
-    </div>
+    ${fileiras.map(linha => `<div class="justa__fileira">
+    ${linha.map(f => figureFoto(f, b.grupo)).join('\n    ')}
+    </div>`).join('\n    ')}
   </section>`;
   }
   if (b.tipo === 'carrossel') {
@@ -282,10 +293,11 @@ function blocoFotosHTML(b, i, editor) {
   if (b.tipo === 'hero') {
     // No ar, a foto de abertura leva a classe foto-item--hero (é
     // dela a altura da dobra); a migração não a capturou no estado
-    // (classeFigura veio vazia). A PRÉVIA a repõe (v17) — a
-    // publicação segue como migrada, divergência registrada no
-    // Inventário junto da classe do <main>.
-    return fotos.map(f => figureFoto(editor ? { ...f, classeFigura: ((f.classeFigura || '') + ' foto-item--hero').trim() } : f, b.grupo, ed)).join('\n  ');
+    // (classeFigura veio vazia). A v17 a repunha só na prévia; a
+    // v21 a promove ao gerador — com a publicação das páginas dele
+    // ligada, o publicado tem de sair como o ar, não como a
+    // migração capturou.
+    return fotos.map(f => figureFoto({ ...f, classeFigura: ((f.classeFigura || '') + ' foto-item--hero').trim() }, b.grupo, ed)).join('\n  ');
   }
   if (b.tipo === 'citacaoFoto') {
     return `<figure class="${esc(b.classe)}"${ed}>
@@ -640,13 +652,13 @@ ${(e.conteudo.adsHTML || '').replace(/\{\{ADS_ID\}\}/g, esc(e.conteudo.protegido
 // Classe do <main> por formato, como nas páginas no ar: o CSS do
 // site chaveia nela (.foto dá o respiro sob o cabeçalho fixo,
 // .frente a tipografia das frentes, .links a coluna, .wrap a
-// largura da campanha, .lente o palco). A geração de PUBLICAÇÃO
-// emite <main> sem classe desde a migração — divergência herdada,
-// registrada no Inventário; republicar as páginas dele segue
-// desligado por desenho. A PRÉVIA (editor:true) aplica a classe
-// para ser fiel ao ar (v17: sem ela, o título das galerias nascia
-// sob o cabeçalho e a campanha estourava a largura).
-const CLASSE_MAIN_PREVIA = {
+// largura da campanha, .lente o palco). Até a v20 ela só entrava
+// na PRÉVIA (v17: sem ela, o título das galerias nascia sob o
+// cabeçalho e a campanha estourava a largura) e a publicação saía
+// sem classe — divergência herdada da migração. A v21, que liga a
+// publicação das páginas dele, a promove ao gerador: prévia e
+// publicação emitem a mesma classe, a do ar.
+const CLASSE_MAIN = {
   'galeria': 'foto',
   'linha-do-tempo': 'foto frente',
   'dois-atos': 'foto frente',
@@ -703,7 +715,7 @@ ${selo}
 <html lang="pt-BR">
 ${headCampanhaHTML(estado, editor)}
 <body>
-<main${editor ? ' class="wrap"' : ''}>
+<main class="wrap">
   ${corpoCampanha(estado, editor)}
 </main>
 <a class="btn fixo" href="${esc(linkWhatsCampanha(c))}" target="_blank" rel="noopener">${esc(c.botaoFixo)}</a>
@@ -731,7 +743,7 @@ ${selo}
 ${headPadraoHTML(estado, editor, opcoes.assetsHTML)}
 <body>
   ${cabecalho}
-  <main${editor && CLASSE_MAIN_PREVIA[formato] ? ` class="${CLASSE_MAIN_PREVIA[formato]}"` : ''}>
+  <main${CLASSE_MAIN[formato] ? ` class="${CLASSE_MAIN[formato]}"` : ''}>
   ${corpo}
   </main>
   ${usaG && formato !== 'inicio' ? rodapeGlobalHTML(globais, estado, { editor }) : ''}${editor ? ponteEditor(opcoes.rotulosPrevia) : ''}

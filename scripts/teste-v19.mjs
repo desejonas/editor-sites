@@ -51,8 +51,8 @@ const html = ler('../index.html');
 const sw = ler('../sw.js');
 
 console.log('— Versão e cabeçalho —');
-ok(/editor-sites-v20/.test(sw), 'cache do service worker na v20');
-ok(app.includes('Studio v20'), 'o rodapé do Painel diz v20');
+ok(/editor-sites-v21/.test(sw), 'cache do service worker na v21');
+ok(app.includes('Studio v21'), 'o rodapé do Painel diz v21');
 ok(!html.includes('Seus sites de cliente, num programa só'), 'a tagline saiu do index.html (nem em comentário)');
 ok(!html.includes('Editor — Sites para Psicólogos'), 'a linha "Editor — Sites…" saiu do index.html');
 ok(html.includes('id="migalhas"'), 'o index.html tem a faixa de migalhas');
@@ -83,7 +83,7 @@ ok(css.includes('.barra-selecao') && css.includes('.migalhas') && css.includes('
 }
 
 console.log('— Parte B: páginas do zero (formato livre) —');
-ok(TIPOS_BLOCO_LIVRE.map(t => t[0]).join(',') === 'titulo,texto,imagem,botao,citacao,espacador', 'a biblioteca tem os seis blocos básicos');
+ok(TIPOS_BLOCO_LIVRE.map(t => t[0]).join(',') === 'titulo,texto,imagem,botao,citacao,espacador,conteiner', 'a biblioteca tem os seis blocos básicos + o Contêiner (v21)');
 {
   const e = estadoLivreNovo(3);
   ok(e.formato === 'livre' && Array.isArray(e.secoesLivre) && e.secoesLivre.length === 1 && e.secoesLivre[0].blocos.length === 0, 'o site do zero nasce com UMA seção vazia');

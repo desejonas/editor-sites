@@ -292,6 +292,10 @@
     "tipo": "justa",
     "rotulo": "",
     "grupo": "oito",
+    "fileiras": [
+     3,
+     5
+    ],
     "fotos": [
      {
       "src": "./fotografia/025.jpg",

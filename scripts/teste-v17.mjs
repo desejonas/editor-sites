@@ -42,7 +42,9 @@ const ensaio = estadoJonas('fotografia-ensaio');
 const prevEnsaio = gerarPaginaJonasHTML(ensaio, globais, { editor: true });
 const pubEnsaio = gerarPaginaJonasHTML(ensaio, globais, {});
 ok(prevEnsaio.includes('<main class="foto">'), 'galeria: a prévia põe class="foto" no <main> (o respiro sob o cabeçalho)');
-ok(!pubEnsaio.includes('<main class='), 'galeria: a publicação segue com <main> sem classe (como na migração)');
+// v21 SUPEROU: com a publicação das páginas dele ligada, a
+// classe do <main> foi promovida ao gerador (prévia = publicação).
+ok(pubEnsaio.includes('<main class="foto">'), 'v21: a publicação sai com a classe do <main>, como no ar');
 ok(prevEnsaio.includes('URLPrevia'), 'a prévia traz o shim de URL (location about:srcdoc não mata o nav.js)');
 ok(!pubEnsaio.includes('URLPrevia'), 'a publicação NÃO traz o shim');
 ok(prevEnsaio.includes('edRazaoNatural'), 'a prévia traz o preenchimento do --r natural das galerias');
@@ -55,14 +57,14 @@ const lente = estadoJonas('lente');
 ok(gerarPaginaJonasHTML(lente, globais, { editor: true }).includes('<main class="lente">'), 'Lente: <main class="lente"> na prévia');
 const psico = estadoJonas('psicoterapia');
 ok(gerarPaginaJonasHTML(psico, globais, { editor: true }).includes('<main class="wrap">'), 'campanha: <main class="wrap"> na prévia');
-ok(!gerarPaginaJonasHTML(psico, globais, {}).includes('<main class='), 'campanha: publicação sem classe no <main>');
+ok(gerarPaginaJonasHTML(psico, globais, {}).includes('<main class="wrap">'), 'v21: a campanha publica com <main class="wrap">, como no ar');
 const comAssetsVivos = gerarPaginaJonasHTML(musica, globais, { editor: true, assetsHTML: '<link rel="stylesheet" href="./assets/frente-TESTE.css">' });
 ok(comAssetsVivos.includes('frente-TESTE.css'), 'assets ao vivo entram na prévia quando o app os passa');
 ok(!gerarPaginaJonasHTML(musica, globais, {}).includes('frente-TESTE.css'), 'assets ao vivo NUNCA entram na publicação');
 ok(app.includes('garantirAssetsVivos'), 'o app busca os assets da página no ar ao abrir a página');
 const rua = estadoJonas('fotografia-rua');
 ok(gerarPaginaJonasHTML(rua, globais, { editor: true }).includes('foto-item--hero'), 'Rua: a prévia repõe a classe foto-item--hero da foto de abertura');
-ok(!gerarPaginaJonasHTML(rua, globais, {}).includes('foto-item--hero'), 'Rua: a publicação segue sem a classe (como migrada)');
+ok(gerarPaginaJonasHTML(rua, globais, {}).includes('foto-item--hero'), 'v21: a Rua publica com a classe da foto de abertura, como no ar');
 
 // ——— Bloco 3: cobertura de parâmetros ———
 console.log('Bloco 3 — controles sobre os campos reais:');

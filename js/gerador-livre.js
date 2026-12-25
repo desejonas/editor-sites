@@ -21,7 +21,7 @@ function paragrafos(s) {
     .map(p => `<p>${nl2br(p)}</p>`).join('\n      ');
 }
 
-const ROTULOS_BLOCO = { titulo: 'Título', texto: 'Texto', imagem: 'Imagem', botao: 'Botão', citacao: 'Citação', espacador: 'Espaçador' };
+const ROTULOS_BLOCO = { titulo: 'Título', texto: 'Texto', imagem: 'Imagem', botao: 'Botão', citacao: 'Citação', espacador: 'Espaçador', conteiner: 'Contêiner' };
 
 export function gerarPaginaLivreHTML(estado, opcoes = {}) {
   const editor = !!opcoes.editor;
@@ -56,11 +56,29 @@ export function gerarPaginaLivreHTML(estado, opcoes = {}) {
   const secoes = estado.secoesLivre || [];
 
   const edSecao = i => editor ? ` data-ed-secao="livre:${i}" data-ed-ordem-livre="${i}"` : '';
-  const edBloco = (i, j) => editor ? ` data-ed="livre:${i}:${j}" data-ed-item-livre="${i}:${j}"` : '';
+  // Endereço do bloco: 'i:j' no topo da seção; 'i:j:k' para o
+  // filho k do contêiner j (modo estrutura, v21).
+  const edBloco = (i, j, k) => editor ? ` data-ed="livre:${i}:${j}${k === undefined ? '' : ':' + k}" data-ed-item-livre="${i}:${j}${k === undefined ? '' : ':' + k}"` : '';
 
-  const blocoHTML = (b, i, j) => {
-    const ed = edBloco(i, j);
+  const blocoHTML = (b, i, j, k) => {
+    const ed = edBloco(i, j, k);
     switch (b.tipo) {
+      case 'conteiner': {
+        // Contêiner (v21): direção, colunas, lacuna e o empilhar
+        // no celular são parâmetros DESTE gerador — as classes e
+        // as variáveis abaixo são a emissão deles. Os filhos são
+        // blocos comuns, cada um embrulhado na célula dele
+        // (.lv-cb), que carrega o comportamento de tamanho do
+        // bloco (fixo / proporcional / preencher).
+        const colunas = [2, 3].includes(b.colunas) ? b.colunas : 2;
+        const direcao = b.direcao === 'vertical' ? 'vertical' : 'horizontal';
+        const lacuna = [0, 8, 16, 24, 32].includes(b.lacuna) ? b.lacuna : 16;
+        const filhos = (b.blocos || []).map((f, fk) => {
+          const comp = ['fixo', 'proporcional', 'preencher'].includes(f.comportamento) ? f.comportamento : 'proporcional';
+          return `<div class="lv-cb lv-cb--${comp}">${blocoHTML(f, i, j, fk)}</div>`;
+        }).join('\n      ');
+        return `<div class="lv-cont lv-cont--${direcao}${b.empilhaMobile === false ? '' : ' lv-cont--pilha'}"${ed} style="--lv-col:${colunas};--lv-lacuna:${lacuna}px">${filhos || (editor ? '<p class="lv-vazia">Contêiner vazio — adicione blocos dentro dele no painel.</p>' : '')}</div>`;
+      }
       case 'titulo':
         return `<h2 class="lv-titulo"${ed} data-lv-tamanho="${b.tamanho || 1}" style="font-size:calc(2rem * ${b.tamanho || 1})">${nl2br(b.texto || '')}</h2>`;
       case 'texto':
@@ -132,6 +150,14 @@ ${favicon}
   .lv-sem-foto{display:flex; align-items:center; justify-content:center; height:100%; min-height:120px; color:var(--suave); font-size:.9rem}
   .lv-botao{margin:0 0 1rem}
   .btn{display:inline-block; background:var(--destaque); color:#fff; text-decoration:none; font-weight:700; border-radius:999px; padding:calc(.95rem * ${botaoFator}) calc(1.7rem * ${botaoFator}); font-size:calc(1rem * ${botaoFator})}
+  .lv-cont{display:flex; gap:var(--lv-lacuna, 16px); margin:0 0 1rem}
+  .lv-cont--horizontal{flex-direction:row; flex-wrap:wrap}
+  .lv-cont--vertical{flex-direction:column}
+  .lv-cont--horizontal > .lv-cb{flex:1 1 calc((100% - (var(--lv-col, 2) - 1) * var(--lv-lacuna, 16px)) / var(--lv-col, 2)); min-width:0}
+  .lv-cont--horizontal > .lv-cb--fixo{flex:0 0 auto}
+  .lv-cont--horizontal > .lv-cb--preencher{flex:1 1 auto}
+  .lv-cb > *{margin-top:0; margin-bottom:0}
+  @media (max-width:700px){ .lv-cont--horizontal.lv-cont--pilha{flex-direction:column} .lv-cont--horizontal.lv-cont--pilha > .lv-cb{flex:none} }
   .lv-citacao{margin:0 0 1rem; font-family:${M.fonteTitulo}; line-height:1.3; border-left:3px solid var(--destaque); padding-left:1.1rem}
   .lv-citacao cite{display:block; margin-top:.6rem; font-size:.95rem; font-family:${M.fonteTexto}; color:var(--suave); font-style:normal}
   .lv-rodape{border-top:1px solid var(--linha); padding:1.6rem 0 2.2rem; color:var(--suave); font-size:.92rem}
@@ -188,8 +214,8 @@ function lvPartes(alvo){ return (alvo.getAttribute('data-ed-item-livre') || '').
 function lvRotuloSecao(sec){ return 'Seção ' + (Number(sec.getAttribute('data-ed-ordem-livre')) + 1); }
 function lvRotuloBloco(alvo){
   var p = lvPartes(alvo);
-  var tipo = alvo.className.indexOf('lv-titulo') >= 0 ? 'titulo' : alvo.className.indexOf('lv-texto') >= 0 ? 'texto' : alvo.className.indexOf('lv-imagem') >= 0 ? 'imagem' : alvo.className.indexOf('lv-botao') >= 0 ? 'botao' : alvo.className.indexOf('lv-citacao') >= 0 ? 'citacao' : 'espacador';
-  return (LV_ROTULOS[tipo] || 'Bloco') + ' ' + (p[1] + 1);
+  var tipo = alvo.className.indexOf('lv-cont') >= 0 ? 'conteiner' : alvo.className.indexOf('lv-titulo') >= 0 ? 'titulo' : alvo.className.indexOf('lv-texto') >= 0 ? 'texto' : alvo.className.indexOf('lv-imagem') >= 0 ? 'imagem' : alvo.className.indexOf('lv-botao') >= 0 ? 'botao' : alvo.className.indexOf('lv-citacao') >= 0 ? 'citacao' : 'espacador';
+  return (LV_ROTULOS[tipo] || 'Bloco') + ' ' + (p[p.length - 1] + 1);
 }
 document.addEventListener('mouseover', function(e){
   if (lvGesto) return;
@@ -208,8 +234,12 @@ document.addEventListener('click', function(e){
     var sec = bloco.closest('[data-ed-secao]'); if (sec) sec.classList.add('ed-secao-sel');
     lvPrepararResize(bloco);
     var p = lvPartes(bloco);
-    parent.postMessage({ tipo: 'ed-clique', campo: 'livre:' + p[0] + ':' + p[1] }, '*');
-    parent.postMessage({ tipo: 'ed-selecao', campo: 'livre:' + p[0] + ':' + p[1], migalhas: ['Seção ' + (p[0] + 1), lvRotuloBloco(bloco)] }, '*');
+    var campoLv = 'livre:' + p.join(':');
+    var mig = p.length === 3
+      ? ['Seção ' + (p[0] + 1), 'Contêiner ' + (p[1] + 1), lvRotuloBloco(bloco)]
+      : ['Seção ' + (p[0] + 1), lvRotuloBloco(bloco)];
+    parent.postMessage({ tipo: 'ed-clique', campo: campoLv }, '*');
+    parent.postMessage({ tipo: 'ed-selecao', campo: campoLv, migalhas: mig }, '*');
     e.preventDefault();
     return;
   }
@@ -282,8 +312,15 @@ function lvComecarReordenar(fonte, kind, e){
   var pares, secao = null;
   if (kind === 'secao') pares = [].slice.call(document.querySelectorAll('[data-ed-ordem-livre]'));
   else {
-    secao = Number(lvPartes(fonte)[0]);
-    pares = [].slice.call(fonte.parentElement.querySelectorAll('[data-ed-item-livre]'));
+    // Irmãos = mesmo endereço-mãe (v21: um bloco dentro de um
+    // contêiner reordena entre os irmãos DELE, não entre os do topo).
+    var pf = lvPartes(fonte);
+    secao = pf[0];
+    var prefixo = pf.slice(0, -1).join(':');
+    pares = [].slice.call(document.querySelectorAll('[data-ed-item-livre]')).filter(function(el){
+      var q = lvPartes(el);
+      return q.length === pf.length && q.slice(0, -1).join(':') === prefixo;
+    });
   }
   var de = pares.indexOf(fonte);
   if (de < 0 || pares.length < 2) return;
@@ -299,7 +336,8 @@ function lvComecarReordenar(fonte, kind, e){
   linha.className = 'ed-linha';
   document.body.appendChild(linha);
   fonte.classList.add('ed-arrastando');
-  lvGesto = { tipo: 'reordenar', kind: kind, secao: secao, fonte: fonte, pares: pares, de: de, para: de, fantasma: fantasma, linha: linha, dy: e.clientY - r.top, rotulo: kind === 'secao' ? lvRotuloSecao(fonte) : lvRotuloBloco(fonte) };
+  var partesFonte = kind === 'bloco' ? lvPartes(fonte) : [];
+  lvGesto = { tipo: 'reordenar', kind: kind, secao: secao, conteiner: partesFonte.length === 3 ? partesFonte[1] : null, fonte: fonte, pares: pares, de: de, para: de, fantasma: fantasma, linha: linha, dy: e.clientY - r.top, rotulo: kind === 'secao' ? lvRotuloSecao(fonte) : lvRotuloBloco(fonte) };
   lvMoverReordenar(e);
 }
 function lvMoverReordenar(e){
@@ -332,7 +370,7 @@ function lvComecarResize(alca, e){
   var tipo = alca.getAttribute('data-resize-livre');
   var el = alca.parentElement;
   var p = lvPartes(el);
-  var g = { tipo: 'resize', subtipo: tipo, el: el, secao: p[0], bloco: p[1], x0: e.clientX, y0: e.clientY, restaurar: null };
+  var g = { tipo: 'resize', subtipo: tipo, el: el, secao: p[0], conteiner: p.length === 3 ? p[1] : null, bloco: p[p.length - 1], x0: e.clientX, y0: e.clientY, restaurar: null };
   if (tipo === 'imagem') {
     var razaoAtual = el.style.aspectRatio || '';
     var chaveAtual = LV_ALTURA_ORDEM.find(function(k){ return LV_ALTURAS[k] === razaoAtual; }) || 'padrao';
@@ -379,17 +417,17 @@ function lvSoltar(){
   if (g.tipo === 'reordenar') {
     if (g.para !== g.de) {
       if (g.kind === 'secao') parent.postMessage({ tipo: 'ed-reordenar', alvo: 'livre-secoes', de: g.de, para: g.para }, '*');
-      else parent.postMessage({ tipo: 'ed-reordenar', alvo: 'livre-blocos', secao: g.secao, de: g.de, para: g.para }, '*');
+      else parent.postMessage({ tipo: 'ed-reordenar', alvo: 'livre-blocos', secao: g.secao, conteiner: g.conteiner, de: g.de, para: g.para }, '*');
     }
   } else if (g.tipo === 'respiro') {
     if (g.atual !== g.base) parent.postMessage({ tipo: 'ed-respiro-secao', secao: g.secao, indice: g.atual }, '*');
   } else if (g.tipo === 'resize') {
-    if (g.subtipo === 'imagem' && g.atual !== g.base) parent.postMessage({ tipo: 'ed-imagem-altura', secao: g.secao, bloco: g.bloco, valor: g.ordem[g.atual] }, '*');
-    if (g.subtipo === 'espacador' && g.atual !== g.base) parent.postMessage({ tipo: 'ed-espacador-altura', secao: g.secao, bloco: g.bloco, valor: g.atual }, '*');
+    if (g.subtipo === 'imagem' && g.atual !== g.base) parent.postMessage({ tipo: 'ed-imagem-altura', secao: g.secao, conteiner: g.conteiner, bloco: g.bloco, valor: g.ordem[g.atual] }, '*');
+    if (g.subtipo === 'espacador' && g.atual !== g.base) parent.postMessage({ tipo: 'ed-espacador-altura', secao: g.secao, conteiner: g.conteiner, bloco: g.bloco, valor: g.atual }, '*');
     if (g.subtipo === 'tamanho') {
       var alvo = LV_TAMANHOS[0], bd = 1e9;
       LV_TAMANHOS.forEach(function(v){ var d = Math.abs(v - g.atual); if (d < bd) { bd = d; alvo = v; } });
-      if (alvo !== g.base) parent.postMessage({ tipo: 'ed-bloco-tamanho', secao: g.secao, bloco: g.bloco, valor: alvo }, '*');
+      if (alvo !== g.base) parent.postMessage({ tipo: 'ed-bloco-tamanho', secao: g.secao, conteiner: g.conteiner, bloco: g.bloco, valor: alvo }, '*');
     }
   }
   if (g.restaurar) { var r = g.restaurar; g.restaurar = null; r(); }

@@ -5,7 +5,9 @@ import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GA
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao, DOCUMENTOS_SERVICO, documentosDoEstado, midiaBancoDoEstado, estadoLivreNovo, estadoLivreJonas, blocoLivreNovo, TIPOS_BLOCO_LIVRE, PARADAS_TAMANHO_LIVRE, moverNaLista } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
 import { gerarPaginaLivreHTML } from './gerador-livre.js';
-import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarEstadoPublicadoCandidatos, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario, buscarPedidos, gravarPedidos, buscarOpcoesCliente, gravarOpcoesCliente } from './intermediario.js';
+import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarEstadoPublicadoCandidatos, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario, buscarPedidos, gravarPedidos, buscarOpcoesCliente, gravarOpcoesCliente, publicarPaginaJonas } from './intermediario.js';
+import { analisarEnderecoLivre, caminhoListaLivre, caminhoBlocoLivre, caminhoListaDestinoLivre, destinoValidoLivre, moverEntreListas, analisarFileiras, arvoreDaPagina, COMPORTAMENTOS_BLOCO } from './estrutura.js';
+import { destinoPublicacao, montarPublicacaoPagina, verificarProtegidosCampanha } from './publicar-jonas.js';
 import { normalizarOpcoesCliente, cardapioDoModelo, estadoDoPedido, resumoEscolhas, MODOS_PUBLICOS, ROTULOS_FORMA_FOTO, ROTULOS_CANTOS, idModeloDoFormulario } from './pedidos.js';
 import { tipoDeMidia, nomeDeMidia, coletarMidiasDoSite, coletarMidiasDaPaginaJonas, juntarBanco } from './midia.js';
 import { gerarPaginaJonasHTML } from './gerador-jonas.js';
@@ -1154,7 +1156,7 @@ let pingEmAndamento = false;
 function pintarRodapePainel() {
   const el = $('#modo-intermediario');
   if (!el) return;
-  let texto = 'Studio v20 · ' + (lerSessao()
+  let texto = 'Studio v21 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1581,42 +1583,84 @@ function indiceSecaoLivre() {
   const total = (estado().secoesLivre || []).length;
   return m ? Math.min(Number(m[1]), Math.max(0, total - 1)) : 0;
 }
+// Destinos do "Mover para…" de um bloco livre: o fim de cada
+// seção e o fim de cada contêiner — menos o próprio contêiner
+// quando o bloco É um contêiner (contêiner não entra em contêiner:
+// o endereço dos filhos dele teria 4 partes, que o painel e a
+// ponte não endereçam) e menos ele mesmo como destino.
+function destinosMoverLivre(endAtual) {
+  const e = estado();
+  const end = analisarEnderecoLivre(endAtual);
+  const blocoAtual = end ? lerCaminho(e, caminhoBlocoLivre(end)) : null;
+  const opts = [];
+  (e.secoesLivre || []).forEach((s, si) => {
+    opts.push({ valor: 'secao:' + si, rotulo: 'Seção ' + (si + 1) + ' (fim)' });
+    (s.blocos || []).forEach((b, bi) => {
+      if (b.tipo !== 'conteiner') return;
+      if (blocoAtual && blocoAtual.tipo === 'conteiner') return;
+      if (end && end.filho === null && end.secao === si && end.bloco === bi) return;
+      opts.push({ valor: `cont:${si}:${bi}`, rotulo: `Seção ${si + 1} · Contêiner ${bi + 1} (fim)` });
+    });
+  });
+  return opts;
+}
+
 function htmlLivreConteudo() {
   const e = estado();
   const i = indiceSecaoLivre();
   const s = (e.secoesLivre || [])[i] || { respiro: 1, blocos: [] };
   const nomesRespiro = ['Justo', 'Padrão', 'Solto', 'Amplo'];
-  const campoBloco = (j, rotulo, inner) => `<label class="campo"><span>${rotulo}</span>${inner}</label>`;
-  const blocoHTML = (b, j) => {
+  const campoBloco = (rotulo, inner) => `<label class="campo"><span>${rotulo}</span>${inner}</label>`;
+  // Bloco endereçado: 'S:B' no topo da seção, 'S:B:K' dentro do
+  // contêiner B (modo estrutura, v21). Os campos e as operações
+  // carregam o endereço inteiro em data-livre-end.
+  const blocoHTML = (b, end) => {
+    const endObj = analisarEnderecoLivre(end);
+    const j = endObj ? (endObj.filho === null ? endObj.bloco : endObj.filho) : 0;
+    const dentroDeConteiner = !!endObj && endObj.filho !== null;
     let campos = '';
     if (b.tipo === 'titulo') {
-      campos = campoBloco(j, 'Texto do título', `<textarea data-livre-campo="texto" data-livre-bloco="${j}" rows="2">${escHTML(b.texto || '')}</textarea>`) +
-        campoBloco(j, 'Tamanho', `<select data-livre-campo="tamanho" data-livre-bloco="${j}">${PARADAS_TAMANHO_LIVRE.map(v => `<option value="${v}" ${Number(b.tamanho || 1) === v ? 'selected' : ''}>${v === 0.85 ? 'Menor' : v === 1 ? 'Padrão' : v === 1.2 ? 'Maior' : 'Máximo'} (${String(v).replace('.', ',')}×)</option>`).join('')}</select>`);
+      campos = campoBloco('Texto do título', `<textarea data-livre-campo="texto" data-livre-end="${end}" rows="2">${escHTML(b.texto || '')}</textarea>`) +
+        campoBloco('Tamanho', `<select data-livre-campo="tamanho" data-livre-end="${end}">${PARADAS_TAMANHO_LIVRE.map(v => `<option value="${v}" ${Number(b.tamanho || 1) === v ? 'selected' : ''}>${v === 0.85 ? 'Menor' : v === 1 ? 'Padrão' : v === 1.2 ? 'Maior' : 'Máximo'} (${String(v).replace('.', ',')}×)</option>`).join('')}</select>`);
     } else if (b.tipo === 'texto') {
-      campos = campoBloco(j, 'Texto (parágrafos separados por linha em branco)', `<textarea data-livre-campo="texto" data-livre-bloco="${j}" rows="5">${escHTML(b.texto || '')}</textarea>`);
+      campos = campoBloco('Texto (parágrafos separados por linha em branco)', `<textarea data-livre-campo="texto" data-livre-end="${end}" rows="5">${escHTML(b.texto || '')}</textarea>`);
     } else if (b.tipo === 'imagem') {
       const f = b.foto || {};
       campos = `<div class="foto-previa">${f.src ? `<img src="${escHTML(f.src)}" alt="">` : '<span>Sem foto</span>'}</div>
-        <div style="display:flex;gap:.5rem;margin:.5rem 0"><button type="button" class="btn-neutro mini" data-livre-foto="${j}">${f.src ? 'Trocar foto' : 'Adicionar foto'}</button></div>` +
-        campoBloco(j, 'Altura da imagem', `<select data-livre-campo="altura" data-livre-bloco="${j}">${Object.entries(ALTURAS_FOTO).map(([v, r]) => `<option value="${v}" ${(b.altura || 'padrao') === v ? 'selected' : ''}>${{ baixa: 'Baixa', padrao: 'Padrão', alta: 'Alta' }[v]} (${r})</option>`).join('')}</select>`) +
-        campoBloco(j, 'Legenda (opcional)', `<input type="text" data-livre-campo="legenda" data-livre-bloco="${j}" value="${escHTML(b.legenda || '')}">`);
+        <div style="display:flex;gap:.5rem;margin:.5rem 0"><button type="button" class="btn-neutro mini" data-livre-foto data-livre-end="${end}">${f.src ? 'Trocar foto' : 'Adicionar foto'}</button></div>` +
+        campoBloco('Altura da imagem', `<select data-livre-campo="altura" data-livre-end="${end}">${Object.entries(ALTURAS_FOTO).map(([v, r]) => `<option value="${v}" ${(b.altura || 'padrao') === v ? 'selected' : ''}>${{ baixa: 'Baixa', padrao: 'Padrão', alta: 'Alta' }[v]} (${r})</option>`).join('')}</select>`) +
+        campoBloco('Legenda (opcional)', `<input type="text" data-livre-campo="legenda" data-livre-end="${end}" value="${escHTML(b.legenda || '')}">`);
     } else if (b.tipo === 'botao') {
-      campos = campoBloco(j, 'Texto do botão', `<input type="text" data-livre-campo="texto" data-livre-bloco="${j}" value="${escHTML(b.texto || '')}">`) +
-        campoBloco(j, 'Destino (vazio = WhatsApp da ficha, em site de cliente)', `<input type="text" data-livre-campo="href" data-livre-bloco="${j}" value="${escHTML(b.href || '')}" placeholder="https://…">`);
+      campos = campoBloco('Texto do botão', `<input type="text" data-livre-campo="texto" data-livre-end="${end}" value="${escHTML(b.texto || '')}">`) +
+        campoBloco('Destino (vazio = WhatsApp da ficha, em site de cliente)', `<input type="text" data-livre-campo="href" data-livre-end="${end}" value="${escHTML(b.href || '')}" placeholder="https://…">`);
     } else if (b.tipo === 'citacao') {
-      campos = campoBloco(j, 'Frase', `<textarea data-livre-campo="frase" data-livre-bloco="${j}" rows="3">${escHTML(b.frase || '')}</textarea>`) +
-        campoBloco(j, 'Autoria (opcional)', `<input type="text" data-livre-campo="autoria" data-livre-bloco="${j}" value="${escHTML(b.autoria || '')}">`) +
-        campoBloco(j, 'Tamanho', `<select data-livre-campo="tamanho" data-livre-bloco="${j}">${PARADAS_TAMANHO_LIVRE.map(v => `<option value="${v}" ${Number(b.tamanho || 1) === v ? 'selected' : ''}>${v === 0.85 ? 'Menor' : v === 1 ? 'Padrão' : v === 1.2 ? 'Maior' : 'Máximo'} (${String(v).replace('.', ',')}×)</option>`).join('')}</select>`);
+      campos = campoBloco('Frase', `<textarea data-livre-campo="frase" data-livre-end="${end}" rows="3">${escHTML(b.frase || '')}</textarea>`) +
+        campoBloco('Autoria (opcional)', `<input type="text" data-livre-campo="autoria" data-livre-end="${end}" value="${escHTML(b.autoria || '')}">`) +
+        campoBloco('Tamanho', `<select data-livre-campo="tamanho" data-livre-end="${end}">${PARADAS_TAMANHO_LIVRE.map(v => `<option value="${v}" ${Number(b.tamanho || 1) === v ? 'selected' : ''}>${v === 0.85 ? 'Menor' : v === 1 ? 'Padrão' : v === 1.2 ? 'Maior' : 'Máximo'} (${String(v).replace('.', ',')}×)</option>`).join('')}</select>`);
     } else if (b.tipo === 'espacador') {
-      campos = campoBloco(j, 'Altura do respiro', `<select data-livre-campo="altura" data-livre-bloco="${j}">${[1, 2, 3, 4, 6, 8, 10, 12].map(u => `<option value="${u}" ${Number(b.altura || 4) === u ? 'selected' : ''}>${u * 8}px</option>`).join('')}</select>`);
+      campos = campoBloco('Altura do respiro', `<select data-livre-campo="altura" data-livre-end="${end}">${[1, 2, 3, 4, 6, 8, 10, 12].map(u => `<option value="${u}" ${Number(b.altura || 4) === u ? 'selected' : ''}>${u * 8}px</option>`).join('')}</select>`);
+    } else if (b.tipo === 'conteiner') {
+      const filhos = b.blocos || [];
+      campos =
+        campoBloco('Direção da pilha', `<select data-livre-cont="direcao" data-livre-end="${end}"><option value="horizontal" ${b.direcao !== 'vertical' ? 'selected' : ''}>Horizontal — blocos lado a lado</option><option value="vertical" ${b.direcao === 'vertical' ? 'selected' : ''}>Vertical — blocos empilhados</option></select>`) +
+        campoBloco('Colunas (na horizontal)', `<select data-livre-cont="colunas" data-livre-end="${end}">${[2, 3].map(n => `<option value="${n}" ${Number(b.colunas || 2) === n ? 'selected' : ''}>${n} colunas</option>`).join('')}</select>`) +
+        campoBloco('Lacuna entre os blocos', `<select data-livre-cont="lacuna" data-livre-end="${end}">${[0, 8, 16, 24, 32].map(n => `<option value="${n}" ${Number(b.lacuna ?? 16) === n ? 'selected' : ''}>${n}px</option>`).join('')}</select>`) +
+        campoBloco('No celular', `<select data-livre-cont="empilhaMobile" data-livre-end="${end}"><option value="true" ${b.empilhaMobile !== false ? 'selected' : ''}>Empilhar (um bloco por linha)</option><option value="false" ${b.empilhaMobile === false ? 'selected' : ''}>Manter lado a lado</option></select>`) +
+        (filhos.length ? filhos.map((f, k) => blocoHTML(f, `${end}:${k}`)).join('') : '<p class="sub" style="margin:.5rem 0">Contêiner vazio — adicione blocos dentro dele:</p>') +
+        `<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem">${TIPOS_BLOCO_LIVRE.filter(([t]) => t !== 'conteiner').map(([t, r]) => `<button type="button" class="btn-neutro mini" data-livre-add="${t}" data-livre-end="${end}">+ ${r} no contêiner</button>`).join('')}</div>` +
+        `<small class="dica" style="display:block;margin-top:.5rem">O tamanho de cada bloco dentro do contêiner (fixo, proporcional, preencher) se escolhe no cartão do próprio bloco, em “Comportamento do tamanho”. Na direção vertical os blocos empilham e o comportamento não se aplica. Dividir a seção em colunas é isto: um contêiner horizontal com os blocos dentro.</small>`;
     }
-    return `<div class="faq-item-ed" data-livre-bloco="${j}">
+    const comportamento = dentroDeConteiner
+      ? campoBloco('Comportamento do tamanho (no contêiner)', `<select data-livre-campo="comportamento" data-livre-end="${end}">${COMPORTAMENTOS_BLOCO.map(([v, r]) => `<option value="${v}" ${(b.comportamento || 'proporcional') === v ? 'selected' : ''}>${r}</option>`).join('')}</select>`)
+      : '';
+    const mover = campoBloco('Mover para', `<select data-livre-mover data-livre-end="${end}"><option value="">Escolher destino…</option>${destinosMoverLivre(end).map(o => `<option value="${o.valor}">${o.rotulo}</option>`).join('')}</select>`);
+    return `<div class="faq-item-ed" data-livre-end="${end}">
       <div class="topo"><strong>${ROTULOS_BLOCO_LIVRE[b.tipo] || 'Bloco'} ${j + 1}</strong><span>
-        <button class="btn-neutro mini" data-livre-op="subir" data-livre-bloco="${j}">↑</button>
-        <button class="btn-neutro mini" data-livre-op="descer" data-livre-bloco="${j}">↓</button>
-        <button class="btn-neutro mini" data-livre-op="duplicar" data-livre-bloco="${j}">Duplicar</button>
-        <button class="btn-neutro mini perigo" data-livre-op="remover" data-livre-bloco="${j}">Remover</button></span></div>
-      ${campos}</div>`;
+        <button class="btn-neutro mini" data-livre-op="subir" data-livre-end="${end}">↑</button>
+        <button class="btn-neutro mini" data-livre-op="descer" data-livre-end="${end}">↓</button>
+        <button class="btn-neutro mini" data-livre-op="duplicar" data-livre-end="${end}">Duplicar</button>
+        <button class="btn-neutro mini perigo" data-livre-op="remover" data-livre-end="${end}">Remover</button></span></div>
+      ${campos}${comportamento}${mover}</div>`;
   };
   return grupo(`Seção ${i + 1}`,
     `<div class="linha"><span class="rotulo">Respiro da seção</span><span class="segmentado">${nomesRespiro.map((n, k) => `<button data-livre-respiro="${k}" class="${(s.respiro ?? 1) === k ? 'ativo' : ''}">${n}</button>`).join('')}</span></div>
@@ -1626,7 +1670,7 @@ function htmlLivreConteudo() {
        <button type="button" class="btn-neutro mini perigo" data-livre-secao-op="remover">Remover seção</button>
      </div>
      <small class="dica">Reordenar também arrastando: a seção, pelo rótulo dela na prévia ou pela alça no trilho; os blocos, pela alça de cada um na prévia.</small>`, true) +
-    (s.blocos.length ? s.blocos.map((b, j) => blocoHTML(b, j)).join('') : '<p class="sub" style="margin:.5rem 0">Seção vazia — ela ensina pelo vazio: adicione o primeiro bloco abaixo e a prévia mostra na hora.</p>') +
+    (s.blocos.length ? s.blocos.map((b, j) => blocoHTML(b, `${i}:${j}`)).join('') : '<p class="sub" style="margin:.5rem 0">Seção vazia — ela ensina pelo vazio: adicione o primeiro bloco abaixo e a prévia mostra na hora.</p>') +
     grupo('Adicionar bloco', `<div style="display:flex;flex-wrap:wrap;gap:.5rem">${TIPOS_BLOCO_LIVRE.map(([t, r]) => `<button type="button" class="btn-neutro" data-livre-add="${t}">+ ${r}</button>`).join('')}</div>
      <p style="margin-top:.9rem"><button type="button" class="btn-neutro" data-livre-add-secao>+ Adicionar seção</button></p>`, true);
 }
@@ -1639,7 +1683,7 @@ function htmlLivrePagina() {
       ${campo('pagina.tituloAba', 'Título da aba (vazio = Nome | Jonas Araújo)')}
       ${campo('pagina.credito', 'Crédito do rodapé (vazio = sem crédito)')}
       <label class="campo"><span>Modelo-base (cores e tipografia)</span><select data-campo="pagina.modeloBase">${MODELOS.map(m => `<option value="${m.id}" ${Number(e.pagina.modeloBase || 3) === m.id ? 'selected' : ''}>${m.id} · ${m.nome}</option>`).join('')}</select></label>
-      <small class="dica">Página sua em estrutura livre: nasce rascunho no Studio. Publicar páginas suas pelo Studio é a rodada v21 — por enquanto, o botão Publicar segue no desenho atual.</small>`, true);
+      <small class="dica">Página sua em estrutura livre: nasce rascunho no Studio. O botão Publicar, no topo, publica esta página no seu site — com a confirmação forte e a cópia de segurança do que está no ar.</small>`, true);
   }
   return grupo('Página e ficha', `
     <label class="campo"><span>Modelo-base (cores e tipografia)</span><select data-campo="modelo">${MODELOS.map(m => `<option value="${m.id}" ${Number(e.modelo || 3) === m.id ? 'selected' : ''}>${m.id} · ${m.nome}</option>`).join('')}</select></label>
@@ -1674,17 +1718,33 @@ function ligarEventosLivre() {
   });
   corpo.querySelectorAll('[data-livre-campo]').forEach(el => {
     el.addEventListener('input', () => {
-      const j = Number(el.dataset.livreBloco);
+      // Endereço do bloco (v21): 'S:B' no topo, 'S:B:K' dentro do
+      // contêiner B — o caminho sai de estrutura.js.
+      const end = analisarEnderecoLivre(el.dataset.livreEnd);
+      if (!end) return;
+      const caminhoBloco = caminhoBlocoLivre(end);
       let v = el.value;
       if (el.dataset.livreCampo === 'tamanho') v = Number(v);
-      if (el.dataset.livreCampo === 'altura' && (lerCaminho(estado(), `${caminhoSecao}.blocos.${j}`) || {}).tipo === 'espacador') v = Number(v);
-      mudou(`${caminhoSecao}.blocos.${j}.${el.dataset.livreCampo}`, v);
+      if (el.dataset.livreCampo === 'altura' && (lerCaminho(estado(), caminhoBloco) || {}).tipo === 'espacador') v = Number(v);
+      mudou(`${caminhoBloco}.${el.dataset.livreCampo}`, v);
+    });
+  });
+  corpo.querySelectorAll('[data-livre-cont]').forEach(el => {
+    el.addEventListener('input', () => {
+      const end = analisarEnderecoLivre(el.dataset.livreEnd);
+      if (!end) return;
+      let v = el.value;
+      if (el.dataset.livreCont === 'colunas' || el.dataset.livreCont === 'lacuna') v = Number(v);
+      if (el.dataset.livreCont === 'empilhaMobile') v = v === 'true';
+      mudou(`${caminhoBlocoLivre(end)}.${el.dataset.livreCont}`, v);
     });
   });
   corpo.querySelectorAll('[data-livre-respiro]').forEach(b => b.onclick = () => { mudou(`${caminhoSecao}.respiro`, Number(b.dataset.livreRespiro)); renderPainelLateral(); });
   corpo.querySelectorAll('[data-livre-op]').forEach(b => b.onclick = () => {
-    const j = Number(b.dataset.livreBloco);
-    const caminho = `${caminhoSecao}.blocos`;
+    const end = analisarEnderecoLivre(b.dataset.livreEnd);
+    if (!end) return;
+    const j = end.filho === null ? end.bloco : end.filho;
+    const caminho = caminhoListaLivre(end);
     const arr = [...(lerCaminho(estado(), caminho) || [])];
     if (b.dataset.livreOp === 'subir' && j > 0) [arr[j - 1], arr[j]] = [arr[j], arr[j - 1]];
     else if (b.dataset.livreOp === 'descer' && j < arr.length - 1) [arr[j + 1], arr[j]] = [arr[j], arr[j + 1]];
@@ -1693,6 +1753,28 @@ function ligarEventosLivre() {
     else return;
     mudou(caminho, arr); renderTrilho(); renderPainelLateral();
   });
+  corpo.querySelectorAll('[data-livre-mover]').forEach(sel => sel.onchange = () => {
+    const end = analisarEnderecoLivre(sel.dataset.livreEnd);
+    const dest = sel.value;
+    if (!end || !dest) return;
+    if (!destinoValidoLivre(end, dest)) { toast('Um contêiner não pode ir para dentro de si mesmo.'); renderPainelLateral(); return; }
+    const caminhoOrigem = caminhoListaLivre(end);
+    const caminhoDestino = caminhoListaDestinoLivre(dest);
+    if (!caminhoDestino) { toast('Destino inválido.'); renderPainelLateral(); return; }
+    const indice = end.filho === null ? end.bloco : end.filho;
+    const arrOrigem = lerCaminho(estado(), caminhoOrigem) || [];
+    const mesma = caminhoDestino === caminhoOrigem;
+    // moverEntreListas (estrutura.js) recebe as LISTAS e devolve
+    // as duas novas; na mesma lista, a referência é a mesma.
+    const r = moverEntreListas(arrOrigem, mesma ? arrOrigem : (lerCaminho(estado(), caminhoDestino) || []), indice);
+    if (!r.item) { toast('Não deu para mover para lá.'); renderPainelLateral(); return; }
+    const novo = clone(estado());
+    gravarCaminho(novo, caminhoOrigem, r.origem);
+    if (!mesma) gravarCaminho(novo, caminhoDestino, r.destino);
+    commit(novo);
+    renderPreview(); renderTrilho(); renderPainelLateral();
+    toast('Bloco movido.');
+  });
   corpo.querySelectorAll('[data-livre-secao-op]').forEach(b => b.onclick = () => {
     if (b.dataset.livreSecaoOp === 'remover') { definirSelecaoPrevia(selecaoSecaoLivre(i)); const sel = selecaoPrevia; if (sel && sel.remover) sel.remover(); return; }
     const dir = b.dataset.livreSecaoOp === 'subir' ? -1 : 1;
@@ -1700,10 +1782,13 @@ function ligarEventosLivre() {
   });
   const addBloco = corpo.querySelectorAll('[data-livre-add]');
   addBloco.forEach(b => b.onclick = () => {
-    const caminho = `${caminhoSecao}.blocos`;
+    // Sem data-livre-end: adiciona na seção aberta. Com: adiciona
+    // DENTRO daquele contêiner (v21).
+    const end = b.dataset.livreEnd ? analisarEnderecoLivre(b.dataset.livreEnd) : null;
+    const caminho = end ? caminhoBlocoLivre(end) + '.blocos' : `${caminhoSecao}.blocos`;
     const arr = [...(lerCaminho(estado(), caminho) || []), blocoLivreNovo(b.dataset.livreAdd)];
     mudou(caminho, arr); renderTrilho(); renderPainelLateral();
-    toast('Bloco adicionado à Seção ' + (i + 1) + '.');
+    toast(end ? 'Bloco adicionado ao contêiner.' : 'Bloco adicionado à Seção ' + (i + 1) + '.');
   });
   const addSecao = corpo.querySelector('[data-livre-add-secao]');
   if (addSecao) addSecao.onclick = () => {
@@ -1714,14 +1799,15 @@ function ligarEventosLivre() {
     toast('Seção ' + arr.length + ' criada — vazia, pronta para compor.');
   };
   corpo.querySelectorAll('[data-livre-foto]').forEach(b => b.onclick = () => {
-    const j = Number(b.dataset.livreFoto);
+    const end = analisarEnderecoLivre(b.dataset.livreEnd);
+    if (!end) return;
     const inp = document.createElement('input');
     inp.type = 'file'; inp.accept = 'image/*';
     inp.onchange = async () => {
       const arq = inp.files && inp.files[0]; if (!arq) return;
       try {
         const dados = await comprimirFoto(arq);
-        mudou(`${caminhoSecao}.blocos.${j}.foto`, { src: dados, foco: { x: 50, y: 20 }, focoMobile: null, zoom: 1, pb: false });
+        mudou(`${caminhoBlocoLivre(end)}.foto`, { src: dados, foco: { x: 50, y: 20 }, focoMobile: null, zoom: 1, pb: false });
         renderPainelLateral();
       } catch (err) { toast('Não consegui ler essa foto.'); }
     };
@@ -3215,19 +3301,31 @@ function selecaoSecaoLivre(i) {
   };
 }
 const ROTULOS_BLOCO_LIVRE = { titulo: 'Título', texto: 'Texto', imagem: 'Imagem', botao: 'Botão', citacao: 'Citação', espacador: 'Espaçador' };
-function selecaoBlocoLivre(i, j) {
-  const caminho = `secoesLivre.${i}.blocos`;
+// Seleção de bloco livre por ENDEREÇO (v21): 'S:B' no topo da
+// seção, 'S:B:K' dentro do contêiner B. A barra flutuante opera na
+// lista-mãe do bloco (mover/duplicar/remover), qualquer que seja.
+function selecaoBlocoLivreEnd(endStr) {
+  const end = analisarEnderecoLivre(endStr);
+  if (!end) return null;
+  const i = end.secao;
+  const j = end.filho === null ? end.bloco : end.filho;
+  const caminho = caminhoListaLivre(end);
   const blocos = lerCaminho(estado(), caminho) || [];
   const b = blocos[j] || {};
   const nome = ROTULOS_BLOCO_LIVRE[b.tipo] || 'Bloco';
+  const migalhas = end.filho === null
+    ? ['Seção ' + (i + 1), nome + ' ' + (j + 1)]
+    : ['Seção ' + (i + 1), 'Contêiner ' + (end.bloco + 1), nome + ' ' + (j + 1)];
+  const endDe = k => end.filho === null ? `${i}:${k}` : `${i}:${end.bloco}:${k}`;
   return {
-    migalhas: ['Seção ' + (i + 1), nome + ' ' + (j + 1)], rotulo: nome + ' ' + (j + 1) + ' de ' + blocos.length,
+    migalhas, rotulo: nome + ' ' + (j + 1) + ' de ' + blocos.length,
     irNivel: n => { if (n === 0) { secaoAtual = 'livre:' + i; abaAtual = 'conteudo'; renderTrilho(); renderPainelLateral(); } },
-    mover: dir => { if (trocarEmLista(caminho, j, dir)) { renderPainelLateral(); definirSelecaoPrevia(selecaoBlocoLivre(i, j + dir)); } },
-    duplicar: () => { const arr = [...blocos]; arr.splice(j + 1, 0, clone(arr[j])); mudou(caminho, arr); renderPainelLateral(); definirSelecaoPrevia(selecaoBlocoLivre(i, j + 1)); toast('Bloco duplicado.'); },
-    remover: () => { const arr = [...blocos]; arr.splice(j, 1); mudou(caminho, arr); renderPainelLateral(); definirSelecaoPrevia(arr.length ? selecaoBlocoLivre(i, Math.min(j, arr.length - 1)) : selecaoSecaoLivre(i)); toast('Bloco removido. Desfazer: ⌘Z.'); }
+    mover: dir => { if (trocarEmLista(caminho, j, dir)) { renderPainelLateral(); definirSelecaoPrevia(selecaoBlocoLivreEnd(endDe(j + dir))); } },
+    duplicar: () => { const arr = [...blocos]; arr.splice(j + 1, 0, clone(arr[j])); mudou(caminho, arr); renderPainelLateral(); definirSelecaoPrevia(selecaoBlocoLivreEnd(endDe(j + 1))); toast('Bloco duplicado.'); },
+    remover: () => { const arr = [...blocos]; arr.splice(j, 1); mudou(caminho, arr); renderPainelLateral(); definirSelecaoPrevia(arr.length ? selecaoBlocoLivreEnd(endDe(Math.min(j, arr.length - 1))) : selecaoSecaoLivre(i)); toast('Bloco removido. Desfazer: ⌘Z.'); }
   };
 }
+function selecaoBlocoLivre(i, j) { return selecaoBlocoLivreEnd(i + ':' + j); }
 // Fiação da barra flutuante (uma vez, na abertura do programa).
 (function ligarBarraSelecao() {
   const barra = $('#barra-selecao'); if (!barra) return;
@@ -3299,13 +3397,15 @@ function tratarMensagensLivre(d) {
       definirSelecaoPrevia(selecaoSecaoLivre(i));
       if (innerWidth <= 900) $('#painel').classList.add('aberto');
     } else if (c.startsWith('livre:')) {
-      const partes = c.split(':');
-      const si = Number(partes[1]), bi = Number(partes[2]);
-      secaoAtual = 'livre:' + si; abaAtual = 'conteudo';
+      // 'livre:S:B' (topo) ou 'livre:S:B:K' (dentro do contêiner B).
+      const endStr = c.slice('livre:'.length);
+      const end = analisarEnderecoLivre(endStr);
+      if (!end) return;
+      secaoAtual = 'livre:' + end.secao; abaAtual = 'conteudo';
       document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
       renderTrilho(); renderPainelLateral();
-      rolarPainelAte(document.querySelector(`[data-livre-bloco="${bi}"]`));
-      definirSelecaoPrevia(selecaoBlocoLivre(si, bi));
+      rolarPainelAte(document.querySelector(`[data-livre-end="${endStr}"]`));
+      definirSelecaoPrevia(selecaoBlocoLivreEnd(endStr));
       if (innerWidth <= 900) $('#painel').classList.add('aberto');
     }
     return;
@@ -3316,19 +3416,23 @@ function tratarMensagensLivre(d) {
     definirSelecaoPrevia(selecaoSecaoLivre(d.para));
     toast('Seção movida para a posição ' + (d.para + 1) + '.');
   } else if (d.tipo === 'ed-reordenar' && d.alvo === 'livre-blocos') {
-    const caminho = `secoesLivre.${d.secao}.blocos`;
+    // d.conteiner presente (v21): a lista é a dos filhos DELE.
+    const caminho = d.conteiner == null ? `secoesLivre.${d.secao}.blocos` : `secoesLivre.${d.secao}.blocos.${d.conteiner}.blocos`;
     mudou(caminho, moverNaLista([...(lerCaminho(e, caminho) || [])], d.de, d.para));
     renderPainelLateral();
-    definirSelecaoPrevia(selecaoBlocoLivre(d.secao, d.para));
+    definirSelecaoPrevia(selecaoBlocoLivreEnd(d.conteiner == null ? `${d.secao}:${d.para}` : `${d.secao}:${d.conteiner}:${d.para}`));
     toast('Bloco movido para a posição ' + (d.para + 1) + '.');
   } else if (d.tipo === 'ed-respiro-secao') {
     mudou(`secoesLivre.${d.secao}.respiro`, d.indice);
-  } else if (d.tipo === 'ed-imagem-altura') {
-    mudou(`secoesLivre.${d.secao}.blocos.${d.bloco}.altura`, d.valor);
-  } else if (d.tipo === 'ed-espacador-altura') {
-    mudou(`secoesLivre.${d.secao}.blocos.${d.bloco}.altura`, d.valor);
-  } else if (d.tipo === 'ed-bloco-tamanho') {
-    mudou(`secoesLivre.${d.secao}.blocos.${d.bloco}.tamanho`, d.valor);
+  } else if (d.tipo === 'ed-imagem-altura' || d.tipo === 'ed-espacador-altura' || d.tipo === 'ed-bloco-tamanho') {
+    // A ponte manda {secao, conteiner, bloco}: bloco é o índice
+    // do bloco na lista dele; conteiner, o índice do contêiner
+    // (ausente no topo da seção).
+    const endMsg = d.conteiner == null
+      ? { secao: d.secao, bloco: d.bloco, filho: null }
+      : { secao: d.secao, bloco: d.conteiner, filho: d.bloco };
+    const prop = d.tipo === 'ed-bloco-tamanho' ? 'tamanho' : 'altura';
+    mudou(`${caminhoBlocoLivre(endMsg)}.${prop}`, d.valor);
   }
 }
 
@@ -3595,15 +3699,22 @@ function editorLista(caminho, itens, camposHTML, opcoes = {}) {
   return (itens || []).map((item, i) => `<div class="faq-item-ed"><div class="topo"><strong>${opcoes.rotulo ? opcoes.rotulo(item, i) : 'Item ' + (i + 1)}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="${caminho}" data-i="${i}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${caminho}" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${caminho}" data-i="${i}">Remover</button></span></div>${camposHTML(item, i, `${caminho}.${i}`)}</div>`).join('') +
     (opcoes.semAdicionar ? '' : `<button class="btn-neutro" data-jadd="${opcoes.fabrica}" data-caminho="${caminho}">+ Adicionar</button>`);
 }
-function editorFotosBloco(bi, bloco) {
+function editorFotosBloco(bi, bloco, todosBlocos) {
   const cam = `conteudo.blocos.${bi}.fotos`;
+  // Mover foto entre blocos (v21, modo estrutura): a foto sai
+  // deste bloco e entra no FIM do bloco escolhido — uma escrita
+  // só no estado (uma entrada no Desfazer), pelo manipulador
+  // data-jmoverfoto em ligarEventosJonas.
+  const moverFoto = (todosBlocos && todosBlocos.length > 1)
+    ? fi => `<select data-jmoverfoto="${bi}:${fi}" aria-label="Mover esta foto para outro bloco"><option value="">Mover para…</option>${todosBlocos.map((ob, oi) => oi === bi ? '' : `<option value="${oi}">${oi + 1} · ${ROTULOS_BLOCO[ob.tipo] || ob.tipo}</option>`).join('')}</select>`
+    : () => '';
   const linhas = (bloco.fotos || []).map((f, fi) => `<div class="foto-linha">
     <img src="${escHTML(f.src)}" alt="">
     <div class="foto-linha-campos">
       <input type="text" data-jfoto="src" data-caminho="${cam}.${fi}.src" value="${escHTML(f.src)}" aria-label="Endereço da foto">
       <input type="text" data-jfoto="alt" data-caminho="${cam}.${fi}.alt" value="${escHTML(f.alt || '')}" placeholder="Texto alternativo" aria-label="Texto alternativo da foto">
     </div>
-    <span class="foto-linha-ops"><button class="btn-neutro mini" data-jenq="${cam}.${fi}">Enquadrar</button> <button class="btn-neutro mini" data-jop="subir" data-caminho="${cam}" data-i="${fi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${cam}" data-i="${fi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${cam}" data-i="${fi}">✕</button></span>
+    <span class="foto-linha-ops">${moverFoto(fi)}<button class="btn-neutro mini" data-jenq="${cam}.${fi}">Enquadrar</button> <button class="btn-neutro mini" data-jop="subir" data-caminho="${cam}" data-i="${fi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${cam}" data-i="${fi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${cam}" data-i="${fi}">✕</button></span>
   </div>`).join('');
   return `${linhas}
   <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0">
@@ -3614,6 +3725,25 @@ function editorFotosBloco(bi, bloco) {
   <small class="dica" style="display:block;margin-top:.5rem">Endereços relativos à raiz do site, como estão no ar (ex.: fotografia/retrato/22.jpg). <strong>Enquadrar</strong> (Fase 3) ajusta o ponto focal, o zoom e o preto e branco de cada foto — o mesmo enquadramento dos campos de foto, agora dentro das galerias.</small>`;
 }
 const ROTULOS_BLOCO = { grade: 'Grade de fotos', galeria: 'Galeria', justa: 'Par justo', carrossel: 'Carrossel', mergulhe: 'Mergulhe (convite + fotos)', manifesto: 'Manifesto', fecho: 'Fecho', hero: 'Foto de abertura', citacaoFoto: 'Citação', html: 'Trecho preservado' };
+
+// Resumo da árvore (v21, modo estrutura): a leitura descritiva
+// da página (estrutura.js) no topo do Conteúdo da galeria — o que
+// a página É, antes dos campos. Nestes formatos, "dividir em
+// colunas" e "mudar a direção" são as classes do CSS do site
+// (colunas/proporção/recorte por grade); a árvore LIVRE, com
+// contêineres de verdade, mora nas páginas do zero.
+function grupoEstruturaJonas() {
+  // arvoreDaPagina devolve a lista de blocos da galeria, cada um
+  // lido como um contêiner de fotos (estrutura.js).
+  const arv = arvoreDaPagina(estado());
+  if (!Array.isArray(arv) || !arv.length || arv[0].tipo === 'secao') return '';
+  const linhas = arv.map(b => {
+    const c = b.conteiner || {};
+    const det = [c.colunas ? c.colunas + ' colunas' : '', c.proporcao || '', c.recorte ? 'recorte ' + c.recorte : '', c.fileiras ? 'fileiras ' + c.fileiras.join(' + ') : '', (b.itens || 0) + ' foto(s)'].filter(Boolean).join(' · ');
+    return `<li>${escHTML(ROTULOS_BLOCO[b.tipo] || b.tipo)}${det ? ' — ' + escHTML(det) : ''}</li>`;
+  }).join('');
+  return grupo('Estrutura da página', `<p class="sub">A árvore desta página: os blocos abaixo são as seções dela, na ordem em que aparecem — cada bloco de fotos funciona como um contêiner, e as fotos são os blocos dele. Mover fotos entre blocos está em cada foto, em “Mover para…”. Nas páginas do zero, a árvore é editável de verdade: contêineres com direção, colunas, lacuna e comportamento por bloco.</p><ul style="margin:.2rem 0 .6rem 1.1rem">${linhas}</ul>`);
+}
 
 function htmlConteudoJonas() {
   const e = estado(), c = e.conteudo || {};
@@ -3817,20 +3947,25 @@ function htmlConteudoJonas2() {
         } else if (b.tipo === 'html') {
           corpo = campo(`${cam}.html`, 'Trecho (HTML preservado)', 'textarea');
         } else if (b.tipo === 'mergulhe') {
-          corpo = comuns + campo(`${cam}.convite`, 'Convite') + campo(`${cam}.titulo`, 'Título (a frase grande)') + editorFotosBloco(bi, b);
+          corpo = comuns + campo(`${cam}.convite`, 'Convite') + campo(`${cam}.titulo`, 'Título (a frase grande)') + editorFotosBloco(bi, b, c.blocos);
         } else if (b.tipo === 'carrossel') {
-          corpo = comuns + editorFotosBloco(bi, b);
+          corpo = comuns + editorFotosBloco(bi, b, c.blocos);
         } else if (b.tipo === 'grade') {
           corpo = comuns +
             campo(`${cam}.colunas`, 'Colunas (classe do CSS do site, ex.: 4, 6, 7)') +
             campo(`${cam}.proporcao`, 'Proporção (classe do CSS do site, ex.: c45, c23 — vazio = livre)') +
-            editorFotosBloco(bi, b);
+            campo(`${cam}.recorte`, 'Recorte das células (classe do CSS do site — a Moda usa c23)', 'select', { valores: [['', 'Sem recorte'], ['c23', 'c23 — retrato alto'], ['c32', 'c32 — retrato'], ['c45', 'c45 — quase quadrado']] }) +
+            editorFotosBloco(bi, b, c.blocos);
+        } else if (b.tipo === 'justa') {
+          corpo = comuns +
+            `<label class="campo"><span>Fileiras do par justo (tamanhos separados por +, ex.: 3 + 5 — vazio = uma fileira só)</span><input type="text" data-jfileiras="${bi}" value="${escHTML((b.fileiras || []).join(' + '))}" placeholder="3 + 5"></label>` +
+            editorFotosBloco(bi, b, c.blocos);
         } else {
-          corpo = comuns + editorFotosBloco(bi, b);
+          corpo = comuns + editorFotosBloco(bi, b, c.blocos);
         }
         return `<div class="faq-item-ed"><div class="topo"><strong>${bi + 1} · ${ROTULOS_BLOCO[b.tipo] || b.tipo}${b.rotulo ? ' — ' + escHTML(b.rotulo) : ''}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="conteudo.blocos" data-i="${bi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="conteudo.blocos" data-i="${bi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="conteudo.blocos" data-i="${bi}">Remover</button></span></div>${corpo}</div>`;
       }).join('');
-      return grupo('Galeria — blocos e fotos',
+      return grupoEstruturaJonas() + grupo('Galeria — blocos e fotos',
         campo('conteudo.titulo', 'Título da página') +
         blocosHTML +
         `<button class="btn-neutro" data-jadd="bloco-grade" data-caminho="conteudo.blocos">+ Adicionar bloco de grade</button>
@@ -3974,6 +4109,31 @@ function ligarEventosJonas() {
     });
   });
   corpo.querySelectorAll('[data-jop]').forEach(b => b.onclick = () => opEmLista(b.dataset.caminho, b.dataset.jop, Number(b.dataset.i)));
+  // Mover foto entre blocos (v21): uma escrita só no estado —
+  // a foto sai do bloco dela e entra no fim do destino.
+  corpo.querySelectorAll('[data-jmoverfoto]').forEach(sel => sel.onchange = () => {
+    const [bi, fi] = String(sel.dataset.jmoverfoto).split(':').map(Number);
+    const dest = Number(sel.value);
+    if (sel.value === '' || Number.isNaN(dest) || dest === bi) { renderPainelLateral(); return; }
+    const blocos = clone(estado().conteudo.blocos || []);
+    const origem = blocos[bi], alvo = blocos[dest];
+    if (!origem || !alvo || !origem.fotos || !origem.fotos[fi]) { renderPainelLateral(); return; }
+    const [foto] = origem.fotos.splice(fi, 1);
+    alvo.fotos = [...(alvo.fotos || []), foto];
+    mudou('conteudo.blocos', blocos);
+    renderPainelLateral();
+    toast('Foto movida para o bloco ' + (dest + 1) + ' (' + (ROTULOS_BLOCO[alvo.tipo] || alvo.tipo) + ').');
+  });
+  // Fileiras do par justo (v21): "3 + 5" vira [3, 5] no estado;
+  // vazio volta a uma fileira só; texto inválido não grava.
+  corpo.querySelectorAll('[data-jfileiras]').forEach(inp => inp.onchange = () => {
+    const bi = Number(inp.dataset.jfileiras);
+    const bruto = inp.value.trim();
+    const tam = bruto ? analisarFileiras(bruto) : null;
+    if (bruto && !tam) { toast('Fileiras: use tamanhos como 3 + 5. Nada foi gravado.'); renderPainelLateral(); return; }
+    mudou(`conteudo.blocos.${bi}.fileiras`, tam);
+    toast(tam ? 'Par justo em fileiras de ' + tam.join(' + ') + '.' : 'Par justo em uma fileira só.');
+  });
   corpo.querySelectorAll('[data-jenq]').forEach(b => b.onclick = () => {
     abrirCropCaminho(b.dataset.jenq, 'foto da galeria');
   });
@@ -4077,30 +4237,130 @@ function abrirGlobais() {
   });
 }
 
-// ————————————————— Publicar página do Jonas: DESENHO, sem ativar —————————————————
-// O caminho de publicação das páginas dele é diferente do de
-// cliente: um repositório só (o dele), várias páginas, caminho
-// dentro do repo. O intermediário já sabe fazer (tipo
-// 'publicar-pagina' na versão nova) e o cliente já tem a função
-// (publicarPaginaJonas em intermediario.js) — mas o botão fica
-// DESABILITADO de propósito: publicar página dele só com a ordem
-// expressa dele, caso a caso. Nada aqui publica.
+// ————————————————— Publicar página do Jonas (v21: LIGADO) —————————————————
+// O caminho das páginas dele é diferente do de cliente: um
+// repositório só (o dele), várias páginas, caminho dentro do
+// repo. O intermediário faz (tipo 'publicar-pagina', desde a
+// Fase 2) e o cliente chama publicarPaginaJonas. Publicar é ATO
+// DELE no app: este modal é a confirmação forte — nome e endereço
+// vivo em destaque, o que muda, e a TRAVA: antes de publicar, o
+// programa guarda uma cópia do HTML que está no ar (snapshot
+// local, abaixo) para reversão manual. Sem cópia guardada nesta
+// abertura, o confirmar não acende. A campanha (Psicoterapia)
+// ainda passa pelas proteções verificadas no HTML gerado.
+const CHAVE_SNAPSHOTS_PAGINAS = 'studio_snapshots_paginas_v1';
+function lerSnapshotsPaginas() {
+  try { return JSON.parse(localStorage.getItem(CHAVE_SNAPSHOTS_PAGINAS) || '{}') || {}; } catch { return {}; }
+}
+function guardarSnapshotPagina(caminho, url, html) {
+  const todos = lerSnapshotsPaginas();
+  const lista = [{ em: new Date().toISOString(), url, html }, ...(todos[caminho] || [])].slice(0, 3);
+  todos[caminho] = lista;
+  try {
+    localStorage.setItem(CHAVE_SNAPSHOTS_PAGINAS, JSON.stringify(todos));
+  } catch {
+    // Cota: fica só o snapshot mais novo de cada página; se ainda
+    // não couber, guarda os metadados sem o HTML (o registro de
+    // que houve cópia, com data e endereço).
+    const podado = {};
+    for (const [c, l] of Object.entries(todos)) if (l[0]) podado[c] = [l[0]];
+    try { localStorage.setItem(CHAVE_SNAPSHOTS_PAGINAS, JSON.stringify(podado)); }
+    catch {
+      const semHtml = {};
+      for (const [c, l] of Object.entries(podado)) semHtml[c] = l.map(s => ({ em: s.em, url: s.url, html: '' }));
+      try { localStorage.setItem(CHAVE_SNAPSHOTS_PAGINAS, JSON.stringify(semHtml)); } catch { /* sem espaço: o snapshot desta sessão segue na memória do modal */ }
+    }
+  }
+  return lista[0];
+}
 function abrirPublicarJonas() {
   const e = estado();
+  const { destino, html } = montarPublicacaoPagina(e, globais, { ajustesModelos: ajustesModelos.modelos });
   const itens = checklistPaginaJonas(e);
-  const caminhoEstado = e.pagina.caminho.replace(/\.html$/, '.estado.json');
-  abrirModal('Publicar página sua — desenho pronto, sem ativar', `
+  const ehCampanha = e.pagina.formato === 'campanha';
+  const faltasProt = verificarProtegidosCampanha(e, html);
+  const sessao = lerSessao();
+  const temEndereco = !!destino.caminho;
+  const temAr = temEndereco && !!destino.url;
+  const snapsAnteriores = (lerSnapshotsPaginas()[destino.caminho] || []);
+  // Estado do modal: a cópia de segurança desta abertura.
+  let snapshot = null; // { em, url } quando guardada
+  let publicando = false;
+  const podeConfirmar = () => temEndereco && !!sessao && faltasProt.length === 0 && !publicando && (!temAr || !!snapshot);
+  abrirModal('Publicar página sua', `
     <div style="background:var(--superficie2);border:1px solid var(--destaque);border-radius:12px;padding:1rem;margin-bottom:1rem">
-      <small style="letter-spacing:.14em;color:var(--suave)">VOCÊ PUBLICARIA</small>
+      <small style="letter-spacing:.14em;color:var(--suave)">VOCÊ VAI PUBLICAR</small>
       <p style="font-size:1.25rem;font-weight:800;margin:.2rem 0">${escHTML(nomePaginaJonas(e))}</p>
-      <p style="color:var(--suave)">${escHTML(e.pagina.url || '')} · repositório ${escHTML(e.pagina.dono)}/${escHTML(e.pagina.repo)}</p>
+      <p style="color:var(--suave)">${temAr ? escHTML(destino.url) + ' · ' : ''}repositório ${escHTML(destino.dono)}/${escHTML(destino.repo)}</p>
     </div>
-    <p style="margin-bottom:.75rem">Como funcionaria: o Studio gera a página a partir deste estado e o intermediário faz <strong>dois commits</strong> no seu repositório — <strong>${escHTML(e.pagina.caminho)}</strong> (a página) e <strong>${escHTML(caminhoEstado)}</strong> (o estado, ao lado dela, como espelho). O GitHub Pages serve a página nova em ~1–2 min.</p>
+    <p style="margin-bottom:.75rem">O que muda: o Studio gera a página a partir deste estado e o intermediário faz <strong>dois commits</strong> no seu repositório — <strong>${escHTML(destino.caminho || '(sem endereço)')}</strong> (a página, substituindo a que está no ar) e <strong>${escHTML(destino.caminhoEstado || '')}</strong> (o estado, ao lado dela, como espelho). O GitHub Pages serve a página nova em ~1–2 min.</p>
     ${itens.map(i => `<div class="check ${i.ok ? 'ok' : 'aviso'}"><span>${i.ok ? '✅' : '⚠️'}</span><span>${i.rotulo}${i.ok ? '' : `<br><small class="check-dica">${i.dica}</small>`}</span></div>`).join('')}
-    <p class="pub-avisos" style="margin-top:.75rem">O botão de confirmar está <strong>desabilitado de propósito</strong>: ativar a publicação das suas páginas exige a sua ordem expressa, caso a caso — e a versão nova do intermediário publicada por você (a que traz o tipo “publicar-pagina”). Até lá, editar aqui não toca em nada no ar.</p>`,
-    [{
-      rotulo: 'Publicar esta página', primario: true, desabilitado: true
-    }]);
+    ${ehCampanha ? (faltasProt.length
+      ? `<div class="check aviso"><span>🛑</span><span><strong>Proteções da campanha NÃO conferem</strong> no HTML gerado — a publicação está travada:<br>${faltasProt.map(f => '• ' + escHTML(f)).join('<br>')}</span></div>`
+      : `<div class="check ok"><span>✅</span><span>Proteções da campanha conferidas no HTML gerado: WhatsApp, valor do FAQ e tag do Google Ads presentes.</span></div>`) : ''}
+    ${temAr ? `<div class="check ${snapsAnteriores.length ? 'ok' : 'aviso'}"><span>🛟</span><span><strong>Cópia de segurança do que está no ar.</strong> Antes de publicar, o Studio guarda o HTML vivo desta página neste aparelho (as 3 cópias mais recentes ficam guardadas${snapsAnteriores.length ? `; a última é de ${escHTML(new Date(snapsAnteriores[0].em).toLocaleString('pt-BR'))}` : ''}). Reverter é manual: pegar a cópia guardada e republicar o arquivo.
+      <br><button type="button" class="btn-neutro mini" id="pubjonas-snapshot" style="margin-top:.5rem">Guardar a cópia de agora</button> <span id="pubjonas-snapshot-estado" class="sub"></span></span></div>`
+      : `<p class="pub-avisos" style="margin-top:.75rem">Esta página ainda não está no ar (não há endereço vivo) — não há o que copiar; a publicação a cria.</p>`}
+    ${temEndereco ? '' : `<p class="pub-avisos" style="margin-top:.75rem"><strong>Sem endereço:</strong> defina o arquivo da página em Design → Página (“Endereço”) para poder publicar.</p>`}
+    ${sessao ? '' : `<p class="pub-avisos" style="margin-top:.75rem"><strong>Sem sessão no intermediário:</strong> entre com a sua senha (Configurações → Intermediário) para publicar. Editar e salvar o rascunho seguem locais.</p>`}
+    <p id="pubjonas-erro" class="pub-avisos" style="margin-top:.75rem" hidden></p>`,
+    [
+      { rotulo: 'Cancelar' },
+      {
+        rotulo: 'Publicar esta página', primario: true, id: 'pubjonas-confirmar', desabilitado: true, manterAberto: true,
+        acao: async () => {
+          const btn = document.getElementById('pubjonas-confirmar');
+          const erro = document.getElementById('pubjonas-erro');
+          if (!podeConfirmar() || publicando) return;
+          publicando = true;
+          if (btn) { btn.disabled = true; btn.textContent = 'Publicando…'; }
+          try {
+            const estadoPub = clone(e);
+            estadoPub.pagina = { ...estadoPub.pagina, dono: destino.dono, repo: destino.repo, caminho: destino.caminho, url: destino.url || estadoPub.pagina.url };
+            const r = await publicarPaginaJonas(estadoPub, html);
+            atual.reg.publicado = clone(atual.reg.rascunho);
+            salvarRegistro();
+            fecharModal();
+            toast(`“${nomePaginaJonas(e)}” publicada (commit ${String(r.commit || '').slice(0, 7)}). O endereço serve a página nova em ~1–2 min.`);
+          } catch (err) {
+            publicando = false;
+            if (btn) { btn.disabled = false; btn.textContent = 'Publicar esta página'; }
+            if (erro) { erro.hidden = false; erro.textContent = 'Não publicou: ' + explicarErro(err); }
+          }
+        }
+      }
+    ]);
+  const btnConf = document.getElementById('pubjonas-confirmar');
+  const refrescar = () => { if (btnConf) btnConf.disabled = !podeConfirmar(); };
+  refrescar();
+  const btnSnap = document.getElementById('pubjonas-snapshot');
+  if (btnSnap) btnSnap.onclick = async () => {
+    const est = document.getElementById('pubjonas-snapshot-estado');
+    btnSnap.disabled = true;
+    if (est) est.textContent = 'Buscando a página no ar…';
+    try {
+      const resp = await fetch(destino.url, { cache: 'no-store' });
+      if (resp.status === 404) {
+        // Página nova: o endereço existe no estado, mas nada
+        // está no ar ainda — não há o que copiar; registra-se o
+        // "nada no ar" e a publicação segue (ela CRIA a página).
+        snapshot = guardarSnapshotPagina(destino.caminho, destino.url, '');
+        if (est) est.textContent = 'Nada no ar neste endereço ainda — a publicação cria a página. Pode publicar.';
+        refrescar();
+        return;
+      }
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const htmlVivo = await resp.text();
+      if (!htmlVivo || htmlVivo.length < 200) throw new Error('resposta vazia');
+      snapshot = guardarSnapshotPagina(destino.caminho, destino.url, htmlVivo);
+      if (est) est.textContent = `Cópia guardada agora (${Math.round(htmlVivo.length / 1024)} KB). Pode publicar.`;
+      toast('Cópia de segurança da página no ar guardada neste aparelho.');
+    } catch (err) {
+      if (est) est.textContent = 'Não consegui buscar a página no ar (' + (err && err.message ? err.message : 'erro de rede') + '). Sem a cópia, a publicação fica travada — tente de novo.';
+      btnSnap.disabled = false;
+    }
+    refrescar();
+  };
 }
 function abrirPublicarQualquer() {
   if (atual && ehJonas(estado())) abrirPublicarJonas();

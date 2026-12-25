@@ -264,7 +264,8 @@ export function checklistPublicacao(estado, previaMobileConferida) {
 // livre (js/gerador-livre.js) sabe emitir — nada decorativo.
 export const TIPOS_BLOCO_LIVRE = [
   ['titulo', 'Título'], ['texto', 'Texto'], ['imagem', 'Imagem'],
-  ['botao', 'Botão'], ['citacao', 'Citação'], ['espacador', 'Espaçador']
+  ['botao', 'Botão'], ['citacao', 'Citação'], ['espacador', 'Espaçador'],
+  ['conteiner', 'Contêiner']
 ];
 export const PARADAS_TAMANHO_LIVRE = [0.85, 1, 1.2, 1.45];
 
@@ -276,6 +277,10 @@ export function blocoLivreNovo(tipo) {
     case 'botao': return { tipo, texto: 'Fale comigo', href: '' };
     case 'citacao': return { tipo, frase: '', autoria: '', tamanho: 1 };
     case 'espacador': return { tipo, altura: 4 }; // unidades de 8px
+    // Contêiner (v21, modo estrutura): agrupa blocos com direção,
+    // colunas, lacuna e o empilhar no celular — a fábrica mora em
+    // estrutura.js (blocoConteinerNovo) para não haver duas fontes.
+    case 'conteiner': return { tipo, colunas: 2, direcao: 'horizontal', lacuna: 16, empilhaMobile: true, blocos: [] };
     default: return { tipo: 'texto', texto: '' };
   }
 }

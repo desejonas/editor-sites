@@ -26,7 +26,10 @@ ok(!app.includes("rotulo: 'Entendi'"), 'nenhum modal passa botão "Entendi" (fec
 ok(app.includes("abrirModal('Elementos globais — todas as suas páginas'"), 'o modal Elementos globais continua existindo');
 ok(app.includes("abrirModal('Ajustes do modelo — '"), 'o modal Ajustes do modelo continua existindo');
 ok(app.includes("abrirModal('Histórico do modelo — '"), 'o modal Histórico do modelo continua existindo');
-ok(app.includes("rotulo: 'Publicar esta página', primario: true, desabilitado: true"), 'o botão desabilitado de publicar página dele continua (é o desenho, não um fechar)');
+// v21 SUPEROU este desenho: publicar as páginas dele foi ligado
+// (decisão dele de 2026-12-25) — o confirmar nasce desabilitado e
+// acende com a cópia de segurança guardada (ver teste-v21).
+ok(app.includes("id: 'pubjonas-confirmar', desabilitado: true"), 'v21: o confirmar da publicação dele nasce desabilitado e acende com a cópia de segurança');
 for (const acao of ['Confirmar publicação', 'Criar rascunho', 'Excluir deste aparelho', 'Apagar site publicado', 'Gerar documento', 'Usar foto', 'Cancelar'])
   ok(app.includes(`rotulo: '${acao}'`), `ação real preservada nos modais: ${acao}`);
 ok(css.includes('#modal-rodape:empty{display:none}'), 'rodapé de modal vazio some (sem faixa fantasma onde o Fechar saiu)');
