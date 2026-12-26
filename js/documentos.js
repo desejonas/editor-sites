@@ -20,6 +20,7 @@
 
 import { estadoDemoBeatriz, DOCUMENTOS_SERVICO } from './estado.js';
 import { MODELOS_DOC_SEMENTE } from './documentos-semente.js';
+import { modeloPorId } from './presets.js';
 
 export { DOCUMENTOS_SERVICO };
 
@@ -30,13 +31,20 @@ export const CAMPOS_VARIAVEIS = [
   { chave: 'nome-cliente', rotulo: 'Nome da cliente', origem: 'Ficha da cliente → Nome completo' },
   { chave: 'nome-profissional', rotulo: 'Nome profissional', origem: 'Ficha da cliente → Nome profissional' },
   { chave: 'crp', rotulo: 'CRP', origem: 'Ficha da cliente → CRP' },
-  { chave: 'email', rotulo: 'E-mail da cliente', origem: 'Ficha da cliente → E-mail' },
+  { chave: 'email', rotulo: 'E-mail da cliente', origem: 'Registro da cliente (pedido do briefing ou ficha) — não vai ao estado público do site' },
   { chave: 'whatsapp', rotulo: 'WhatsApp da cliente', origem: 'Ficha da cliente → WhatsApp' },
   { chave: 'whatsapp-digitos', rotulo: 'WhatsApp (só dígitos)', origem: 'Ficha da cliente → WhatsApp, só os dígitos com o DDI — para os links wa.me' },
   { chave: 'cidade', rotulo: 'Cidade', origem: 'Ficha da cliente → Cidade' },
   { chave: 'endereco', rotulo: 'Endereço', origem: 'Ficha da cliente → Endereço do consultório' },
   { chave: 'dominio', rotulo: 'Domínio do site', origem: 'Ficha da cliente → Domínio' },
   { chave: 'pacote', rotulo: 'Pacote contratado', origem: 'Ficha da cliente → Pacote' },
+  { chave: 'modelo', rotulo: 'Modelo do site', origem: 'O modelo escolhido para o site desta cliente' },
+  { chave: 'adicional', rotulo: 'Adicional contratado', origem: 'Pedido do briefing → Adicionais (ou "nenhum")' },
+  { chave: 'plano-mensal', rotulo: 'Plano mensal', origem: 'Ficha da cliente → Pacote (acompanhamento/gestão)' },
+  { chave: 'mensalidade', rotulo: 'Mensalidade', origem: 'Tabela do serviço, pelo plano mensal' },
+  { chave: 'valor-total', rotulo: 'Valor total do projeto', origem: 'Tabela do serviço: pacote + adicional (ensaio)' },
+  { chave: 'valor-entrada', rotulo: 'Valor da entrada (50%)', origem: 'Metade do valor total do projeto' },
+  { chave: 'valor-restante', rotulo: 'Valor restante (50%)', origem: 'Valor total menos a entrada' },
   { chave: 'valor-sessao', rotulo: 'Valor da sessão', origem: 'Abertura → Valor da sessão' },
   { chave: 'duracao', rotulo: 'Duração da sessão', origem: 'Abertura → Duração da sessão' },
   { chave: 'data-extenso', rotulo: 'Data de hoje (por extenso)', origem: 'Gerada na hora, ao gerar o documento' },
@@ -49,21 +57,46 @@ const ROTULOS_PACOTE = {
   'acompanhamento': 'Acompanhamento', 'gestao': 'Site + gestão de Ads'
 };
 
-// Valores dos campos a partir do estado de UMA cliente.
-export function valoresDoEstado(e) {
+// Tabela de preços do serviço (a mesma da página de venda): os
+// valores do Anexo I derivam dela + do pacote da ficha + do
+// adicional do pedido — o sistema já sabe; não se pede à mão (v27,
+// F6). A entrada é 50% e o restante os outros 50% (cláusula 4.1).
+export const PRECOS_PROJETO = { 'so-pagina': 1490, 'pagina-ads': 2390 };
+export const PRECO_ENSAIO = 600;
+export const MENSAIS = { 'acompanhamento': 190, 'gestao': 690 };
+const formatoMoeda = v => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+
+// Valores dos campos a partir do estado de UMA cliente. `extras`
+// (v27, F5/F6) traz o que mora no REGISTRO da cliente e não no
+// estado público do site — o e-mail (do pedido/ficha) e os dados do
+// pedido (adicionais, ensaio) — montado por quem chama (app.js), a
+// partir do pedido ligado ao site. Nada de extras é gravado no
+// estado: o fluxo é de leitura, do registro para o documento.
+export function valoresDoEstado(e, extras = {}) {
   const f = (e && e.ficha) || {}, a = (e && e.abertura) || {};
   const hoje = new Date();
+  const baseProjeto = PRECOS_PROJETO[f.pacote] || 0;
+  const totalProjeto = baseProjeto ? baseProjeto + (extras.ensaio ? PRECO_ENSAIO : 0) : 0;
+  const mensal = MENSAIS[f.pacote] || 0;
+  const modelo = e && e.modelo != null ? modeloPorId(e.modelo) : null;
   return {
     'nome-cliente': f.nomeCompleto || '',
     'nome-profissional': f.nomeProfissional || f.nomeCompleto || '',
     'crp': f.crp || '',
-    'email': f.email || '',
+    'email': f.email || extras.email || '',
     'whatsapp': f.whatsapp || '',
     'whatsapp-digitos': (() => { const d = (f.whatsapp || '').replace(/\D/g, ''); return d ? (d.length <= 11 ? '55' + d : d) : ''; })(),
     'cidade': f.cidade || '',
     'endereco': f.endereco || '',
     'dominio': f.dominio || (e && e.publicacao && e.publicacao.endereco) || '',
     'pacote': ROTULOS_PACOTE[f.pacote] || '',
+    'modelo': modelo ? modelo.nome : '',
+    'adicional': extras.temPedido ? (String(extras.adicional || '').trim() || 'nenhum') : '',
+    'plano-mensal': f.pacote === 'acompanhamento' || f.pacote === 'gestao' ? ROTULOS_PACOTE[f.pacote] : (extras.temPedido || f.pacote ? 'nenhum' : ''),
+    'mensalidade': mensal ? formatoMoeda(mensal) + '/mês' : ((extras.temPedido || f.pacote) ? '—' : ''),
+    'valor-total': totalProjeto ? formatoMoeda(totalProjeto) : '',
+    'valor-entrada': totalProjeto ? formatoMoeda(totalProjeto / 2) : '',
+    'valor-restante': totalProjeto ? formatoMoeda(totalProjeto - totalProjeto / 2) : '',
     'valor-sessao': a.valor ? 'R$ ' + a.valor : '',
     'duracao': a.duracao ? a.duracao + ' minutos' : '',
     'data-extenso': hoje.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }),

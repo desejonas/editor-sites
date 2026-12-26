@@ -83,7 +83,7 @@ console.log('B. Fiação (app.js, index.html, css, sw):');
   ok(app.includes('function abrirFluxos(') && app.includes('function pintarFluxos('), 'a vista de Fluxos existe');
   ok(app.includes("id=\"btn-globais\"") && app.includes('globais-item'), 'Elementos globais é item fixo pintado dentro de Minhas páginas');
   ok(app.includes('function textoIntermediario(') && app.includes("cfg-intermediario"), 'o detalhe do intermediário mora nas Configurações');
-  ok(app.includes('Studio v26'), 'o programa diz v26');
+  ok(app.includes('Studio v27'), 'o programa diz v26');
   ok(html.includes('class="barra-painel"') && html.includes('id="ponto-intermediario"'), 'a barra fina com o ponto de estado está no HTML');
   ok(html.includes('id="btn-novo-site"') && html.includes('class="btn-laranja btn-novo-site"'), 'o "+ Novo site" é linha própria de destaque');
   ok(!html.includes('id="btn-globais"') && !html.includes('id="modo-intermediario"') && !html.includes('faixa-texto'), 'saíram do HTML: o botão de globais do cabeçalho, o rodapé técnico e a faixa corrida');
@@ -94,7 +94,7 @@ console.log('B. Fiação (app.js, index.html, css, sw):');
   ok(css.includes('.faixa-precisa[hidden]{display:none}'), 'a faixa Precisa de você some de verdade quando vazia (o [hidden] vence o display)');
   ok(css.includes('.menu-flutuante{') && css.includes('.btn-icone-acao{') && css.includes('.estado-linha{'), 'menu ⋯, botões de ícone e a linha única de estado estão no CSS');
   ok(css.includes('.barra-painel{') && !css.includes('.topo-painel'), 'a barra fina substituiu o cabeçalho de duas zonas');
-  ok(/editor-sites-v26/.test(sw) && sw.includes("'./js/grupos.js'") && sw.includes("'./js/fluxos.js'"), 'cache do service worker na v26 com os módulos novos na casca');
+  ok(/editor-sites-v27/.test(sw) && sw.includes("'./js/grupos.js'") && sw.includes("'./js/fluxos.js'"), 'cache do service worker na v27, ainda com os módulos da v26 na casca (pino atualizado na v27)');
 }
 
 // ——— C. Os fluxos ———

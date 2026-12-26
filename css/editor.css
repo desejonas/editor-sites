@@ -66,6 +66,9 @@ textarea{min-height:5.2rem; resize:vertical; line-height:1.5}
 label.campo{display:block; margin-bottom:1rem}
 label.campo>span{display:block; font-size:.8rem; color:var(--suave); margin-bottom:.25rem}
 small.dica{display:block; color:var(--suave); font-size:.78rem; margin-top:.25rem; line-height:1.45}
+small.dica.alerta{color:var(--alerta); font-weight:600}
+small.contador{display:block; color:var(--suave); font-size:.72rem; margin-top:.25rem; text-align:right; font-variant-numeric:tabular-nums}
+small.contador.excedido{color:var(--alerta); font-weight:600; text-align:left}
 
 /* Guarda de quebra de texto (auditoria de interface, v12 — achado do
    Jonas num print do Painel: a tagline sob o "Studio" quebrava e

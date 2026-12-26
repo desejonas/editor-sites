@@ -107,6 +107,10 @@ console.log('\n— C. Os slots novos do gerador —');
   ok(html.includes("Galeria Joana d'Arc<br>Av. Herculano Bandeira"), 'Raiza: o endereço do rodapé quebra em duas linhas');
 
   const fab = estadoNovo(1);
+  // Registro v27 (F2): seção sem conteúdo não renderiza mais na
+  // publicação — a fixture ganha UM passo para a seção existir e as
+  // asserções desta suíte (o lugar da foto) valerem como antes.
+  fab.comoFunciona.passos = [{ titulo: 'Primeiro contato', texto: 'Uma conversa inicial, sem compromisso.' }];
   const htmlFab = gerarSiteHTML(fab, {});
   ok(secao(htmlFab, 'como-funciona').includes('colunas quadro') && secao(htmlFab, 'sobre').includes('class="texto revelar a1"'), 'fábrica (sem os campos novos): o desenho de sempre — foto do Sobre no Como funciona, Sobre só texto');
   ok(htmlFab.includes('<p class="preco-final">') && htmlFab.includes('class="para '), 'fábrica: a linha de preço do convite e a linha "Para" continuam saindo');

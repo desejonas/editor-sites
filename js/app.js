@@ -20,6 +20,9 @@ import {
   renomearGrupo, renomearSecao, criarGrupo, excluirGrupo, moverSite
 } from './grupos.js';
 import { FLUXOS, FLUXOS_RETRATO } from './fluxos.js';
+import { limiteDoCampo } from './limites.js';
+import { problemaCRP, problemaWhatsApp } from './validacao.js';
+import { otimizarEstadoParaPublicacao } from './otimizar.js';
 
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1630,7 +1633,7 @@ function renderPainel() {
 let infoIntermediario = null;   // null = ainda não verificado
 let pingEmAndamento = false;
 function textoIntermediario() {
-  let texto = 'Studio v26 · ' + (lerSessao()
+  let texto = 'Studio v27 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1649,7 +1652,7 @@ function pintarRodapePainel() {
       : infoIntermediario.estado === 'atualizado' ? 'atualizado'
       : infoIntermediario.estado === 'desatualizado' ? 'desatualizado' : 'não confirmado';
     ponto.className = 'ponto-intermediario ' + (estado === 'atualizado' ? 'ok' : estado === 'desatualizado' ? 'alerta' : 'neutro');
-    ponto.title = 'Studio v26 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
+    ponto.title = 'Studio v27 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
     ponto.setAttribute('aria-label', 'Estado do intermediário: ' + estado);
   }
   const cfg = document.getElementById('cfg-intermediario');
@@ -2106,13 +2109,59 @@ function mudou(caminho, valor, semPreview) {
 }
 
 // ————————————————— Painel lateral (abas) —————————————————
+// Contador de caracteres (v27): os campos com limite na tabela de
+// js/limites.js anunciam o limite junto do campo e avisam ao
+// exceder — o texto NUNCA é cortado (quem decide é o Jonas).
+function contadorHTML(caminho, valor) {
+  const lim = limiteDoCampo(caminho);
+  if (!lim) return '';
+  const n = String(valor ?? '').length;
+  const excedido = n > lim;
+  return `<small class="contador${excedido ? ' excedido' : ''}" data-contador>${n}/${lim}${excedido ? ' — acima do limite: nada é cortado, mas o texto pode apertar o desenho da página' : ''}</small>`;
+}
+function atualizarContador(el) {
+  const lim = limiteDoCampo(el.dataset.campo);
+  if (!lim) return;
+  const rot = el.closest('.campo')?.querySelector('[data-contador]');
+  if (!rot) return;
+  const n = el.value.length;
+  rot.textContent = `${n}/${lim}` + (n > lim ? ' — acima do limite: nada é cortado, mas o texto pode apertar o desenho da página' : '');
+  rot.classList.toggle('excedido', n > lim);
+}
+// Dica de validação da Ficha (v27): o problema ESPECÍFICO (do
+// js/validacao.js) debaixo do campo — só quando há conteúdo
+// malformado; campo vazio não ganha ruído (a presença é do
+// checklist pré-publicar). Avisa, não trava.
+function dicaValidacaoHTML(caminho) {
+  const e = estado();
+  const valor = lerCaminho(e, caminho);
+  if (!String(valor ?? '').trim()) return '';
+  const problema = caminho === 'ficha.crp' ? problemaCRP(valor) : caminho === 'ficha.whatsapp' ? problemaWhatsApp(valor) : null;
+  return problema ? `<small class="dica alerta" data-dica-validacao="${caminho}">⚠ ${escHTML(problema)}.</small>` : '';
+}
+function atualizarDicaValidacao(el) {
+  const c = el.dataset.campo;
+  if (c !== 'ficha.crp' && c !== 'ficha.whatsapp') return;
+  const problema = c === 'ficha.crp' ? problemaCRP(el.value) : problemaWhatsApp(el.value);
+  const mostrar = !!problema && !!String(el.value || '').trim();
+  let rot = $('#painel-corpo')?.querySelector(`[data-dica-validacao="${c}"]`);
+  if (!mostrar) { if (rot) rot.remove(); return; }
+  if (!rot) {
+    rot = document.createElement('small');
+    rot.className = 'dica alerta';
+    rot.dataset.dicaValidacao = c;
+    el.closest('.campo')?.after(rot);
+  }
+  rot.textContent = '⚠ ' + problema + '.';
+}
 function campo(caminho, rotulo, tipo = 'text', opcoes = {}) {
   const v = lerCaminho(estado(), caminho);
   const id = 'f-' + caminho.replace(/\./g, '-');
-  if (tipo === 'textarea') return `<label class="campo"><span>${rotulo}</span><textarea data-campo="${caminho}" id="${id}">${v ?? ''}</textarea>${opcoes.dica ? `<small class="dica">${opcoes.dica}</small>` : ''}</label>`;
+  const alerta = opcoes.dicaAlerta ? `<small class="dica alerta">${opcoes.dicaAlerta}</small>` : '';
+  if (tipo === 'textarea') return `<label class="campo"><span>${rotulo}</span><textarea data-campo="${caminho}" id="${id}">${v ?? ''}</textarea>${contadorHTML(caminho, v)}${alerta}${opcoes.dica ? `<small class="dica">${opcoes.dica}</small>` : ''}</label>`;
   if (tipo === 'select') return `<label class="campo"><span>${rotulo}</span><select data-campo="${caminho}" id="${id}">${opcoes.valores.map(([val, rot]) => `<option value="${val}" ${String(v) === String(val) ? 'selected' : ''}>${rot}</option>`).join('')}</select></label>`;
   if (tipo === 'numero') return `<label class="campo"><span>${rotulo}</span><input type="number" data-campo="${caminho}" id="${id}" value="${v ?? ''}"></label>`;
-  return `<label class="campo"><span>${rotulo}</span><input type="text" data-campo="${caminho}" id="${id}" value="${String(v ?? '').replace(/"/g, '&quot;')}">${opcoes.dica ? `<small class="dica">${opcoes.dica}</small>` : ''}</label>`;
+  return `<label class="campo"><span>${rotulo}</span><input type="text" data-campo="${caminho}" id="${id}" value="${String(v ?? '').replace(/"/g, '&quot;')}">${contadorHTML(caminho, v)}${alerta}${opcoes.dica ? `<small class="dica">${opcoes.dica}</small>` : ''}</label>`;
 }
 function fotoCampo(slot, rotulo) {
   const foto = estado().fotos[slot];
@@ -2248,7 +2297,9 @@ function htmlLivrePagina() {
     ${campo('ficha.nomeCompleto', 'Nome completo')}
     ${campo('ficha.nomeProfissional', 'Nome profissional (cabeçalho e rodapé)')}
     ${campo('ficha.crp', 'CRP')}
+    ${dicaValidacaoHTML('ficha.crp')}
     ${campo('ficha.whatsapp', 'WhatsApp (só números, com DDI)')}
+    ${dicaValidacaoHTML('ficha.whatsapp')}
     ${campo('ficha.dominio', 'Domínio')}
     ${campo('publicacao.endereco', 'Endereço de publicação')}
     ${campo('publicacao.tituloAba', 'Título da aba (vazio = padrão Psicóloga | Nome)')}
@@ -2271,6 +2322,7 @@ function ligarEventosLivre() {
       let v = el.value;
       if (el.dataset.campo === 'pagina.modeloBase' || el.dataset.campo === 'modelo') v = Number(v);
       mudou(el.dataset.campo, v);
+      atualizarContador(el); atualizarDicaValidacao(el);
     });
     el.addEventListener('change', () => { if (el.dataset.campo === 'pagina.modeloBase' || el.dataset.campo === 'modelo') renderPreview(true); });
   });
@@ -2457,7 +2509,20 @@ async function abrirDocumentoDaCliente(docId) {
   const e = estado();
   const mestre = modelosDocumentos.modelos[docId];
   if (!mestre) { toast('Modelo deste documento não encontrado.'); return; }
-  const valores = DOCS.valoresDoEstado(e);
+  // Extras do REGISTRO da cliente (v27, F5/F6): o e-mail e os
+  // adicionais moram no pedido do briefing, não no estado público
+  // do site — os documentos leem da fonte certa, sem gravar nada
+  // no estado.
+  const extrasDoc = {};
+  const pedLigado = e.pedidoOrigem && e.pedidoOrigem.id ? pedidoPorId(e.pedidoOrigem.id) : null;
+  if (pedLigado) {
+    const r = pedLigado.respostas || {};
+    extrasDoc.temPedido = true;
+    if (r.email) extrasDoc.email = String(r.email).trim();
+    extrasDoc.adicional = String(r.adicionais || '').trim();
+    extrasDoc.ensaio = /ensaio/i.test(extrasDoc.adicional);
+  }
+  const valores = DOCS.valoresDoEstado(e, extrasDoc);
   const faltam = DOCS.camposFaltantes(mestre.blocos, valores);
   const gerar = (manuais) => {
     const html = DOCS.gerarDocumentoHTML({ nome: DOCUMENTOS_SERVICO.find(d => d.id === docId).nome, blocos: mestre.blocos }, valores, manuais);
@@ -2825,10 +2890,10 @@ function htmlConteudo() {
     case 'ficha': return grupo('Ficha da cliente',
       campo('ficha.nomeCompleto', 'Nome completo (o do CRP)') +
       campo('ficha.nomeProfissional', 'Nome profissional (opcional)', 'text', { dica: 'Como o nome aparece no site; vazio = nome completo.' }) +
-      campo('ficha.crp', 'CRP') +
+      campo('ficha.crp', 'CRP') + dicaValidacaoHTML('ficha.crp') +
       campo('ficha.genero', 'Gênero', 'select', { valores: [['a', 'Psicóloga'], ['o', 'Psicólogo']] }) +
       campo('ficha.profissao', 'Profissão exibida', 'text', { dica: 'Como a profissão aparece no site. Vazio = automática pelo gênero (“Psicóloga clínica” / “Psicólogo clínico”).' }) +
-      campo('ficha.whatsapp', 'WhatsApp (com DDI, só números)') +
+      campo('ficha.whatsapp', 'WhatsApp (com DDI, só números)') + dicaValidacaoHTML('ficha.whatsapp') +
       campo('ficha.email', 'E-mail') +
       campo('ficha.modalidade', 'Modalidade', 'select', { valores: [['online', 'On-line'], ['presencial', 'Presencial'], ['ambos', 'On-line e presencial']] }) +
       campo('ficha.cidade', 'Cidade') +
@@ -2837,7 +2902,9 @@ function htmlConteudo() {
       campo('ficha.pacote', 'Pacote', 'select', { valores: [['so-pagina', 'Só a página'], ['pagina-ads', 'Página + Google Ads'], ['acompanhamento', 'Acompanhamento'], ['gestao', 'Site + gestão de Ads']] }));
     case 'abertura': return grupo('Abertura',
       campo('abertura.rotulo', 'Rótulo (modalidade + cidade)') +
-      campo('abertura.titulo', 'Título (a promessa)', 'textarea') +
+      // Estado vazio que ensina (v27, F1): a frase de abertura vazia
+      // nasce destacada — é o título grande do topo da página.
+      campo('abertura.titulo', 'Título (a promessa)', 'textarea', String(e.abertura.titulo || '').trim() ? {} : { dicaAlerta: '⚠ Vazia: é o título grande do topo da página — sem ela, o site nasce com o topo oco. Escreva a promessa em uma frase.' }) +
       campo('abertura.abordagem', 'Abordagem (texto corrido)') +
       `<span style="display:block;font-size:.8rem;color:var(--suave);margin-bottom:.35rem">Públicos ("Para")</span><div style="display:flex;flex-wrap:wrap;gap:.4rem .9rem;margin-bottom:.5rem">${PUBLICOS.map(p => `<label style="font-size:.9rem"><input type="checkbox" data-publico="${p}" ${e.abertura.publicos.includes(p) ? 'checked' : ''}> ${p}</label>`).join('')}</div>` +
       `<span style="display:block;font-size:.8rem;color:var(--suave);margin-bottom:.35rem">Outros públicos (escritos por você)</span>` +
@@ -2969,6 +3036,7 @@ function ligarEventosPainel() {
       if (el.dataset.campo === 'design.livre.botaoFator') v = v === '' ? null : Number(v);
       if ((el.dataset.campo === 'design.livre.cantos' || el.dataset.campo === 'design.livre.formaFoto') && v === '') v = null;
       mudou(el.dataset.campo, v);
+      atualizarContador(el); atualizarDicaValidacao(el);
       if (el.dataset.campo === 'ficha.modalidade') { renderTrilho(); }
       if (el.dataset.campo === 'design.clima') aplicarClima(v);
     });
@@ -3854,17 +3922,23 @@ async function executarPublicacao() {
     $('#modal-corpo').innerHTML = `<p>Não foi possível publicar. ${explicarErro(erroDeSessao())}</p>`;
     return;
   }
-  const html = ehLivre(e) ? gerarPaginaLivreHTML(e, { ajustesModelos: ajustesModelos.modelos }) : gerarSiteHTML(e, { ajustesModelos: ajustesModelos.modelos });
   try {
-    $('#modal-corpo').innerHTML = '<p>Publicando pelo intermediário…</p>';
-    await publicarSite(e, html);
+    $('#modal-corpo').innerHTML = '<p>Otimizando as fotos e publicando pelo intermediário…</p>';
+    // Otimização ao publicar (v27): o publicado leva as versões de
+    // web das fotos; o rascunho e o retrato local guardam os
+    // ORIGINAIS (atual.reg.publicado segue clone(e), sem otimizar).
+    const { estado: estadoPub, relatorio: relFotos } = await otimizarEstadoParaPublicacao(e);
+    const html = ehLivre(estadoPub) ? gerarPaginaLivreHTML(estadoPub, { ajustesModelos: ajustesModelos.modelos }) : gerarSiteHTML(estadoPub, { ajustesModelos: ajustesModelos.modelos });
+    await publicarSite(estadoPub, html);
     atual.reg.publicado = clone(e);
     atual.reg.publicadoEm = new Date().toISOString();
     atual.reg.publicado.saude.ultimaPublicacao = atual.reg.publicadoEm;
     atual.reg.rascunho.saude.ultimaPublicacao = atual.reg.publicado.saude.ultimaPublicacao;
     salvarRegistro(atual.id, atual.reg);
     fecharModal(); renderBarra();
-    toast('Publicado. O GitHub Pages leva ~1–2 min para refletir.');
+    toast(relFotos.fotos
+      ? `Publicado. Fotos otimizadas para a web: −${Math.max(1, Math.round((1 - relFotos.paraBytes / relFotos.deBytes) * 100))}% no peso publicado (os originais ficam no rascunho). O GitHub Pages leva ~1–2 min para refletir.`
+      : 'Publicado. O GitHub Pages leva ~1–2 min para refletir.');
   } catch (err) {
     $('#modal-corpo').innerHTML = `<p>Não foi possível publicar. ${explicarErro(err)}</p>`;
   }
@@ -5117,6 +5191,7 @@ function ligarEventosJonas() {
       if (el.type === 'number') v = v === '' ? null : Number(v);
       if (el.dataset.campo.endsWith('.destaque')) v = v === 'true';
       mudou(el.dataset.campo, v);
+      atualizarContador(el);
     });
   });
   // Rótulo da campanha em palavras (hero.rotuloPalavras é uma LISTA
@@ -5372,9 +5447,18 @@ function abrirPublicarJonas() {
           publicando = true;
           if (btn) { btn.disabled = true; btn.textContent = 'Publicando…'; }
           try {
-            const estadoPub = clone(e);
+            let estadoPub = clone(e);
             estadoPub.pagina = { ...estadoPub.pagina, dono: destino.dono, repo: destino.repo, caminho: destino.caminho, url: destino.url || estadoPub.pagina.url };
-            const r = await publicarPaginaJonas(estadoPub, html);
+            // Otimização ao publicar (v27): as fotos vão nas versões
+            // de web; o HTML é REMONTADO da cópia otimizada e as
+            // proteções da campanha são reconferidas nele antes de
+            // qualquer envio. O rascunho guarda os originais.
+            const otim = await otimizarEstadoParaPublicacao(estadoPub);
+            estadoPub = otim.estado;
+            const htmlPub = montarPublicacaoPagina(estadoPub, globais, { ajustesModelos: ajustesModelos.modelos }).html;
+            const faltasPub = verificarProtegidosCampanha(estadoPub, htmlPub);
+            if (faltasPub.length) throw new Error('as proteções da campanha não conferem no HTML otimizado: ' + faltasPub.join('; '));
+            const r = await publicarPaginaJonas(estadoPub, htmlPub);
             atual.reg.publicado = clone(atual.reg.rascunho);
             atual.reg.publicadoEm = new Date().toISOString();
             // v25: era salvarRegistro() SEM argumentos — a chamada

@@ -44,6 +44,10 @@ export function gerarPaginaLivreHTML(estado, opcoes = {}) {
   }
   const raio = (M.cantos === 'reto') ? '0px' : '24px';
   const nome = ehJonas ? (estado.pagina.nome || '') : (estado.ficha.nomeProfissional || estado.ficha.nomeCompleto || '');
+  // Nome LEGAL no rodapé (v27, F4): a mesma regra do gerador de
+  // modelos — a identificação do rodapé usa o nome COMPLETO da
+  // cliente; o nome profissional fica nos títulos/exibição.
+  const nomeLegal = ehJonas ? nome : (estado.ficha.nomeCompleto || nome);
   const tituloAba = ehJonas
     ? (estado.pagina.tituloAba || (nome ? nome + ' | Jonas Araújo' : 'Jonas Araújo'))
     : (estado.publicacao.tituloAba || `${estado.ficha.genero === 'o' ? 'Psicólogo' : 'Psicóloga'} | ${nome}`);
@@ -170,7 +174,7 @@ ${favicon}
 <main>
 ${corpo}
 </main>
-<footer class="lv-rodape"><div class="wrap"><p><strong>${esc(nome)}</strong></p>${credito ? `<p class="credito">${esc(credito)}</p>` : ''}</div></footer>
+<footer class="lv-rodape"><div class="wrap"><p><strong>${esc(nomeLegal)}</strong></p>${credito ? `<p class="credito">${esc(credito)}</p>` : ''}</div></footer>
 <script>
 document.addEventListener('contextmenu',function(e){if(e.target.closest('img'))e.preventDefault();});
 document.addEventListener('dragstart',function(e){if(e.target.closest('img'))e.preventDefault();});

@@ -456,42 +456,42 @@ export const MODELOS_DOC_SEMENTE = {
    {
     "tipo": "dado",
     "rotulo": "Modelo",
-    "texto": "{{manual|modelo: 1–8, Personalizado ou “a definir com ajuda”}}"
+    "texto": "{{modelo}}"
    },
    {
     "tipo": "dado",
     "rotulo": "Pacote",
-    "texto": "{{manual|Só a página / Página + Google Ads}}"
+    "texto": "{{pacote}}"
    },
    {
     "tipo": "dado",
     "rotulo": "Adicional",
-    "texto": "{{manual|nenhum / qual}}"
+    "texto": "{{adicional}}"
    },
    {
     "tipo": "dado",
     "rotulo": "Plano mensal",
-    "texto": "{{manual|nenhum / qual}}"
+    "texto": "{{plano-mensal}}"
    },
    {
     "tipo": "dado",
     "rotulo": "Total do projeto",
-    "texto": "R$ {{manual|total}}"
+    "texto": "{{valor-total}}"
    },
    {
     "tipo": "dado",
     "rotulo": "Entrada (50%)",
-    "texto": "R$ {{manual|entrada}} — {{manual|paga/a pagar}}"
+    "texto": "{{valor-entrada}} — {{manual|paga/a pagar}}"
    },
    {
     "tipo": "dado",
     "rotulo": "50% finais",
-    "texto": "R$ {{manual|restante}} — {{manual|paga/a pagar}}"
+    "texto": "{{valor-restante}} — {{manual|paga/a pagar}}"
    },
    {
     "tipo": "dado",
     "rotulo": "Mensalidade",
-    "texto": "—"
+    "texto": "{{mensalidade}}"
    }
   ]
  },

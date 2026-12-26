@@ -201,6 +201,28 @@ export function duracaoDoFormulario(texto) {
   return Number.isInteger(n) && n > 0 ? n : 50;
 }
 
+// Descrição de compartilhamento derivada (v27, F3): o ensaio geral
+// achou os sites de briefing nascendo com meta description e
+// og:description VAZIAS. A fábrica deriva o texto da abertura dela
+// (título + abordagem; se curtos, a primeira frase do Sobre) — é
+// texto da própria cliente, nunca copy inventada. O truncamento é
+// limpo: corta no limite de palavra, sem reticência pendurada.
+export function derivarDescricao(estado) {
+  const limpar = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const a = (estado && estado.abertura) || {};
+  let base = [limpar(a.titulo), limpar(a.abordagem)].filter(Boolean).join(' ');
+  if (base.length < 60) {
+    const sobreLimpo = limpar((estado && estado.sobre && estado.sobre.texto) || '');
+    const primeiraFrase = sobreLimpo ? (sobreLimpo.split(/(?<=[.!?])\s+/)[0] || '') : '';
+    if (primeiraFrase) base = base ? base + ' ' + primeiraFrase : primeiraFrase;
+  }
+  base = limpar(base);
+  if (base.length <= 160) return base;
+  const corte = base.slice(0, 160);
+  const ultimoEspaco = corte.lastIndexOf(' ');
+  return (ultimoEspaco > 40 ? corte.slice(0, ultimoEspaco) : corte).trim();
+}
+
 export function estadoDoPedido(pedido, modeloEfetivo) {
   const r = (pedido && pedido.respostas) || {};
   const esc = (pedido && pedido.escolhas) || (r.escolhas && typeof r.escolhas === 'object' ? r.escolhas : null);
@@ -247,6 +269,11 @@ export function estadoDoPedido(pedido, modeloEfetivo) {
   e.espaco.enderecoLinha = e.ficha.cidade;
   const foto = String(r.foto || '').trim();
   if (/^https?:\/\//i.test(foto)) e.fotos.hero.src = foto;
+
+  // Descrição de compartilhamento (v27, F3): derivada da abertura
+  // dela, para o site não nascer com a descrição vazia.
+  const descDerivada = derivarDescricao(e);
+  if (descDerivada) e.publicacao.descricao = descDerivada;
 
   // Escolhas do visual — só os DESVIOS do modelo viram estado.
   if (esc) {

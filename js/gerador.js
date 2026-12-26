@@ -75,6 +75,12 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   const precoFator = d.precoFator != null ? d.precoFator : (d.precoDestaque === false ? 0.85 : 1);
   const citFator = d.citacaoTamanho != null ? d.citacaoTamanho : (estado.citacao.tamanho || 1);
   const nome = f.nomeProfissional || f.nomeCompleto;
+  // Nome LEGAL (v27, F4): onde a regra do CFP morde — a linha de
+  // identificação do rodapé — quem aparece é o nome COMPLETO, com o
+  // CRP logo abaixo; o nome profissional é o nome de EXIBIÇÃO
+  // (títulos, hero, aba). Antes os dois lugares usavam o nome de
+  // exibição, e o completo sumia da página quando eles diferiam.
+  const nomeLegal = f.nomeCompleto || nome;
   const profissao = f.profissao || (f.genero === 'o' ? 'Psicólogo clínico' : 'Psicóloga clínica');
   // Tamanho do botão: fator do modelo (Ajustes do modelo; preset = 1),
   // com a opção especial de Seus ajustes por cima, só deste site.
@@ -128,6 +134,14 @@ export function gerarSiteHTML(estado, opcoes = {}) {
     </blockquote>
   </section>` : '',
     'como-funciona': () => {
+      // Seção sem conteúdo NÃO renderiza (v27, F2): nenhum passo com
+      // título ou texto → a seção some da página, como a citação já
+      // some. Comportamento único e documentado para FAQ, Como
+      // funciona e O espaço: seção vazia não vira casca com título.
+      // SÓ na publicação: na PRÉVIA do editor a seção vazia continua
+      // presente — é a superfície onde ela se preenche.
+      const temPasso = (estado.comoFunciona.passos || []).some(p => String((p && p.titulo) || '').trim() || String((p && p.texto) || '').trim());
+      if (!editor && !temPasso) return '';
       // Foto lateral da seção (v24): a foto própria do Como funciona
       // (comoFunciona.foto, slot opcional) quando ela existe; senão a
       // foto do Sobre — salvo quando o Sobre mostra a própria foto
@@ -152,7 +166,17 @@ export function gerarSiteHTML(estado, opcoes = {}) {
     </div>
   </section>`;
     },
-    'espaco': () => !temEspaco ? '' : `
+    'espaco': () => {
+      if (!temEspaco) return '';
+      // Seção sem conteúdo NÃO renderiza (v27, F2): sem texto e sem
+      // foto nenhuma, a seção some — a linha de endereço sozinha é
+      // complemento da seção, não conteúdo dela. Só na publicação;
+      // na prévia do editor ela continua presente para ser editada.
+      const temConteudo = String(estado.espaco.texto || '').trim()
+        || (estado.fotos.espaco1 && estado.fotos.espaco1.src)
+        || (estado.fotos.espaco2 && estado.fotos.espaco2.src);
+      if (!editor && !temConteudo) return '';
+      return `
   <section id="espaco"${edOrdem('espaco')}>
     <h2 class="revelar"${ed('espaco.titulo')}>${esc(estado.espaco.titulo)}</h2>
     <p class="revelar a1"${ed('espaco.texto')}>${nl2br(estado.espaco.texto)}</p>
@@ -161,7 +185,8 @@ export function gerarSiteHTML(estado, opcoes = {}) {
       ${fotoHTML('espaco2', estado.fotos.espaco2, '', ed('foto:espaco2'))}
     </div>
     ${estado.espaco.enderecoLinha ? `<p class="revelar endereco" style="margin-top:1.2rem; color:var(--suave)"${ed('espaco.enderecoLinha')}>${esc(estado.espaco.enderecoLinha)}</p>` : ''}
-  </section>`,
+  </section>`;
+    },
     'sobre': () => {
       // Botão opcional no fim do texto (v24): sobre.botao vazio, sem
       // botão. Com sobre.mostrarFoto, a foto do Sobre vai ao lado do
@@ -186,7 +211,13 @@ export function gerarSiteHTML(estado, opcoes = {}) {
     </div>
   </section>`;
     },
-    'faq': () => `
+    'faq': () => {
+      // Seção sem conteúdo NÃO renderiza (v27, F2): nenhuma pergunta
+      // com pergunta ou resposta → a seção some, como a citação.
+      // Só na publicação; na prévia do editor ela continua editável.
+      const temPergunta = (estado.faq || []).some(it => String((it && it.p) || '').trim() || String((it && it.r) || '').trim());
+      if (!editor && !temPergunta) return '';
+      return `
   <section id="faq"${edOrdem('faq')}>
     <h2 class="revelar"${ed('faqTitulo')}>${esc(estado.faqTitulo || 'Perguntas frequentes')}</h2>
     ${estado.faq.map((item, i) => `
@@ -194,7 +225,8 @@ export function gerarSiteHTML(estado, opcoes = {}) {
       <button class="faq-q" aria-expanded="false"><span${ed('faq.' + i + '.p')}>${esc(item.p)}</span><span class="faq-icone" aria-hidden="true">+</span></button>
       <div class="faq-a"><div class="faq-a-in"><p><span class="f-maior"${ed('faq.' + i + '.r')}>${esc(item.r)}</span>${item.r2 ? `<span class="f-menor"${ed('faq.' + i + '.r2')}>${esc(item.r2)}</span>` : ''}</p></div></div>
     </div>`).join('')}
-  </section>`
+  </section>`;
+    }
   };
   const meio = (d.ordem || Object.keys(secoes)).map(id => secoes[id] ? secoes[id]() : '').join('');
 
@@ -302,7 +334,8 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
   footer strong{color:var(--tinta)}
   .f-nome{font-family:${par.fonteTitulo}; font-size:1.12rem; color:var(--tinta)}
   .credito{margin-top:1rem; font-size:.8rem; opacity:.75}
-  .credito a{color:inherit; text-underline-offset:3px}
+  /* Alvo do link do crédito (v27): padding vertical com margem negativa de compensação — área de toque maior sem mover o desenho. */
+  .credito a{color:inherit; text-underline-offset:3px; display:inline-block; line-height:1.6; padding:.5rem .15rem; margin:-.5rem -.15rem}
   img{-webkit-user-drag:none; -webkit-touch-callout:none; user-select:none}
   @media (max-width:1024px){ .hero-grade{column-gap:1.6rem} .colunas{gap:1.6rem} }
   @media (max-width:760px){
@@ -360,7 +393,7 @@ ${meio}
 <a class="btn fixo" href="${linkWhats(estado)}" target="_blank" rel="noopener"${ed('publicacao.botaoFlutuante')}>${esc(estado.publicacao.botaoFlutuante || 'WhatsApp')}</a>
 <footer>
   <div class="wrap">
-    <p class="f-nome"><strong>${esc(nome)}</strong></p>
+    <p class="f-nome"><strong>${esc(nomeLegal)}</strong></p>
     <p>${profissao} · CRP ${esc(f.crp)}</p>
     <p>Psicoterapia ${f.modalidade === 'online' ? 'on-line' : f.modalidade === 'presencial' ? 'presencial' : 'on-line e presencial'}</p>
     ${f.endereco ? `<p>Atendimento presencial: ${nl2br(f.endereco)}</p>` : ''}

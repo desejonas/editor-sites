@@ -220,14 +220,16 @@ console.log('\n— Fiação no programa (fontes) —');
 {
   const app = lerTxt('../js/app.js');
   const sw = lerTxt('../sw.js');
-  ok(app.includes('publicarPaginaJonas(estadoPub, html)'), 'o modal publica pelo publicarPaginaJonas');
+  // Registro v27: o modal passou a publicar o HTML REMONTADO da
+  // cópia otimizada (htmlPub), não mais o html da abertura do modal.
+  ok(app.includes('publicarPaginaJonas(estadoPub, htmlPub)'), 'o modal publica pelo publicarPaginaJonas (v27: o HTML remontado da cópia otimizada)');
   ok(app.includes('guardarSnapshotPagina') && app.includes('pubjonas-snapshot'), 'a cópia de segurança é guardada pelo modal, antes do confirmar');
   ok(app.includes('verificarProtegidosCampanha(e, html)'), 'o modal verifica as proteções da campanha');
   ok(!app.includes("rotulo: 'Publicar esta página', primario: true, desabilitado: true"), 'o desenho desabilitado da v14 saiu');
   ok(app.includes('data-jmoverfoto') && app.includes('data-jfileiras'), 'o painel da galeria tem mover foto e fileiras');
   ok(app.includes('data-livre-cont') && app.includes('data-livre-mover'), 'o painel livre tem parâmetros do contêiner e o Mover para');
-  ok(/editor-sites-v25/.test(sw) && sw.includes("'./js/estrutura.js'") && sw.includes("'./js/publicar-jonas.js'"), 'o SW está na v25 com os módulos novos na casca');
-  ok(app.includes('Studio v25'), 'o rodapé do Painel diz v25');
+  ok(/editor-sites-v27/.test(sw) && sw.includes("'./js/estrutura.js'") && sw.includes("'./js/publicar-jonas.js'"), 'o SW está na v27 com os módulos da v21 na casca (pino atualizado na v27)');
+  ok(app.includes('Studio v27'), 'o programa diz v26 (Configurações)');
 }
 
 console.log(falhas === 0 ? '\n✓ v21: tudo certo' : `\n✗ v21: ${falhas} asserção(ões) falharam`);

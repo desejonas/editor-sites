@@ -43,8 +43,8 @@ const html = ler('../index.html');
 const sw = ler('../sw.js');
 
 console.log('— Versão —');
-ok(/editor-sites-v26/.test(sw), 'cache do service worker na v26');
-ok(app.includes('Studio v26'), 'o programa diz v26 (Configurações)');
+ok(/editor-sites-v27/.test(sw), 'cache do service worker na v27 (pino atualizado na v27)');
+ok(app.includes('Studio v27'), 'o programa diz v26 (Configurações)');
 ok(sw.includes("'./js/pedidos.js'"), 'a casca do SW inclui o módulo de pedidos');
 
 console.log('— Peça 3a: o intermediário v6 (fonte) —');
@@ -181,7 +181,11 @@ console.log('— Peça 2: o pacote de troca do briefing (não aplicado) —');
   ok(gsB.includes('encaminharPedido(d);') && gsB.includes('o briefing segue normal'), 'o encaminhamento é o último passo e a falha não derruba o envio');
   ok(gsB.includes('escolhasTexto(d.escolhas)'), 'o e-mail de aviso ganha a linha das escolhas do visual');
   const gsProd = readFileSync(new URL('../../infra/apps-script-briefing.gs', import.meta.url), 'utf8');
-  ok(!gsProd.includes('receber-pedido'), 'o script do briefing EM PRODUÇÃO segue na v14, intocado');
+  // Registro v27: a asserção original ("a cópia de infra/ segue na
+  // v14, intocada") guardava a rodada v20; depois a cópia de infra/
+  // foi atualizada para a v15 (a fricção F10 do ensaio geral pedia
+  // exatamente isso). A asserção acompanha o estado certo de agora.
+  ok(gsProd.includes('receber-pedido') && gsProd.includes('function encaminharPedido'), 'a cópia do script do briefing em infra/ é a v15, com o encaminhamento (F10 resolvida)');
 }
 
 console.log(falhas ? `\n✗ v20: ${falhas} asserção(ões) falharam` : '\n✓ v20: tudo certo');
