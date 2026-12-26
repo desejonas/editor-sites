@@ -14,6 +14,7 @@ import { gerarPaginaJonasHTML } from './gerador-jonas.js';
 import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas, ordemCampanha } from './estado-jonas.js';
 import { explicarErro, ehErroCota, erroDeSessao } from './mensagens.js';
 import { aplicarCorrecoesDeAbertura } from './correcoes.js';
+import { temPublicado, dataPublicacao, origemDaBase, registroRedefinido } from './redefinir.js';
 
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1183,7 +1184,7 @@ let pingEmAndamento = false;
 function pintarRodapePainel() {
   const el = $('#modo-intermediario');
   if (!el) return;
-  let texto = 'Studio v24 · ' + (lerSessao()
+  let texto = 'Studio v25 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1264,6 +1265,11 @@ function abrirEditor(id) {
 
 function renderBarra() {
   const e = estado();
+  // Redefinir para a última publicação (v25): o botão mora junto
+  // do Publicar e só existe para quem tem estado publicado —
+  // site nunca publicado não mostra a ação.
+  const btnRedef = $('#btn-redefinir');
+  if (btnRedef) btnRedef.hidden = !temPublicado(atual.reg);
   const selo = $('#selo-rascunho');
   // Natureza do site (v23): a faixa fina sob a barra — a barra em
   // si não tem largura de sobra a 1280px para mais um texto
@@ -3319,6 +3325,45 @@ function abrirAjustesModelo() {
   };
 }
 
+// ————————————————— Redefinir para a última publicação (v25) —————————————————
+// Pedido do Jonas: "Nos sites publicados. Seja modelo ou não,
+// opção de redefinir ao estado atual da última publicação."
+// O rascunho volta a ser clone do retrato `publicado` do
+// registro; o site no ar não muda (ele já está nesse estado).
+// Nas páginas dele ainda não publicadas pelo Studio, o retrato
+// é o estado migrado — a página como está no ar. A redefinição
+// entra na pilha de Desfazer (o cálculo puro é de redefinir.js):
+// um ⌘Z na sessão traz de volta o rascunho descartado.
+function abrirRedefinicao() {
+  const reg = atual.reg;
+  if (!temPublicado(reg)) return;
+  const nome = ehJonas(estado()) ? nomePaginaJonas(estado()) : nomeExibicao(estado());
+  if (!sujo()) {
+    // Modal só informativo: sem botão no rodapé — um "Entendi"
+    // seria o × com outro nome (uma ação, uma via; régua da v16).
+    abrirModal('Redefinir para a última publicação',
+      `<p>O rascunho de <strong>${escHTML(nome)}</strong> já é idêntico ao estado publicado — não há alteração para descartar.</p>`);
+    return;
+  }
+  const data = dataPublicacao(reg);
+  const dataTxt = data ? new Date(data).toLocaleString('pt-BR') : null;
+  const baseTxt = origemDaBase(reg) === 'publicacao'
+    ? (dataTxt ? `o que foi publicado em <strong>${escHTML(dataTxt)}</strong>` : 'o que foi publicado por último')
+    : 'o <strong>estado migrado</strong> — a página como está no ar, ainda não republicada pelo Studio';
+  abrirModal('Redefinir para a última publicação', `
+    <p>O rascunho de <strong>${escHTML(nome)}</strong> volta a ser exatamente ${baseTxt}.</p>
+    <p style="margin-top:.75rem"><strong>O que se descarta:</strong> todas as alterações que você fez no rascunho depois disso e ainda não publicou.</p>
+    <p style="margin-top:.75rem"><strong>O site no ar não muda</strong> — ele já está nesse estado. E dá para voltar atrás nesta sessão com o Desfazer (⌘Z).</p>`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Redefinir rascunho', primario: true, acao: () => {
+        atual.reg = registroRedefinido(atual.reg, new Date().toISOString());
+        commit();
+        depoisDeTrocarEstado('Redefinido para a última publicação');
+        toast('Rascunho redefinido para a última publicação. Desfazer: ⌘Z.');
+      }
+    }]);
+}
+
 // ————————————————— Publicar —————————————————
 function abrirPublicar() {
   const e = estado();
@@ -3353,7 +3398,8 @@ async function executarPublicacao() {
     $('#modal-corpo').innerHTML = '<p>Publicando pelo intermediário…</p>';
     await publicarSite(e, html);
     atual.reg.publicado = clone(e);
-    atual.reg.publicado.saude.ultimaPublicacao = new Date().toISOString();
+    atual.reg.publicadoEm = new Date().toISOString();
+    atual.reg.publicado.saude.ultimaPublicacao = atual.reg.publicadoEm;
     atual.reg.rascunho.saude.ultimaPublicacao = atual.reg.publicado.saude.ultimaPublicacao;
     salvarRegistro(atual.id, atual.reg);
     fecharModal(); renderBarra();
@@ -3368,6 +3414,7 @@ $('#btn-voltar').addEventListener('click', () => { atual = null; definirSelecaoP
 $('#btn-desfazer').addEventListener('click', desfazer);
 $('#btn-refazer').addEventListener('click', refazer);
 $('#btn-publicar').addEventListener('click', abrirPublicarQualquer);
+$('#btn-redefinir')?.addEventListener('click', abrirRedefinicao);
 $('#btn-visualizacao').addEventListener('click', () => {
   const html = gerarSiteHTML(estado(), { ajustesModelos: ajustesModelos.modelos });
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
@@ -3414,9 +3461,20 @@ function pintarMigalhas() {
     if (selecaoPrevia && selecaoPrevia.irNivel) selecaoPrevia.irNivel(Number(b.dataset.mig));
   });
 }
+// Folha inferior aberta no mobile (v25): a folha de Propriedades
+// já traz os controles do elemento selecionado, e a de Seções é
+// navegação — a barra flutuante sobre qualquer uma das duas só
+// escondia conteúdo (defeito relatado pelo Jonas: a pílula sobre
+// a folha cobria o grupo Abertura). Com folha aberta, a barra se
+// recolhe; fechou a folha, ela volta.
+function folhaInferiorAberta() {
+  if (innerWidth > 900) return false;
+  const p = $('#painel'), t = $('#trilho-secoes');
+  return !!((p && p.classList.contains('aberto')) || (t && t.classList.contains('aberto')));
+}
 function pintarBarraSelecao() {
   const barra = $('#barra-selecao'); if (!barra) return;
-  const tem = !!(atual && selecaoPrevia && selecaoPrevia.rotulo);
+  const tem = !!(atual && selecaoPrevia && selecaoPrevia.rotulo) && !folhaInferiorAberta();
   barra.hidden = !tem;
   if (!tem) { const menu = $('#bs-menu'); if (menu) menu.hidden = true; return; }
   $('#bs-rotulo').textContent = selecaoPrevia.rotulo;
@@ -3522,6 +3580,15 @@ function selecaoBlocoLivre(i, j) { return selecaoBlocoLivreEnd(i + ':' + j); }
     else if (acao === 'salvar') { commit(); toast('Rascunho salvo agora.'); }
     else if (acao === 'publicar') abrirPublicarQualquer();
   });
+  // Recolher/ressurgir com as folhas inferiores do mobile (v25):
+  // quem abre/fecha folha é a navegação inferior e os cliques na
+  // prévia — o observador de classe repinta a barra na hora.
+  const obsFolhas = new MutationObserver(() => pintarBarraSelecao());
+  ['#painel', '#trilho-secoes'].forEach(s => {
+    const el = document.querySelector(s);
+    if (el) obsFolhas.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+  addEventListener('resize', () => pintarBarraSelecao());
 })();
 
 // ————————————————— v19: confirmações dos gestos da prévia —————————————————
@@ -3621,7 +3688,16 @@ window.addEventListener('message', ev => {
   // nas páginas dele (formatos fixos), a migalha nasce da ed-selecao
   // — a ponte dele não tem itens nem gestos, só blocos nomeados.
   if (d.tipo === 'ed-selecao') {
-    if (!d.campo) definirSelecaoPrevia(null);
+    // Clique num ITEM da prévia (achado da v25, pela suíte): a
+    // ponte posta o ed-clique do item e, logo depois, um
+    // ed-selecao com campo null e as MIGALHAS do item — e era
+    // esse segundo recado que apagava a seleção que o primeiro
+    // acabara de criar: a barra flutuante nascia e morria no
+    // mesmo clique, e as ações do item ficavam inalcançáveis
+    // pela prévia. Limpar a seleção é só para o clique em área
+    // vazia, que as três pontes postam igual: campo '' e
+    // migalhas vazias.
+    if (!d.campo && !(d.migalhas && d.migalhas.length)) definirSelecaoPrevia(null);
     else if (ehJonas(estado()) && !ehLivre(estado())) definirSelecaoPrevia({ migalhas: d.migalhas || [], rotulo: (d.migalhas || []).slice(-1)[0] || '', irNivel: null, mover: null, duplicar: null, remover: null });
     return;
   }
@@ -3773,20 +3849,87 @@ document.addEventListener('keydown', ev => {
 });
 
 // ————————————————— Painel: novo site e configurações —————————————————
+// ——— Seletor de nascimento do site (v25) ———
+// Componente reaproveitável: dois cartões de modo (Com um
+// modelo × Do zero) + a lista dos 8 modelos em linhas próprias.
+// Substitui o <select> nativo, cujo campo fechado cortava o nome
+// ("1 · Edit…") e cuja lista cobria a tela (defeito relatado
+// pelo Jonas nos prints de 2026-12-26). A rodada de organização
+// pode reaproveitar montarSeletorNascimento/ligarSeletorNascimento/
+// lerSeletorNascimento quando inverter o fluxo do "+ Novo site" —
+// o componente não depende da ordem dos passos do modal.
+// Estado selecionado visível por borda + fundo + marca, nunca só
+// pela cor; cada linha é um alvo de ≥44px (role=radio).
+const fontesCurtasDoModelo = m => [m.fonteTitulo, m.fonteTexto]
+  .map(f => String(f).split(',')[0].replace(/["']/g, '').trim()).join(' · ');
+function montarSeletorNascimento() {
+  return `
+  <div class="novo-modos" role="radiogroup" aria-label="Como o site nasce">
+    <button type="button" class="novo-modo sel" data-novo-modo="modelo" role="radio" aria-checked="true">
+      <strong>Com um modelo</strong>
+      <small>O site nasce com a espinha de um dos 8 modelos — conteúdo vazio, pronto para preencher.</small>
+    </button>
+    <button type="button" class="novo-modo" data-novo-modo="livre" role="radio" aria-checked="false">
+      <strong>Do zero</strong>
+      <small>Estrutura livre, sem modelo: a página nasce com uma seção vazia para compor com blocos.</small>
+    </button>
+  </div>
+  <div class="novo-modelos" id="novo-modelos" role="radiogroup" aria-label="Modelo do site">
+    ${MODELOS.map(m => `
+    <button type="button" class="novo-modelo-linha${m.id === 1 ? ' sel' : ''}" data-novo-modelo="${m.id}" role="radio" aria-checked="${m.id === 1 ? 'true' : 'false'}">
+      <span class="nm-num" aria-hidden="true">${m.id}</span>
+      <span class="nm-texto"><strong>${escHTML(m.nome)}</strong><small>${escHTML(fontesCurtasDoModelo(m))}</small></span>
+      <span class="nm-cores" aria-hidden="true"><span style="background:${m.papel}"></span><span style="background:${m.tinta}"></span><span style="background:${m.destaque}"></span></span>
+      <span class="nm-marca" aria-hidden="true">✓</span>
+    </button>`).join('')}
+  </div>
+  <small class="dica" id="novo-dica-livre" hidden>Do zero: a base de cores é o modelo Claro e acolhedor, trocável depois em Design → Página. Os blocos são título, texto, imagem, botão, citação e espaçador.</small>`;
+}
+function ligarSeletorNascimento() {
+  const pintar = () => {
+    const modo = document.querySelector('[data-novo-modo].sel')?.dataset.novoModo || 'modelo';
+    const lista = $('#novo-modelos'); if (lista) lista.hidden = modo !== 'modelo';
+    const dica = $('#novo-dica-livre'); if (dica) dica.hidden = modo !== 'livre';
+  };
+  document.querySelectorAll('[data-novo-modo]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-novo-modo]').forEach(x => {
+      const sel = x === b;
+      x.classList.toggle('sel', sel);
+      x.setAttribute('aria-checked', sel ? 'true' : 'false');
+    });
+    pintar();
+  }));
+  document.querySelectorAll('[data-novo-modelo]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-novo-modelo]').forEach(x => {
+      const sel = x === b;
+      x.classList.toggle('sel', sel);
+      x.setAttribute('aria-checked', sel ? 'true' : 'false');
+    });
+  }));
+  pintar();
+}
+// A escolha atual: { modo: 'modelo', modelo: <id> } ou { modo: 'livre' }.
+function lerSeletorNascimento() {
+  const modo = document.querySelector('[data-novo-modo].sel')?.dataset.novoModo || 'modelo';
+  if (modo === 'livre') return { modo: 'livre' };
+  const id = Number(document.querySelector('[data-novo-modelo].sel')?.dataset.novoModelo || 1);
+  return { modo: 'modelo', modelo: id };
+}
 $('#btn-novo-site').addEventListener('click', () => {
   abrirModal('Novo site', `
     <label class="campo"><span>Nome completo da cliente</span><input type="text" id="novo-nome"></label>
-    <label class="campo"><span>Modelo</span><select id="novo-modelo">${MODELOS.map(m => `<option value="${m.id}">${m.id} · ${m.nome}</option>`).join('')}<option value="livre">Do zero — estrutura livre (sem modelo)</option></select></label>
-    <small class="dica">Com um modelo, o site nasce como rascunho com a espinha dele — conteúdo vazio, pronto para preencher (ou importar do briefing). <strong>Do zero</strong>, a página nasce com UMA seção vazia para compor com blocos (título, texto, imagem, botão, citação, espaçador); a base de cores é o modelo Claro e acolhedor, trocável depois em Design → Página.</small>`,
+    <span class="campo-rotulo" id="novo-rotulo-modo">Como o site nasce</span>
+    ${montarSeletorNascimento()}`,
     [{ rotulo: 'Cancelar' }, {
       rotulo: 'Criar rascunho', primario: true, acao: () => {
-        const escolha = $('#novo-modelo').value;
-        const e = escolha === 'livre' ? estadoLivreNovo(3) : estadoNovo(Number(escolha));
+        const escolha = lerSeletorNascimento();
+        const e = escolha.modo === 'livre' ? estadoLivreNovo(3) : estadoNovo(escolha.modelo);
         e.ficha.nomeCompleto = $('#novo-nome').value.trim();
         salvarRegistro(e.id, { rascunho: e, publicado: null, historico: [], histIdx: -1 });
         renderPainel(); abrirEditor(e.id);
       }
     }]);
+  ligarSeletorNascimento();
 });
 $('#btn-config').addEventListener('click', () => {
   abrirModal('Configurações', `
@@ -4674,7 +4817,13 @@ function abrirPublicarJonas() {
             estadoPub.pagina = { ...estadoPub.pagina, dono: destino.dono, repo: destino.repo, caminho: destino.caminho, url: destino.url || estadoPub.pagina.url };
             const r = await publicarPaginaJonas(estadoPub, html);
             atual.reg.publicado = clone(atual.reg.rascunho);
-            salvarRegistro();
+            atual.reg.publicadoEm = new Date().toISOString();
+            // v25: era salvarRegistro() SEM argumentos — a chamada
+            // lançava erro DEPOIS da publicação feita e o fluxo
+            // caía no "Não publicou", sem gravar o retrato. Agora
+            // grava o registro de verdade (é dele que a
+            // redefinição e a data da publicação leem).
+            salvarRegistro(atual.id, atual.reg);
             fecharModal();
             toast(`“${nomePaginaJonas(e)}” publicada (commit ${String(r.commit || '').slice(0, 7)}). O endereço serve a página nova em ~1–2 min.`);
           } catch (err) {

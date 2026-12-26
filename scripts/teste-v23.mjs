@@ -138,7 +138,7 @@ console.log('\n— Item B2: marcadores da prévia e invariantes do publicado —
 console.log('\n— Casca do programa —');
 {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(/editor-sites-v24/.test(sw), 'cache do service worker na v24 (pino atualizado na rodada)');
+  ok(/editor-sites-v25/.test(sw), 'cache do service worker na v25 (pino atualizado na rodada)');
   ok(['./js/conversor.js', './js/correcoes.js', './js/semente-raiza-v17.js', './js/semente-raiza-v23.js'].every(m => sw.includes(`'${m}'`)), 'os módulos novos (conversor, correções, sementes) estão na casca — sem eles o app instalado quebra offline');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   ok(app.includes("from './correcoes.js'") && app.includes('aplicarCorrecoesDeAbertura(carregarRegistro, salvarRegistro)'), 'o app roda as correções de abertura no boot');

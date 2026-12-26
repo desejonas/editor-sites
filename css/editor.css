@@ -39,7 +39,24 @@ button{font:inherit; color:inherit; background:none; border:none; cursor:pointer
    que NENHUM tema definia — a declaração era inválida e o anel
    não aparecia; todo o resto dependia do padrão do navegador.
    Agora --foco existe nos dois temas e a regra é uma só. */
-:focus-visible{outline:2px solid var(--foco); outline-offset:2px}
+/* Anel de foco INTERNO (v25 — defeito de classe relatado pelo
+   Jonas: "borda de seleção das caixas sempre cortadas nas
+   extremidades em vários locais"). Com outline-offset POSITIVO,
+   o anel nasce 2px PARA FORA do campo e qualquer contêiner com
+   overflow (ou a borda da janela) o corta nas extremidades.
+   Interno (-2px), o anel vive dentro do próprio elemento: não há
+   contêiner capaz de cortá-lo. Varredura da rodada, superfície a
+   superfície: a regra global :focus-visible (todos os botões,
+   campos, seletores e links do programa); .doced-texto:focus
+   (editor de documentos); os segmentados e o .crop-aparelho
+   (contêineres com overflow:hidden); os campos dentro de .grupo
+   (overflow:hidden) e das áreas de rolagem .painel-corpo,
+   .modal-corpo e .trilho; os cartões de escolha do Novo site
+   (seleção por borda + sombra interna, §v25 abaixo). Já nascia
+   interno: o destino do arrasto no trilho (outline-offset:-2px).
+   A prévia dos sites é documento gerado à parte, com o CSS de
+   cada modelo — não é superfície do programa. */
+:focus-visible{outline:2px solid var(--foco); outline-offset:-2px}
 input,select,textarea{font:inherit; color:var(--texto); background:var(--superficie2); border:1px solid var(--linha); border-radius:8px; padding:.5rem .75rem; width:100%}
 input,select,textarea{font-size:16px}
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select{min-height:44px}
@@ -384,7 +401,7 @@ html{overflow-x:clip}
 .doced-folha iframe{width:794px; height:1123px; border:0; transform-origin:top left; display:block}
 .doc-bloco{margin-bottom:.9rem}
 .doced-texto{border:1px solid var(--linha); border-radius:10px; padding:.6rem .7rem; min-height:44px; background:var(--superficie); line-height:1.55; font-size:.95rem}
-.doced-texto:focus{outline:2px solid var(--foco); outline-offset:1px}
+.doced-texto:focus{outline:2px solid var(--foco); outline-offset:-2px}
 .doced-rotulo-parte{display:block; font-size:.75rem; color:var(--suave); margin:.55rem 0 .25rem; letter-spacing:.04em; text-transform:uppercase}
 .doced-item-linha{display:flex; gap:.45rem; align-items:flex-start; margin-bottom:.4rem}
 .doced-item-linha .doced-texto{flex:1}
@@ -418,14 +435,23 @@ html{overflow-x:clip}
 .cartao-site.arquivado{opacity:.82}
 .cartao-site .acoes .btn-neutro[disabled]{opacity:.45; cursor:not-allowed}
 
-/* ══════════ v17 — aviso de nova versão ══════════ */
-/* Faixa fixa no rodapé, acima de tudo (inclusive da navegação
-   inferior do editor no mobile): a versão nova nunca mais passa
-   despercebida. O botão é o alvo — 44px, largura generosa. */
-#aviso-versao{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(1rem + env(safe-area-inset-bottom)); z-index:120; display:flex; align-items:center; gap:.9rem; background:var(--superficie2); border:1.5px solid var(--destaque); color:var(--texto); border-radius:999px; padding:.5rem .6rem .5rem 1.1rem; box-shadow:0 12px 34px rgba(0,0,0,.5); max-width:calc(100vw - 1.5rem)}
-#aviso-versao span{font-weight:700; white-space:nowrap}
-#aviso-versao .btn-laranja{white-space:nowrap}
-@media (max-width:480px){ #aviso-versao span{white-space:normal; line-height:1.25} }
+/* ══════════ aviso de nova versão (v17; barra refeita na v25) ══════════ */
+/* Era uma pílula flutuante no rodapé: no celular o rótulo quebrava
+   numa coluna estreita ("Nova / versão / do / Studio") e a pílula
+   flutuava POR CIMA dos cartões do Painel, cobrindo conteúdo
+   (prints do Jonas, 2026-12-26). Agora é uma BARRA no topo, de
+   largura cheia: rótulo em UMA linha (nowrap sempre — a regra que
+   liberava a quebra a ≤480px era a causa da coluna), botão
+   dimensionado pelo conteúdo e ✕ de dispensa. E ela não cobre
+   nada: ao aparecer, o script mede a altura dela em --aviso-h e o
+   corpo ganha esse respiro (o editor, de altura cheia, encolhe o
+   mesmo tanto) — o conteúdo desce, nunca fica embaixo da barra. */
+#aviso-versao{position:fixed; top:0; left:0; right:0; z-index:120; display:flex; align-items:center; gap:.75rem; background:var(--superficie2); border-bottom:1.5px solid var(--destaque); color:var(--texto); padding:calc(.5rem + env(safe-area-inset-top, 0px)) .75rem .5rem; box-shadow:0 10px 28px rgba(0,0,0,.4)}
+#aviso-versao .aviso-rotulo{font-weight:700; white-space:nowrap}
+#aviso-versao .btn-laranja{white-space:nowrap; margin-left:auto; flex:none}
+#aviso-versao .aviso-depois{flex:none}
+body.aviso-visivel{padding-top:var(--aviso-h, 3.75rem)}
+body.aviso-visivel #view-editor{height:calc(100dvh - var(--aviso-h, 3.75rem))}
 
 /* ————— v17: Painel reorganizado —————
    Faixa de sessão (visível, não microcópia), grupos recolhíveis
@@ -539,7 +565,12 @@ button.mig-item:hover{background:var(--fundo-2,rgba(127,127,127,.14))}
 #trilho-secoes button.trilho-destino{outline:2px solid var(--destaque);outline-offset:-2px}
 .acao-nova-pagina{margin-top:1rem}
 @media (max-width:900px){
-  .barra-selecao{bottom:calc(4.2rem + env(safe-area-inset-bottom, 0px))}
+  /* v25: a altura era 4.2rem, mas a navegação inferior real
+     (linha de salvamento + botões + respiros) mede ~81px — a
+     barra nascia 14px POR CIMA dela (medido na suíte a 390px:
+     base da barra 777 × topo da navegação 763). 5.75rem a
+     deixa acima da navegação, com folga. */
+  .barra-selecao{bottom:calc(5.75rem + env(safe-area-inset-bottom, 0px))}
   .bs-rotulo{max-width:26vw}
 }
 /* ——— v20: cardápio do modelo + pedidos ——— */
@@ -548,3 +579,41 @@ button.mig-item:hover{background:var(--fundo-2,rgba(127,127,127,.14))}
 .pedido-tabela td{padding:.3rem .5rem;border-bottom:1px solid var(--linha);vertical-align:top}
 .pedido-tabela td:first-child{color:var(--suave);width:34%;white-space:nowrap}
 .modal-caixa.larga{width:min(880px,100%)}
+
+/* ——— v25: barra flutuante contida no canvas (desktop) ———
+   A pílula era centrada na JANELA: em telas mais estreitas ela
+   invadia o painel direito. No desktop ela agora se centra na
+   ÁREA DO CANVAS (entre o trilho de 212px e o painel de 320px) e
+   a largura máxima é a do canvas — flutua sobre o canvas, nunca
+   sobre o painel. No mobile ela se recolhe com folha inferior
+   aberta (a regra é do app.js: pintarBarraSelecao consulta
+   folhaInferiorAberta). */
+@media (min-width:901px){
+  .barra-selecao{left:calc(212px + (100vw - 532px)/2); max-width:calc(100vw - 532px - 2rem)}
+}
+/* ——— v25: seletor de nascimento do site (Novo site) ———
+   Dois cartões de modo + a lista dos modelos em linhas próprias,
+   no lugar do <select> nativo. Seleção visível por borda, sombra
+   INTERNA e a marca ✓ (nunca só pela cor); alvos ≥44px; nome e
+   fontes com reticências só como dado longo, por desenho. */
+.campo-rotulo{display:block; font-size:.8rem; color:var(--suave); margin-bottom:.25rem}
+.novo-modos{display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:.75rem}
+.novo-modo{background:var(--superficie2); border:1.5px solid var(--linha); border-radius:12px; padding:.75rem; text-align:left; min-height:44px; display:flex; flex-direction:column; gap:.25rem; cursor:pointer; color:var(--texto)}
+.novo-modo strong{font-size:.95rem}
+.novo-modo small{color:var(--suave); font-size:.78rem; line-height:1.45}
+.novo-modo.sel{border-color:var(--destaque); box-shadow:inset 0 0 0 1px var(--destaque)}
+.novo-modelos{display:flex; flex-direction:column; gap:.5rem; margin-bottom:1rem}
+.novo-modelo-linha{display:flex; align-items:center; gap:.75rem; width:100%; text-align:left; background:var(--superficie2); border:1.5px solid var(--linha); border-radius:12px; padding:.5rem .75rem; min-height:3.25rem; cursor:pointer; color:var(--texto)}
+.novo-modelo-linha .nm-num{flex:none; width:1.75rem; height:1.75rem; border-radius:50%; background:var(--superficie); border:1px solid var(--linha); display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.85rem}
+.novo-modelo-linha .nm-texto{flex:1; min-width:0; display:flex; flex-direction:column; gap:.1rem}
+.novo-modelo-linha .nm-texto strong{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.novo-modelo-linha .nm-texto small{color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.novo-modelo-linha .nm-cores{display:flex; gap:.25rem; flex:none}
+.novo-modelo-linha .nm-cores span{width:1rem; height:1rem; border-radius:50%; border:1px solid var(--linha); display:inline-block}
+.novo-modelo-linha .nm-marca{flex:none; visibility:hidden; color:var(--destaque); font-weight:700; font-size:1.05rem}
+.novo-modelo-linha.sel{border-color:var(--destaque); box-shadow:inset 0 0 0 1px var(--destaque)}
+.novo-modelo-linha.sel .nm-marca{visibility:visible}
+@media (max-width:480px){ .novo-modos{grid-template-columns:1fr} }
+/* O botão da redefinição mora junto do Publicar, com o nome
+   inteiro — sem quebrar por dentro; quem quebra é a fileira. */
+#btn-redefinir{white-space:nowrap}

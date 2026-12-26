@@ -151,6 +151,7 @@
       <button class="btn-icone" id="btn-refazer" title="Refazer (Ctrl+Shift+Z)">↪</button>
       <button class="btn-neutro" id="btn-midia">Banco de mídia</button>
       <button class="btn-neutro" id="btn-visualizacao">Visualização</button>
+      <button class="btn-neutro" id="btn-redefinir" hidden>Redefinir para a última publicação</button>
       <button class="btn-laranja" id="btn-publicar">Publicar</button>
     </div>
   </header>
@@ -339,13 +340,22 @@
 
 <div id="toast" hidden></div>
 
-<!-- Aviso de nova versão (v17): aparece quando um service worker
-     novo está ESPERANDO — o toque aplica a atualização e recarrega.
-     Sem ele, o aparelho seguia abrindo a versão velha sem sinal
-     nenhum (ele auditou a v15 com a v16 já no ar). -->
+<!-- Aviso de nova versão (v17; barra refeita na v25): aparece
+     quando um service worker novo está ESPERANDO — o toque aplica
+     a atualização e recarrega. Sem ele, o aparelho seguia abrindo
+     a versão velha sem sinal nenhum (ele auditou a v15 com a v16
+     já no ar). Na v25 a pílula flutuante virou BARRA no topo: a
+     pílula espremia o rótulo numa coluna ("Nova / versão / do /
+     Studio") e flutuava por cima dos cartões do Painel. A barra
+     não cobre nada: ao aparecer, o conteúdo ganha o respiro da
+     altura dela (a função mostrarAvisoVersao mede e compensa), o
+     rótulo fica em UMA linha, o botão é dimensionado pelo
+     conteúdo e o ✕ dispensa por esta abertura — na próxima, se a
+     versão seguir esperando, o aviso volta. -->
 <div id="aviso-versao" hidden>
-  <span>Nova versão do Studio</span>
+  <span class="aviso-rotulo">Nova versão do Studio</span>
   <button type="button" class="btn-laranja" id="aviso-versao-btn">Toque para atualizar</button>
+  <button type="button" class="btn-icone aviso-depois" id="aviso-versao-depois" aria-label="Agora não — dispensar o aviso desta vez">✕</button>
 </div>
 
 <script src="js/gate.js"></script>
@@ -355,8 +365,26 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   var regStudio = null, recarregando = false;
   function mostrarAvisoVersao() {
     var aviso = document.getElementById('aviso-versao');
-    if (aviso) aviso.hidden = false;
+    if (!aviso) return;
+    aviso.hidden = false;
+    // Compensação (v25): a barra é fixa no topo e NÃO cobre
+    // conteúdo — o corpo ganha de respiro exatamente a altura
+    // dela, e o editor (que tem altura de tela cheia) encolhe o
+    // mesmo tanto via var(--aviso-h) no CSS.
+    var h = aviso.getBoundingClientRect().height;
+    document.documentElement.style.setProperty('--aviso-h', h + 'px');
+    document.body.classList.add('aviso-visivel');
   }
+  function esconderAvisoVersao() {
+    var aviso = document.getElementById('aviso-versao');
+    if (aviso) aviso.hidden = true;
+    document.body.classList.remove('aviso-visivel');
+    document.documentElement.style.removeProperty('--aviso-h');
+  }
+  // Gancho para a suíte de QA exercitar a barra sem service
+  // worker de verdade (a suíte bloqueia SW por desenho).
+  window.mostrarAvisoVersaoStudio = mostrarAvisoVersao;
+  window.esconderAvisoVersaoStudio = esconderAvisoVersao;
   navigator.serviceWorker.register('sw.js').then(function (reg) {
     regStudio = reg;
     // Já havia uma versão esperando quando a página abriu.
@@ -379,6 +407,11 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       location.reload();
     }
   });
+  // Dispensa sã (v25): some por esta abertura, sem perder a
+  // atualização — a versão continua esperando e o aviso volta
+  // na próxima abertura do programa.
+  var btnDepois = document.getElementById('aviso-versao-depois');
+  if (btnDepois) btnDepois.addEventListener('click', esconderAvisoVersao);
   // A troca de controlador É a aplicação da atualização: recarrega
   // uma vez para a página nascer inteira na versão nova.
   navigator.serviceWorker.addEventListener('controllerchange', function () {
