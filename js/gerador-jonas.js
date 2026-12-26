@@ -10,6 +10,7 @@
 // os pacotes JS são os do próprio site, referenciados no estado).
 // Publicar continua gated: nada aqui publica sozinho.
 import { dividirEmFileiras, fileirasDaJusta } from './estrutura.js';
+import { ordemCampanha } from './estado-jonas.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -522,12 +523,18 @@ function corpoCampanha(e, editor) {
   const c = e.conteudo, p = c.protegido;
   const whats = esc(linkWhatsCampanha(c));
   const ed = s => editor ? ` data-ed="secao:${s}"` : '';
+  // Fotos da campanha (v23): marcador próprio por foto — clicar
+  // seleciona, clique duplo enquadra. O enquadramento mora no
+  // objeto da foto (foco/zoom/P&B) e sai pelo estiloFoco, a mesma
+  // régua das galerias dele: sem enquadramento definido, o estilo
+  // é '' e o publicado não muda um byte.
+  const edFoto = nome => editor ? ` data-ed="foto:${nome}"` : '';
   const atraso = i => i % 3 === 1 ? ' a1' : i % 3 === 2 ? ' a2' : '';
-  return `<div class="hero">
+  const hero = `<div class="hero"${ed('hero')}>
     <div class="hero-grade">
       <p class="rotulo">${c.hero.rotuloPalavras.map(w => `<span>${esc(w)}</span>`).join(' ')}</p>
-      <h1 class="revelar"${ed('hero')}>${esc(c.hero.titulo)}</h1>
-      <img class="revelar-foto" src="${esc(c.hero.foto.src)}" alt="${esc(c.hero.foto.alt)}"${ed('hero')}>
+      <h1 class="revelar">${esc(c.hero.titulo)}</h1>
+      <img class="revelar-foto" src="${esc(c.hero.foto.src)}" alt="${esc(c.hero.foto.alt)}"${estiloFoco(c.hero.foto, 50)}${edFoto('hero')}>
       <p class="quem revelar a1"><strong>${esc(c.hero.nome)}</strong> · ${esc(c.hero.profissaoCrp)}</p>
       <p class="publicos revelar a2"><span class="linha">${esc(c.hero.linhaAbordagem)}</span><span class="linha">Para: <strong>${esc(c.hero.linhaPara)}</strong>.</span></p>
       <div class="preco-linha revelar a3">
@@ -538,88 +545,106 @@ function corpoCampanha(e, editor) {
         <a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.hero.botaoHero)}</a>
       </div>
     </div>
-  </div>
-  <section class="para-quem">
-    <h2 class="revelar"${ed('secoes')}>${esc(c.paraQuem.titulo)}</h2>
+  </div>`;
+  // Seções do meio, uma função por seção: quem monta a página é a
+  // ORDEM DO ESTADO (ordemCampanha) — reordenou no painel, a
+  // página sai na ordem nova; a ordem canônica reproduz a página
+  // como ela nasceu, byte a byte.
+  const secoes = {
+    'paraQuem': () => `
+  <section class="para-quem"${ed('paraQuem')}>
+    <h2 class="revelar">${esc(c.paraQuem.titulo)}</h2>
     <p class="intro revelar a1">${esc(c.paraQuem.intro)}</p>
     <div class="grade">
       ${c.paraQuem.cartoes.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
     </div>
     ${c.paraQuem.notaFinal ? `<p class="intro revelar" style="margin-top:1.25rem">${esc(c.paraQuem.notaFinal)}</p>` : ''}
-  </section>
-  <section>
+  </section>`,
+    'citacao': () => `
+  <section${ed('citacao')}>
     <blockquote class="citacao revelar">
       <p>${c.citacao.linhas.map(l => `<span class="cit-linha">${esc(l)}</span>`).join(' ')}</p>
       <cite>${esc(c.citacao.autoria)}</cite>
     </blockquote>
-  </section>
-  <section>
-    <h2 class="revelar"${ed('secoes')}>${esc(c.comoFunciona.titulo)}</h2>
+  </section>`,
+    'comoFunciona': () => `
+  <section${ed('comoFunciona')}>
+    <h2 class="revelar">${esc(c.comoFunciona.titulo)}</h2>
     <div class="grade">
       ${c.comoFunciona.passos.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
     </div>
     <p class="revelar" style="margin-top:1.6rem"><a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.comoFunciona.botaoMeio)}</a></p>
-  </section>
-  <section>
-    <h2 class="revelar"${ed('secoes')}>${esc(c.psicanalise.titulo)}</h2>
+  </section>`,
+    'psicanalise': () => `
+  <section${ed('psicanalise')}>
+    <h2 class="revelar">${esc(c.psicanalise.titulo)}</h2>
     <div class="texto texto-cartao revelar a1">
       <p>${esc(c.psicanalise.texto)}</p>
     </div>
-  </section>
-  <section>
-    <h2 class="revelar"${ed('secoes')}>${esc(c.pilares.titulo)}</h2>
+  </section>`,
+    'pilares': () => `
+  <section${ed('pilares')}>
+    <h2 class="revelar">${esc(c.pilares.titulo)}</h2>
     <div class="grade">
       ${c.pilares.itens.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
     </div>
-  </section>
-  <section>
-    <h2 class="revelar"${ed('secoes')}>${esc(c.espaco.titulo)}</h2>
+  </section>`,
+    'espaco': () => `
+  <section${ed('espaco')}>
+    <h2 class="revelar">${esc(c.espaco.titulo)}</h2>
     <p class="revelar a1">${esc(c.espaco.texto)}</p>
     <div class="espaco-fotos">
-      ${c.espaco.fotos.map((f, i) => `<img class="revelar-foto${i % 3 === 1 ? ' a1' : i % 3 === 2 ? ' a2' : ''}" src="${esc(f.src)}" alt="${esc(f.alt)}">`).join('\n      ')}
+      ${c.espaco.fotos.map((f, i) => `<img class="revelar-foto${i % 3 === 1 ? ' a1' : i % 3 === 2 ? ' a2' : ''}" src="${esc(f.src)}" alt="${esc(f.alt)}"${estiloFoco(f, 50)}${edFoto('espaco:' + i)}>`).join('\n      ')}
     </div>
     ${c.espaco.endereco ? `<p class="revelar endereco" style="margin-top:1.2rem; color:var(--suave)">${esc(c.espaco.endereco)}</p>` : ''}
-  </section>
-  <section>
-    <h2 class="revelar"${ed('secoes')}>${esc(c.sobre.titulo)}</h2>
+  </section>`,
+    'sobre': () => `
+  <section${ed('sobre')}>
+    <h2 class="revelar">${esc(c.sobre.titulo)}</h2>
     <div class="colunas inv estica">
-      <img class="foto-lado revelar-foto" src="${esc(c.sobre.foto.src)}" alt="${esc(c.sobre.foto.alt)}">
+      <img class="foto-lado revelar-foto" src="${esc(c.sobre.foto.src)}" alt="${esc(c.sobre.foto.alt)}"${estiloFoco(c.sobre.foto, 50)}${edFoto('sobre')}>
       <div class="miolo texto revelar a1">
         ${c.sobre.paragrafos.map(t => `<p>${esc(t)}</p>`).join('\n        ')}
         <p><a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.sobre.botao)}</a></p>
       </div>
     </div>
-  </section>
-  <section>
-    <h2 class="revelar"${ed('secoes')}>${esc(c.ajuda.titulo)}</h2>
+  </section>`,
+    'ajuda': () => `
+  <section${ed('ajuda')}>
+    <h2 class="revelar">${esc(c.ajuda.titulo)}</h2>
     <div class="grade">
       ${c.ajuda.cartoes.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
     </div>
-  </section>
-  <section>
-    <h2 class="revelar"${ed('faq')}>${esc(c.faq.titulo)}</h2>
+  </section>`,
+    'faq': () => `
+  <section${ed('faq')}>
+    <h2 class="revelar">${esc(c.faq.titulo)}</h2>
     ${c.faq.itens.map((it, i) => {
       const r = i === 0 && p ? p.valorFaq : it.r;
       const r2 = i === 0 && p ? p.valorFaqComplemento : it.r2;
       return `<div class="faq-item revelar${atraso(i)}"><button class="faq-q" aria-expanded="false">${esc(it.p)}<span class="faq-icone" aria-hidden="true">+</span></button><div class="faq-a"><div class="faq-a-in"><p><span class="f-maior">${esc(r)}</span>${r2 ? `<span class="f-menor">${esc(r2)}</span>` : ''}</p></div></div></div>`;
     }).join('\n    ')}
-  </section>
-  <section>
+  </section>`,
+    'valor': () => `
+  <section${ed('valor')}>
     <p class="valor-nota revelar">${esc(c.valor.nota)}</p>
-    <h2 class="revelar"${ed('valor')}>${esc(c.valor.titulo)}</h2>
+    <h2 class="revelar">${esc(c.valor.titulo)}</h2>
     <p class="valor-numero revelar">${esc(c.valor.numero)}</p>
     <p class="intro revelar a1">${esc(c.valor.intro)}</p>
     <ul class="pacotes revelar a2">
       ${c.valor.pacotes.map(pc => `<li><strong>${esc(pc.qtd)}</strong><span class="p-total">${esc(pc.total)}</span><span class="p-un">${esc(pc.porSessao)}</span></li>`).join('\n      ')}
     </ul>
     <p class="pacotes-nota revelar a2">${esc(c.valor.notaFinal)}</p>
-  </section>
-  <section id="agendar">
+  </section>`
+  };
+  const convite = `
+  <section id="agendar"${ed('convite')}>
     <div class="final revelar">
       <h2 class="revelar">${esc(c.convite.titulo)}</h2>
       <a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.convite.botao)}</a>
     </div>
   </section>`;
+  return hero + ordemCampanha(e).map(id => secoes[id] ? secoes[id]() : '').join('') + convite;
 }
 
 function headCampanhaHTML(e, editor) {

@@ -148,6 +148,41 @@ export const GLOBAIS_RESERVA = {
  ]
 };
 
+// Seções do MEIO da campanha (v23): entre a Abertura e o Convite,
+// a ordem é DO ESTADO (conteudo.ordem) — o gerador emite nesta
+// ordem e a lista de seções do painel nasce dela, os dois sempre
+// sincronizados (a mesma lição da v22 nos sites de cliente).
+// Abertura (hero), Convite e Campos protegidos são fixos nas
+// pontas, como Abertura/Convite nos modelos. A ordem canônica
+// abaixo é a da página como ela nasceu — e o padrão de qualquer
+// estado sem conteudo.ordem.
+export const SECOES_CAMPANHA_MEIO = [
+  { id: 'paraQuem', nome: 'Para quem é' },
+  { id: 'citacao', nome: 'Citação' },
+  { id: 'comoFunciona', nome: 'Como funciona' },
+  { id: 'psicanalise', nome: 'Psicanálise' },
+  { id: 'pilares', nome: 'Pilares' },
+  { id: 'espaco', nome: 'O espaço' },
+  { id: 'sobre', nome: 'Sobre' },
+  { id: 'ajuda', nome: 'Ajuda' },
+  { id: 'faq', nome: 'Perguntas frequentes' },
+  { id: 'valor', nome: 'Pacotes e valor' }
+];
+// Ordem efetiva das seções do meio da campanha: a do estado,
+// filtrada às seções conhecidas; seção conhecida que falte na
+// lista entra na posição canônica dela (uma seção nova nunca some
+// da página por a ordem ter sido gravada antes dela existir).
+export function ordemCampanha(estado) {
+  const canon = SECOES_CAMPANHA_MEIO.map(s => s.id);
+  const doEstado = (estado && estado.conteudo && Array.isArray(estado.conteudo.ordem))
+    ? estado.conteudo.ordem.filter(id => canon.includes(id)) : [];
+  const ordem = [...doEstado];
+  canon.forEach((id, i) => {
+    if (!ordem.includes(id)) ordem.splice(Math.min(i, ordem.length), 0, id);
+  });
+  return ordem;
+}
+
 // Seções do editor por formato — os ids batem com os data-ed que o
 // gerador-jonas emite na prévia (clique na prévia leva ao painel).
 const SECOES_COMUNS = [
@@ -166,9 +201,7 @@ const SECOES_POR_FORMATO = {
   ],
   'campanha': [
     { id: 'hero', nome: 'Abertura da campanha' },
-    { id: 'secoes', nome: 'Seções da página' },
-    { id: 'faq', nome: 'Perguntas frequentes' },
-    { id: 'valor', nome: 'Pacotes e valor' },
+    { id: 'convite', nome: 'Convite e rodapé' },
     { id: 'protegido', nome: 'Campos protegidos' }
   ],
   'galeria': [
@@ -196,6 +229,15 @@ const SECOES_POR_FORMATO = {
 };
 
 export function secoesDaPagina(estado) {
+  // Campanha (v23): as seções do meio entram na ORDEM DO ESTADO,
+  // entre a Abertura e o Convite — a lista do painel é a página.
+  if (estado.pagina.formato === 'campanha') {
+    const fixas = SECOES_POR_FORMATO['campanha'];
+    const meio = ordemCampanha(estado).map(id => SECOES_CAMPANHA_MEIO.find(s => s.id === id));
+    const lista = [...SECOES_COMUNS, fixas[0], ...meio, ...fixas.slice(1)];
+    if (estado.pagina.usaGlobais) lista.push({ id: 'globais', nome: 'Elementos globais' });
+    return lista;
+  }
   const lista = [...SECOES_COMUNS, ...(SECOES_POR_FORMATO[estado.pagina.formato] || [])];
   if (estado.pagina.usaGlobais) lista.push({ id: 'globais', nome: 'Elementos globais' });
   return lista;

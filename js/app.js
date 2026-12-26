@@ -11,8 +11,9 @@ import { destinoPublicacao, montarPublicacaoPagina, verificarProtegidosCampanha 
 import { normalizarOpcoesCliente, cardapioDoModelo, estadoDoPedido, resumoEscolhas, MODOS_PUBLICOS, ROTULOS_FORMA_FOTO, ROTULOS_CANTOS, idModeloDoFormulario } from './pedidos.js';
 import { tipoDeMidia, nomeDeMidia, coletarMidiasDoSite, coletarMidiasDaPaginaJonas, juntarBanco } from './midia.js';
 import { gerarPaginaJonasHTML } from './gerador-jonas.js';
-import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas } from './estado-jonas.js';
+import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas, ordemCampanha } from './estado-jonas.js';
 import { explicarErro, ehErroCota, erroDeSessao } from './mensagens.js';
+import { aplicarCorrecoesDeAbertura } from './correcoes.js';
 
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -955,6 +956,25 @@ function abrirPedido(id) {
   if (ifr) ifr.srcdoc = gerarSiteHTML(conv.estado, { ajustesModelos: ajustesModelos.modelos });
 }
 
+// Natureza do site (v23): de onde vem a forma dele — um modelo
+// (e qual) ou fora de modelo. O selo aparece no cartão do Painel
+// e no cabeçalho do editor. Páginas dele (e as do serviço) são
+// fora de modelo por desenho: cada uma tem o formato próprio —
+// a campanha NÃO entra em modelo nenhum (decisão dele, 2026-12-26).
+// Site de cliente de estrutura livre também é fora de modelo: a
+// base só empresta as cores de partida. O menu genérico
+// "Transformar em modelo / Desvincular" NÃO está nesta rodada —
+// o conversor que ele usaria nasceu no Item A (js/conversor.js).
+function naturezaDoEstado(e) {
+  if (ehJonas(e)) return 'Fora de modelo';
+  if (e.formato === 'livre') {
+    const M = modeloPorId(e.modelo);
+    return `Fora de modelo — estrutura livre (base: ${M.nome})`;
+  }
+  const M = modeloPorId(e.modelo);
+  return `Modelo ${M.id} — ${M.nome}`;
+}
+
 function renderPainel() {
   $('#view-editor').hidden = true; $('#view-painel').hidden = false;
   const idx = carregarIndice() || [];
@@ -988,7 +1008,7 @@ function renderPainel() {
       cardA.className = 'cartao-site arquivado';
       cardA.innerHTML = `
       <h3>${escHTML(nomeQualquer(e))}</h3>
-      <p class="meta">${ehJ ? rotuloFormato(e.pagina.formato) + ' · jonasaraujo.com' : 'Site de cliente · ' + (e.ficha.dominio || e.publicacao.endereco || 'sem domínio')}<br>arquivado em ${reg.arquivadoEm ? new Date(reg.arquivadoEm).toLocaleDateString('pt-BR') : ''}</p>
+      <p class="meta">${ehJ ? rotuloFormato(e.pagina.formato) + ' · ' + naturezaDoEstado(e) + ' · jonasaraujo.com' : 'Site de cliente · ' + naturezaDoEstado(e) + ' · ' + (e.ficha.dominio || e.publicacao.endereco || 'sem domínio')}<br>arquivado em ${reg.arquivadoEm ? new Date(reg.arquivadoEm).toLocaleDateString('pt-BR') : ''}</p>
       <div class="selos">
         ${reg.publicado ? '<span class="selo ok">Tem versão publicada</span>' : '<span class="selo">Nunca publicado pelo Studio</span>'}
       </div>
@@ -1032,7 +1052,7 @@ function renderPainel() {
       cardJ.className = 'cartao-site';
       cardJ.innerHTML = `
       <h3>${escHTML(nomePaginaJonas(e))}</h3>
-      <p class="meta">${rotuloFormato(e.pagina.formato)} · ${dominioPagina}/${escHTML(e.pagina.caminho)}<br>${ehLivreJonas ? 'criada no Studio' : 'migrada do site no ar'} · editada ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
+      <p class="meta">${rotuloFormato(e.pagina.formato)} · ${naturezaDoEstado(e)} · ${dominioPagina}/${escHTML(e.pagina.caminho)}<br>${ehLivreJonas ? 'criada no Studio' : 'migrada do site no ar'} · editada ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
       <div class="selos">
         ${ehLivreJonas
           ? (reg.publicado ? '<span class="selo ok">Publicada pelo Studio</span>' : '<span class="selo">Rascunho — ainda não publicada</span>')
@@ -1067,7 +1087,7 @@ function renderPainel() {
     card.className = 'cartao-site';
     card.innerHTML = `
       <h3>${nomeExibicao(e)}</h3>
-      <p class="meta">${e.formato === 'livre' ? `Estrutura livre — sem modelo (base: ${M.nome})` : `Modelo ${M.id} · ${M.nome}`}<br>${e.ficha.dominio || e.publicacao.endereco || 'sem domínio'} · editado ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
+      <p class="meta">${naturezaDoEstado(e)}<br>${e.ficha.dominio || e.publicacao.endereco || 'sem domínio'} · editado ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
       <div class="selos">
         <span class="selo ${publicado ? 'ok' : 'alerta'}">${publicado ? 'Publicado' : 'Não publicado'}</span>
         ${alterado ? '<span class="selo alerta">Rascunho com alterações</span>' : ''}
@@ -1163,7 +1183,7 @@ let pingEmAndamento = false;
 function pintarRodapePainel() {
   const el = $('#modo-intermediario');
   if (!el) return;
-  let texto = 'Studio v22 · ' + (lerSessao()
+  let texto = 'Studio v23 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1245,6 +1265,12 @@ function abrirEditor(id) {
 function renderBarra() {
   const e = estado();
   const selo = $('#selo-rascunho');
+  // Natureza do site (v23): a faixa fina sob a barra — a barra em
+  // si não tem largura de sobra a 1280px para mais um texto
+  // (medido na suíte de QA da rodada: 8px de folga no estado
+  // sujo; o selo dentro da barra a quebrava em duas linhas).
+  const natureza = $('#barra-natureza');
+  if (natureza) natureza.textContent = naturezaDoEstado(e);
   if (ehJonas(e)) {
     $('#barra-nome').textContent = nomePaginaJonas(e);
     $('#barra-endereco').textContent = e.pagina.url || '';
@@ -1289,14 +1315,21 @@ function renderTrilho() {
     return;
   }
   if (ehJonas(estado())) {
+    // Campanha (v23): as seções do meio nascem de secoesDaPagina,
+    // que já vem na ORDEM DO ESTADO — e ganham a alça de arrastar,
+    // como nos sites de cliente. As pontas (Página, Abertura,
+    // Convite, Protegidos, Globais) não têm alça: não se movem.
+    const meioCampanha = estado().pagina.formato === 'campanha' ? ordemCampanha(estado()) : [];
     trilho.innerHTML = folhaCab + '<h4>Seções da página</h4>' + secoesDaPagina(estado())
-      .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${s.nome}</button>`).join('');
+      .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${meioCampanha.includes(s.id) ? '<span class="trilho-alca" data-alca-trilho title="Arrastar para mudar a posição da seção na página">⠿</span>' : ''}${s.nome}</button>`).join('');
     trilho.querySelectorAll('button[data-secao]').forEach(b => b.onclick = () => {
+      if (Date.now() - ultimoArrastoTrilho < 300) return; // foi arrasto, não clique
       secaoAtual = b.dataset.secao; abaAtual = 'conteudo';
       document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
       renderTrilho(); renderPainelLateral();
       $('#trilho-secoes').classList.remove('aberto');
     });
+    if (meioCampanha.length) ligarArrastoTrilhoCampanha();
     return;
   }
   const temEspaco = estado().ficha.modalidade !== 'online';
@@ -1383,6 +1416,25 @@ function ligarArrastoTrilhoCliente() {
     toast('Seção movida para a posição ' + (para + 1) + ' da página.');
   });
 }
+// Arrasto no trilho da CAMPANHA (v23): a mesma máquina do
+// ligarArrastoTrilho dos clientes, escrevendo em conteudo.ordem —
+// a ordem que o corpoCampanha emite e que secoesDaPagina lê, os
+// dois sincronizados por construção.
+function ligarArrastoTrilhoCampanha() {
+  const itens = [];
+  document.querySelectorAll('#trilho-secoes button[data-secao]').forEach(b => {
+    const alca = b.querySelector('[data-alca-trilho]');
+    if (alca) itens.push({ el: b, alca, de: ordemCampanha(estado()).indexOf(b.dataset.secao) });
+  });
+  ligarArrastoTrilho(itens, (de, alvoEl) => {
+    const ordem = ordemCampanha(estado());
+    const para = ordem.indexOf(alvoEl.dataset.secao);
+    if (para < 0 || para === de) return;
+    mudou('conteudo.ordem', moverNaLista([...ordem], de, para));
+    renderTrilho(); renderPainelLateral();
+    toast('Seção movida para a posição ' + (para + 1) + ' da página.');
+  });
+}
 function ligarArrastoTrilhoLivre() {
   const itens = [];
   document.querySelectorAll('#trilho-secoes button[data-secao^="livre:"]').forEach(b => {
@@ -1440,6 +1492,13 @@ function rotulosPreviaJonas(e) {
   if (e.pagina.formato === 'botoes') {
     mapa['foto:capa'] = 'Foto de capa · Conteúdo → Perfil';
     mapa['foto:retrato'] = 'Foto de retrato · Conteúdo → Perfil';
+  }
+  if (e.pagina.formato === 'campanha') {
+    mapa['foto:hero'] = 'Foto da abertura · Conteúdo → Abertura da campanha';
+    mapa['foto:sobre'] = 'Foto da seção Sobre · Conteúdo → Sobre';
+    ((e.conteudo && e.conteudo.espaco && e.conteudo.espaco.fotos) || []).forEach((f, i) => {
+      mapa['foto:espaco:' + i] = 'Foto ' + (i + 1) + ' do espaço · Conteúdo → O espaço';
+    });
   }
   return mapa;
 }
@@ -3551,9 +3610,35 @@ window.addEventListener('message', ev => {
   // Gestos da prévia de cliente (v19): reordenar, respiros, tamanhos.
   if (d.tipo === 'ed-reordenar' || d.tipo === 'ed-respiro' || d.tipo === 'ed-altura-foto' || d.tipo === 'ed-botao-fator' || d.tipo === 'ed-citacao-tamanho') { tratarGestosCliente(d); return; }
   // Páginas do Jonas (Fase 2): a ponte da prévia fala 'secao:<id>' —
-  // o clique só troca a seção do painel. Clique duplo em foto não se
-  // aplica às galerias dele (a gestão de fotos é no painel).
+  // o clique só troca a seção do painel. Na CAMPANHA (v23), as
+  // fotos também falam: clique seleciona a foto (o painel abre na
+  // seção e na linha dela) e o clique duplo enquadra — ou troca,
+  // se a foto estiver vazia. Nas galerias dele, o clique duplo em
+  // foto não se aplica (a gestão de fotos é no painel).
   if (ehJonas(estado())) {
+    if (estado().pagina.formato === 'campanha' && ev.data.tipo === 'ed-duplo-foto') {
+      const caminhoFoto = caminhoFotoCampanha(String(ev.data.campo || '').slice(5));
+      if (caminhoFoto) {
+        const foto = lerCaminho(estado(), caminhoFoto);
+        if (foto && foto.src) abrirCropCaminho(caminhoFoto, rotuloFotoCampanha(String(ev.data.campo).slice(5)));
+        else trocarFotoCaminho(caminhoFoto, rotuloFotoCampanha(String(ev.data.campo).slice(5)));
+      }
+      return;
+    }
+    if (estado().pagina.formato === 'campanha' && ev.data.tipo === 'ed-clique' && String(ev.data.campo || '').startsWith('foto:')) {
+      const chaveFoto = String(ev.data.campo).slice(5);
+      const caminhoFoto = caminhoFotoCampanha(chaveFoto);
+      const secaoFoto = chaveFoto === 'hero' ? 'hero' : chaveFoto === 'sobre' ? 'sobre' : chaveFoto.startsWith('espaco:') ? 'espaco' : null;
+      if (caminhoFoto && secaoFoto) {
+        secaoAtual = secaoFoto; abaAtual = 'conteudo';
+        document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+        renderTrilho(); renderPainelLateral();
+        rolarPainelAte(document.querySelector(`[data-foto-campanha-row="${caminhoFoto}"]`));
+        if (innerWidth <= 900) $('#painel').classList.add('aberto');
+        $('#painel-trilha').textContent = 'Selecionado na prévia: ' + rotuloFotoCampanha(chaveFoto) + ' (clique duas vezes na foto: enquadrar)';
+      }
+      return;
+    }
     if (ev.data.tipo === 'ed-clique' && String(ev.data.campo || '').startsWith('secao:')) {
       const idSecao = String(ev.data.campo).slice(6);
       if (secoesDaPagina(estado()).some(s => s.id === idSecao)) {
@@ -3775,6 +3860,7 @@ const J_NOVOS = {
   'plano': () => ({ nome: '', valor: '', detalhe: '' }),
   'passo': () => ({ num: '', titulo: '', texto: '' }),
   'cartao': () => ({ frase: '', titulo: '', texto: '' }),
+  'foto-campanha': () => ({ src: '', alt: '' }),
   'caso': () => ({ num: '', meta: ['', '', ''], cliente: '', resumo: '', foto: '', alt: '', botao: '' }),
   'indice-item': () => ({ cat: 'artes-visuais', ano: '', nome: '', frente: '', cidade: '', foto: '', descricaoHTML: '' }),
   'foto-flutuante': () => ({ src: '', alt: '', x: 10, y: 10, w: 14, p: 0.9 }),
@@ -3842,6 +3928,83 @@ function grupoEstruturaJonas() {
     return `<li>${escHTML(ROTULOS_BLOCO[b.tipo] || b.tipo)}${det ? ' — ' + escHTML(det) : ''}</li>`;
   }).join('');
   return grupo('Estrutura da página', `<p class="sub">A árvore desta página: os blocos abaixo são as seções dela, na ordem em que aparecem — cada bloco de fotos funciona como um contêiner, e as fotos são os blocos dele. Mover fotos entre blocos está em cada foto, em “Mover para…”. Nas páginas do zero, a árvore é editável de verdade: contêineres com direção, colunas, lacuna e comportamento por bloco.</p><ul style="margin:.2rem 0 .6rem 1.1rem">${linhas}</ul>`);
+}
+
+// ————————————————— Campanha: fotos e posição (v23) —————————————————
+// A página de campanha ganhou a camada de manipulação dos outros
+// formatos: as fotos moram em caminhos do estado (conteudo.hero.
+// foto, conteudo.espaco.fotos.N, conteudo.sobre.foto) e os
+// marcadores da prévia falam 'foto:hero', 'foto:espaco:N' e
+// 'foto:sobre' — estas funções traduzem entre os dois mundos.
+function caminhoFotoCampanha(chave) {
+  if (chave === 'hero') return 'conteudo.hero.foto';
+  if (chave === 'sobre') return 'conteudo.sobre.foto';
+  const m = /^espaco:(\d+)$/.exec(chave || '');
+  return m ? 'conteudo.espaco.fotos.' + m[1] : null;
+}
+function rotuloFotoCampanha(chave) {
+  if (chave === 'hero') return 'Foto da abertura';
+  if (chave === 'sobre') return 'Foto da seção Sobre';
+  const m = /^espaco:(\d+)$/.exec(chave || '');
+  return m ? 'Foto ' + (Number(m[1]) + 1) + ' do espaço' : 'Foto';
+}
+// Os srcs das fotos dele são relativos à página; a TELA do painel
+// resolve contra o endereço dela (o estado guarda o src relativo,
+// intacto) — a mesma conta do enquadramento (abrirCropAlvo).
+function srcExibicaoCampanha(src) {
+  const e = estado();
+  if (e && ehJonas(e) && src && !/^(data:|https?:|\/)/i.test(src) && e.pagina && e.pagina.url) {
+    try { return new URL(src, e.pagina.url).href; } catch (err) { /* fica o src cru */ }
+  }
+  return src;
+}
+// Linha de foto única da campanha (abertura, sobre): miniatura,
+// endereço e texto alternativo editáveis + Trocar (endereço ou
+// aparelho), Banco de mídia e Enquadrar — os caminhos que já
+// existem para as outras fotos do Studio, por caminho do estado.
+function fotoCampanhaHTML(caminho, rotulo) {
+  const foto = lerCaminho(estado(), caminho) || {};
+  return `<div data-foto-campanha-row="${caminho}">
+    <div class="foto-campo">
+      ${foto.src ? `<img src="${escHTML(srcExibicaoCampanha(foto.src))}" alt="">` : '<div class="sem-foto">Sem foto</div>'}
+      <div class="botoes">
+        <button type="button" class="btn-neutro" data-trocar-foto="${caminho}" data-rotulo-foto="${escHTML(rotulo)}">Trocar…</button>
+        <button type="button" class="btn-neutro" data-banco-foto="${caminho}">Banco de mídia…</button>
+        <button type="button" class="btn-neutro" data-enquadrar-foto="${caminho}" data-rotulo-foto="${escHTML(rotulo)}">Enquadrar</button>
+      </div>
+    </div>
+    ${campo(caminho + '.src', rotulo + ' (endereço)')}
+    ${campo(caminho + '.alt', 'Texto alternativo')}
+  </div>`;
+}
+// Linha de posição de uma seção do meio da campanha: onde ela está
+// na página e os botões de subir/descer — o caminho sem arrasto da
+// reordenação (o arrasto mora no trilho). Escreve em
+// conteudo.ordem; o gerador e a lista de seções leem dela.
+function posicaoCampanhaHTML(id) {
+  const ordem = ordemCampanha(estado());
+  const i = ordem.indexOf(id);
+  if (i < 0) return '';
+  return `<div class="posicao-secao"><span>Posição na página: <strong>${i + 1} de ${ordem.length}</strong> — a Abertura e o Convite são fixos nas pontas.</span><span class="posicao-botoes"><button type="button" class="btn-neutro mini" data-pos-campanha="${id}:subir" ${i === 0 ? 'disabled' : ''}>↑ Subir</button> <button type="button" class="btn-neutro mini" data-pos-campanha="${id}:descer" ${i === ordem.length - 1 ? 'disabled' : ''}>↓ Descer</button></span></div>`;
+}
+// Trocar foto por CAMINHO (a trocarFoto dos clientes é por slot de
+// estado.fotos; as fotos das páginas dele moram no conteúdo).
+function trocarFotoCaminho(caminho, rotulo) {
+  abrirModal('Trocar foto — ' + rotulo, `
+    <label class="campo"><span>Endereço da foto (URL)</span><input type="text" id="foto-url" placeholder="https://…"></label>
+    <label class="campo"><span>…ou um arquivo deste aparelho</span><input type="file" id="foto-arquivo" accept="image/*"></label>
+    <small class="dica">Arquivo vira parte do estado — ao entrar, ele é comprimido automaticamente (no máximo 1600px, JPEG) para a página continuar leve.</small>`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Usar foto', primario: true, acao: () => {
+        const url = $('#foto-url').value.trim();
+        const arq = $('#foto-arquivo').files[0];
+        if (arq) {
+          comprimirFoto(arq)
+            .then(src => { mudou(caminho + '.src', src); renderPainelLateral(); })
+            .catch(() => toast('Não consegui ler esse arquivo de foto. Tente outro arquivo ou use uma URL.'));
+        } else if (url) { mudou(caminho + '.src', url); renderPainelLateral(); }
+      }
+    }]);
 }
 
 function htmlConteudoJonas() {
@@ -3933,8 +4096,7 @@ function htmlConteudoJonas() {
         campo('conteudo.hero.valorExibido', 'Valor exibido na abertura') +
         campo('conteudo.hero.duracaoTexto', 'Texto da duração (ao lado do valor)') +
         campo('conteudo.hero.botaoHero', 'Texto do botão da abertura') +
-        campo('conteudo.hero.foto.src', 'Foto (endereço)') +
-        campo('conteudo.hero.foto.alt', 'Foto (texto alternativo)'));
+        fotoCampanhaHTML('conteudo.hero.foto', 'Foto'));
     }
     case 'protegido': {
       return grupo('Campos protegidos — não mexer sem conferir',
@@ -3949,6 +4111,7 @@ function htmlConteudoJonas() {
     }
     case 'faq':
       return grupo('Perguntas frequentes',
+        posicaoCampanhaHTML('faq') +
         campo('conteudo.faq.titulo', 'Título da seção') +
         `<small class="dica" style="display:block;margin-bottom:.5rem">A resposta da pergunta 1 (o valor) vem dos Campos protegidos e não se edita aqui — é de propósito.</small>` +
         editorLista('conteudo.faq.itens', c.faq.itens, (it, i, cam) =>
@@ -3958,6 +4121,7 @@ function htmlConteudoJonas() {
           { fabrica: 'faq-item', rotulo: (it, i) => 'Pergunta ' + (i + 1) }));
     case 'valor':
       return grupo('Pacotes e valor',
+        posicaoCampanhaHTML('valor') +
         campo('conteudo.valor.nota', 'Nota acima do título (linha pequena)') +
         campo('conteudo.valor.titulo', 'Título da seção') +
         campo('conteudo.valor.numero', 'Número em destaque (o valor “solto”)') +
@@ -3966,48 +4130,79 @@ function htmlConteudoJonas() {
           campo(`${cam}.qtd`, 'Quantidade (ex.: 5 sessões)') + campo(`${cam}.total`, 'Total do pacote') + campo(`${cam}.porSessao`, 'Valor por sessão'),
           { fabrica: 'pacote', rotulo: (p, i) => 'Pacote ' + (i + 1) }) +
         campo('conteudo.valor.notaFinal', 'Nota final (sob os pacotes)', 'textarea'));
-    case 'secoes': {
-      const pq = c.paraQuem, cf = c.comoFunciona, pil = c.pilares, esp = c.espaco, sb = c.sobre, aj = c.ajuda;
+    // Campanha por seção (v23): até a v22, o meio inteiro da
+    // página morava num caso só ('secoes') — a prévia não tinha
+    // como apontar o controle certo. Agora cada seção do meio tem
+    // o seu caso, na mesma ordem em que secoesDaPagina a lista
+    // (a ordem do estado), e abre com a linha de posição dela.
+    case 'paraQuem':
       return grupo('Para quem é',
-          campo('conteudo.paraQuem.titulo', 'Título da seção') + campo('conteudo.paraQuem.intro', 'Introdução', 'textarea') +
-          editorLista('conteudo.paraQuem.cartoes', pq.cartoes, (it, i, cam) =>
-            campo(`${cam}.frase`, 'Frase de abertura') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-            { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true }) +
-          campo('conteudo.paraQuem.notaFinal', 'Nota final da seção', 'textarea')) +
-        grupo('Citação',
-          `<span style="display:block;font-size:.8rem;color:var(--suave);margin-bottom:.35rem">Frase (uma linha por campo — as linhas saem lado a lado na página)</span>` +
-          editorLista('conteudo.citacao.linhas', c.citacao.linhas, (l, i, cam) =>
-            campo(cam, 'Linha ' + (i + 1)),
-            { fabrica: 'paragrafo', rotulo: (l, i) => 'Linha ' + (i + 1) }) +
-          campo('conteudo.citacao.autoria', 'Autoria')) +
-        grupo('Como funciona',
-          campo('conteudo.comoFunciona.titulo', 'Título da seção') +
-          editorLista('conteudo.comoFunciona.passos', cf.passos, (p, i, cam) =>
-            campo(`${cam}.num`, 'Número') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-            { fabrica: 'passo', rotulo: (p, i) => 'Passo ' + (i + 1), semAdicionar: true })) +
-        grupo('Psicanálise', campo('conteudo.psicanalise.titulo', 'Título da seção') + campo('conteudo.psicanalise.texto', 'Texto', 'textarea')) +
-        grupo('Pilares',
-          campo('conteudo.pilares.titulo', 'Título da seção') +
-          editorLista('conteudo.pilares.itens', pil.itens, (it, i, cam) =>
-            campo(`${cam}.num`, 'Numeral') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-            { fabrica: 'cartao', rotulo: (it, i) => 'Pilar ' + (i + 1), semAdicionar: true })) +
-        grupo('O espaço',
-          campo('conteudo.espaco.titulo', 'Título da seção') + campo('conteudo.espaco.texto', 'Texto', 'textarea') +
-          campo('conteudo.espaco.fotos.0.src', 'Foto 1 (endereço)') + campo('conteudo.espaco.fotos.0.alt', 'Foto 1 (texto alternativo)') +
-          campo('conteudo.espaco.fotos.1.src', 'Foto 2 (endereço)') + campo('conteudo.espaco.fotos.1.alt', 'Foto 2 (texto alternativo)') +
-          campo('conteudo.espaco.endereco', 'Linha do endereço')) +
-        grupo('Sobre',
-          campo('conteudo.sobre.titulo', 'Título da seção') +
-          (sb.paragrafos || []).map((p, i) => campo(`conteudo.sobre.paragrafos.${i}`, 'Parágrafo ' + (i + 1), 'textarea')).join('') +
-          `<button class="btn-neutro" data-jadd="paragrafo" data-caminho="conteudo.sobre.paragrafos">+ Adicionar parágrafo</button>` +
-          campo('conteudo.sobre.botao', 'Texto do botão') +
-          campo('conteudo.sobre.foto.src', 'Foto (endereço)') + campo('conteudo.sobre.foto.alt', 'Foto (texto alternativo)')) +
-        grupo('Ajuda',
-          campo('conteudo.ajuda.titulo', 'Título da seção') +
-          editorLista('conteudo.ajuda.cartoes', aj.cartoes, (it, i, cam) =>
-            campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-            { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true })) +
-        grupo('Convite e rodapé próprio',
+        posicaoCampanhaHTML('paraQuem') +
+        campo('conteudo.paraQuem.titulo', 'Título da seção') + campo('conteudo.paraQuem.intro', 'Introdução', 'textarea') +
+        editorLista('conteudo.paraQuem.cartoes', c.paraQuem.cartoes, (it, i, cam) =>
+          campo(`${cam}.frase`, 'Frase de abertura') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
+          { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true }) +
+        campo('conteudo.paraQuem.notaFinal', 'Nota final da seção', 'textarea'));
+    case 'citacao':
+      return grupo('Citação',
+        posicaoCampanhaHTML('citacao') +
+        `<span style="display:block;font-size:.8rem;color:var(--suave);margin-bottom:.35rem">Frase (uma linha por campo — as linhas saem lado a lado na página)</span>` +
+        editorLista('conteudo.citacao.linhas', c.citacao.linhas, (l, i, cam) =>
+          campo(cam, 'Linha ' + (i + 1)),
+          { fabrica: 'paragrafo', rotulo: (l, i) => 'Linha ' + (i + 1) }) +
+        campo('conteudo.citacao.autoria', 'Autoria'));
+    case 'comoFunciona':
+      return grupo('Como funciona',
+        posicaoCampanhaHTML('comoFunciona') +
+        campo('conteudo.comoFunciona.titulo', 'Título da seção') +
+        editorLista('conteudo.comoFunciona.passos', c.comoFunciona.passos, (p, i, cam) =>
+          campo(`${cam}.num`, 'Número') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
+          { fabrica: 'passo', rotulo: (p, i) => 'Passo ' + (i + 1), semAdicionar: true }));
+    case 'psicanalise':
+      return grupo('Psicanálise',
+        posicaoCampanhaHTML('psicanalise') +
+        campo('conteudo.psicanalise.titulo', 'Título da seção') + campo('conteudo.psicanalise.texto', 'Texto', 'textarea'));
+    case 'pilares':
+      return grupo('Pilares',
+        posicaoCampanhaHTML('pilares') +
+        campo('conteudo.pilares.titulo', 'Título da seção') +
+        editorLista('conteudo.pilares.itens', c.pilares.itens, (it, i, cam) =>
+          campo(`${cam}.num`, 'Numeral') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
+          { fabrica: 'cartao', rotulo: (it, i) => 'Pilar ' + (i + 1), semAdicionar: true }));
+    case 'espaco':
+      return grupo('O espaço',
+        posicaoCampanhaHTML('espaco') +
+        campo('conteudo.espaco.titulo', 'Título da seção') + campo('conteudo.espaco.texto', 'Texto', 'textarea') +
+        `<p style="margin:.75rem 0 .25rem"><strong>Fotos do espaço</strong> — subir/descer muda a ordem na página; Trocar, Banco e Enquadrar valem por foto.</p>` +
+        editorLista('conteudo.espaco.fotos', c.espaco.fotos, (f, i, cam) =>
+          `<div data-foto-campanha-row="${cam}"><div class="foto-campo">
+            ${f.src ? `<img src="${escHTML(srcExibicaoCampanha(f.src))}" alt="">` : '<div class="sem-foto">Sem foto</div>'}
+            <div class="botoes">
+              <button type="button" class="btn-neutro" data-trocar-foto="${cam}" data-rotulo-foto="Foto ${(i + 1)} do espaço">Trocar…</button>
+              <button type="button" class="btn-neutro" data-banco-foto="${cam}">Banco de mídia…</button>
+              <button type="button" class="btn-neutro" data-enquadrar-foto="${cam}" data-rotulo-foto="Foto ${(i + 1)} do espaço">Enquadrar</button>
+            </div>
+          </div></div>` +
+          campo(`${cam}.src`, 'Endereço da foto') + campo(`${cam}.alt`, 'Texto alternativo'),
+          { fabrica: 'foto-campanha', rotulo: (f, i) => 'Foto ' + (i + 1) }) +
+        campo('conteudo.espaco.endereco', 'Linha do endereço'));
+    case 'sobre':
+      return grupo('Sobre',
+        posicaoCampanhaHTML('sobre') +
+        campo('conteudo.sobre.titulo', 'Título da seção') +
+        (c.sobre.paragrafos || []).map((p, i) => campo(`conteudo.sobre.paragrafos.${i}`, 'Parágrafo ' + (i + 1), 'textarea')).join('') +
+        `<button class="btn-neutro" data-jadd="paragrafo" data-caminho="conteudo.sobre.paragrafos">+ Adicionar parágrafo</button>` +
+        campo('conteudo.sobre.botao', 'Texto do botão') +
+        fotoCampanhaHTML('conteudo.sobre.foto', 'Foto'));
+    case 'ajuda':
+      return grupo('Ajuda',
+        posicaoCampanhaHTML('ajuda') +
+        campo('conteudo.ajuda.titulo', 'Título da seção') +
+        editorLista('conteudo.ajuda.cartoes', c.ajuda.cartoes, (it, i, cam) =>
+          campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
+          { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true }));
+    case 'convite':
+      return grupo('Convite e rodapé próprio',
           campo('conteudo.convite.titulo', 'Título do convite') +
           campo('conteudo.convite.botao', 'Texto do botão do convite') +
           `<span style="display:block;font-size:.8rem;color:var(--suave);margin:.5rem 0 .35rem">Rodapé da campanha (uma linha por campo, em HTML — esta página tem rodapé próprio, não usa o global)</span>` +
@@ -4019,7 +4214,6 @@ function htmlConteudoJonas() {
           campo('conteudo.cssInline', 'CSS embutido da página', 'textarea', { dica: 'A Psicoterapia é autossuficiente: o CSS mora na própria página. Mexer aqui muda o visual inteiro dela.' }) +
           campo('conteudo.adsHTML', 'HTML da tag do Ads (cabeça)', 'textarea', { dica: 'Os códigos {{ADS_ID}} e {{ROTULO_CONVERSAO}} são preenchidos a partir dos Campos protegidos.' }) +
           campo('conteudo.scriptsFinaisHTML', 'Scripts do fim da página (HTML)', 'textarea', { dica: 'Os scripts que a página carrega antes de fechar (FAQ, animações, conversão). Os códigos {{WHATSAPP}} e {{ROTULO_CONVERSAO}} são preenchidos a partir dos Campos protegidos.' }));
-    }
   }
   return htmlConteudoJonas2();
 }
@@ -4247,6 +4441,32 @@ function ligarEventosJonas() {
         toast('Foto adicionada à galeria pelo banco.');
       }
     });
+  });
+  // Fotos da campanha por caminho (v23): trocar (endereço ou
+  // aparelho), escolher do banco de mídia, enquadrar — e a posição
+  // das seções do meio pelos botões da linha de posição.
+  corpo.querySelectorAll('[data-trocar-foto]').forEach(b => b.onclick = () =>
+    trocarFotoCaminho(b.dataset.trocarFoto, b.dataset.rotuloFoto || 'Foto'));
+  corpo.querySelectorAll('[data-banco-foto]').forEach(b => b.onclick = () => {
+    const caminho = b.dataset.bancoFoto;
+    abrirBancoMidia({
+      titulo: 'Banco de mídia — escolher a foto',
+      aoEscolher: (src) => { mudou(caminho + '.src', src); renderPainelLateral(); }
+    });
+  });
+  corpo.querySelectorAll('[data-enquadrar-foto]').forEach(b => b.onclick = () =>
+    abrirCropCaminho(b.dataset.enquadrarFoto, b.dataset.rotuloFoto || 'Foto'));
+  corpo.querySelectorAll('[data-pos-campanha]').forEach(b => b.onclick = () => {
+    const [id, dir] = b.dataset.posCampanha.split(':');
+    const ordem = ordemCampanha(estado());
+    const i = ordem.indexOf(id);
+    const j = dir === 'subir' ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= ordem.length) return;
+    const nova = [...ordem];
+    [nova[i], nova[j]] = [nova[j], nova[i]];
+    mudou('conteudo.ordem', nova);
+    renderTrilho(); renderPainelLateral();
+    toast('Seção movida para a posição ' + (j + 1) + ' da página.');
   });
   corpo.querySelectorAll('[data-jadd]').forEach(b => b.onclick = () => {
     const fab = J_NOVOS[b.dataset.jadd]; if (!fab) return;
@@ -4517,6 +4737,16 @@ $('#btn-entrar-sessao')?.addEventListener('click', () => {
 // ————————————————— Início —————————————————
 aplicarTema();
 semearSeVazio();
+// Correções de abertura (v23): registros que já moram neste
+// aparelho num formato antigo são corrigidos aqui — cada correção
+// só age sobre a metade do registro idêntica à semente antiga
+// (js/correcoes.js); o que o Jonas editou além da semente não é
+// tocado. Roda antes das semeaduras de propósito: registro que
+// ainda não existe entra já no formato novo pela semente nova.
+try {
+  const feitas = aplicarCorrecoesDeAbertura(carregarRegistro, salvarRegistro);
+  if (feitas.length) console.info('Studio: correções de abertura aplicadas —', feitas.map(f => f.correcao + ' (' + f.partes.join(' + ') + ')').join('; '));
+} catch (e) { console.warn('Studio: correções de abertura falharam (o programa segue sem elas):', e); }
 semearJonas();
 semearClientes();
 semearServico();

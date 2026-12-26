@@ -268,6 +268,7 @@
    "titulo": "O primeiro passo é uma conversa.",
    "botao": "Fale comigo"
   },
+  "ordem": ["paraQuem", "citacao", "comoFunciona", "psicanalise", "pilares", "espaco", "sobre", "ajuda", "faq", "valor"],
   "botaoFixo": "Falar no WhatsApp",
   "rodapeLinhasHTML": [
    "<p class=\"f-nome\"><strong>Jonas Araújo</strong></p>",

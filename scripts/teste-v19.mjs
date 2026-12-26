@@ -51,8 +51,8 @@ const html = ler('../index.html');
 const sw = ler('../sw.js');
 
 console.log('— Versão e cabeçalho —');
-ok(/editor-sites-v22/.test(sw), 'cache do service worker na v22');
-ok(app.includes('Studio v22'), 'o rodapé do Painel diz v22');
+ok(/editor-sites-v23/.test(sw), 'cache do service worker na v23');
+ok(app.includes('Studio v23'), 'o rodapé do Painel diz v23');
 ok(!html.includes('Seus sites de cliente, num programa só'), 'a tagline saiu do index.html (nem em comentário)');
 ok(!html.includes('Editor — Sites para Psicólogos'), 'a linha "Editor — Sites…" saiu do index.html');
 ok(html.includes('id="migalhas"'), 'o index.html tem a faixa de migalhas');
@@ -129,7 +129,7 @@ ok(TIPOS_BLOCO_LIVRE.map(t => t[0]).join(',') === 'titulo,texto,imagem,botao,cit
 // O modal e o Painel oferecem o caminho
 ok(app.includes("estadoLivreNovo(3)") && app.includes('Do zero — estrutura livre'), 'o modal Novo site oferece "Do zero — estrutura livre"');
 ok(app.includes('estadoLivreJonas') && app.includes('btn-nova-pagina-livre'), 'o Painel oferece a página dele do zero');
-ok(app.includes("e.formato === 'livre'") && app.includes('Estrutura livre — sem modelo'), 'o cartão do site livre diz "Estrutura livre — sem modelo"');
+ok(app.includes("e.formato === 'livre'") && app.includes('Fora de modelo — estrutura livre (base:'), 'o cartão do site livre diz a natureza (v23: "Fora de modelo — estrutura livre (base: …)" — antes "Estrutura livre — sem modelo")');
 ok(!gerLivre.includes('data-ed-coluna') && !app.includes('lv-colunas'), 'fora da rodada: sem contêineres/colunas no formato livre (é a v21)');
 
 console.log('— Parte C: a barra no app instalado —');

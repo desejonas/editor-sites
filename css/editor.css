@@ -119,6 +119,10 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .ponto-saude{width:.65rem; height:.65rem; border-radius:50%; background:var(--alerta); flex:none}
 .ponto-saude.ok{background:var(--ok)}
 .selo-rascunho{font-size:.72rem; background:var(--destaque-forte); color:#fff; padding:.25rem .5rem; border-radius:999px; white-space:nowrap}
+.barra-natureza-linha{background:var(--superficie); border-bottom:1px solid var(--linha); color:var(--suave); font-size:.72rem; padding:.28rem .75rem}
+.barra-natureza-linha strong{color:var(--texto); font-weight:600}
+.posicao-secao{display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap; font-size:.8rem; color:var(--suave); border:1px solid var(--linha); border-radius:var(--raio); padding:.5rem .6rem; margin-bottom:1rem}
+.posicao-secao .posicao-botoes{display:flex; gap:.4rem; flex:none}
 .barra-centro{display:flex; align-items:center; gap:.75rem; margin:0 auto}
 .segmentado{display:flex; background:var(--superficie2); border:1px solid var(--linha); border-radius:9px; overflow:hidden}
 .segmentado button{padding:.5rem .75rem; font-size:.95rem; min-height:44px; min-width:2.75rem; display:inline-flex; align-items:center; justify-content:center}
