@@ -103,18 +103,9 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
    a largura (auto-fill). A MEDIDA DE LEITURA não estica junto:
    título/tagline/intros seguem com max-width próprio (.sub 520px,
    rodapé 80ch) — quem alarga é a grade, não o texto corrido. */
-#view-painel{max-width:2560px; margin:0 auto; padding:2.25rem clamp(1rem,2.2vw,2.5rem) 3rem}
-/* Duas zonas na mesma faixa (v16): identidade à esquerda, ações à
-   direita alinhadas ao centro do bloco — antes o grupo de ações
-   quebrava para uma fileira própria sob a tagline em qualquer
-   largura, e o cabeçalho ocupava altura sem usar a largura. */
-.topo-painel{display:flex; justify-content:space-between; gap:2rem; align-items:center}
+#view-painel{max-width:2560px; margin:0 auto; padding:1.25rem clamp(1rem,2.2vw,2.5rem) 3rem}
 .sobretitulo{color:var(--destaque); font-size:.75rem; letter-spacing:.16em; text-transform:uppercase; font-weight:700}
-.topo-painel h1{font-size:2.1rem; margin:.25rem 0 .5rem}
 .sub{color:var(--suave); max-width:520px; line-height:1.5}
-.topo-acoes{display:flex; gap:.5rem; align-items:center; flex:none}
-.faixa-precisa{margin-top:1.5rem; background:var(--superficie); border:1px solid var(--linha); border-left:4px solid var(--destaque); border-radius:var(--raio); padding:1rem 1rem; display:flex; gap:1rem; align-items:baseline; flex-wrap:wrap}
-.faixa-precisa span{color:var(--suave)}
 .titulo-secao{margin:2rem 0 1rem; font-size:1.15rem}
 .lista-sites{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:1rem}
 .cartao-site{background:var(--superficie); border:1px solid var(--linha); border-radius:16px; padding:1rem; display:flex; flex-direction:column; gap:.5rem}
@@ -126,7 +117,6 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .selo.alerta{color:var(--alerta); border-color:var(--alerta)}
 .cartao-site .acoes{display:flex; gap:.5rem; margin-top:.5rem}
 .cartao-site .acoes .btn-neutro{padding:.5rem .75rem; font-size:.88rem}
-.rodape-painel{margin-top:2rem; color:var(--suave); font-size:.85rem; max-width:80ch}
 
 /* ——— Editor ——— */
 #view-editor{display:flex; flex-direction:column; height:100dvh}
@@ -319,19 +309,8 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
   .canvas-wrap{padding:.5rem}
 }
 
-/* Cabeçalho do Painel: empilha quando as duas zonas já não cabem
-   na mesma faixa (o grupo de ações mede ~570px — abaixo de ~940px
-   a identidade ficaria espremida); a 720px, a ação primária ganha
-   a largura cheia e as demais dividem a linha. */
-@media (max-width:940px){
-  .topo-painel{flex-direction:column; align-items:stretch; gap:1rem}
-  .topo-acoes{flex-wrap:wrap}
-}
-@media (max-width:720px){
-  .topo-acoes #btn-novo-site{flex:1 1 100%}
-  .topo-acoes .btn-neutro{flex:1 1 auto}
-  .topo-acoes .btn-bloquear{flex:1 1 auto; margin-left:0}
-}
+/* (v26: as regras do cabeçalho antigo de duas zonas saíram com
+   ele — a barra fina é uma fileira só em qualquer largura.) */
 
 /* ——— Tela de senha ——— */
 body.bloqueado{overflow:hidden}
@@ -362,7 +341,6 @@ html{overflow-x:clip}
 .lista-sites{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 #toast{max-width:calc(100vw - 2rem); text-align:center}
 .modal-caixa{min-width:0}
-.topo-painel > div{min-width:0}
 
 /* ——— Fase 2: páginas do Jonas ——— */
 .prot-box{background:var(--superficie2); border:1px solid var(--destaque); border-radius:12px; padding:.8rem .9rem; margin-bottom:.9rem; font-size:.92rem; line-height:1.5}
@@ -478,7 +456,7 @@ a.link-acao{text-decoration:none; color:var(--texto)}
    cara, mesma seta, mesma semântica (aria-expanded). */
 .bloco-painel{margin-top:1.25rem}
 .bloco-titulo{margin:0}
-.bloco-cab{width:100%; display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--superficie); border:1px solid var(--linha); border-radius:var(--raio); padding:.9rem 1.1rem; min-height:56px; color:var(--texto); font-weight:700; font-size:1.12rem; text-align:left; cursor:pointer}
+.bloco-cab{width:100%; display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--superficie); border:1px solid var(--linha); border-radius:var(--raio); padding:.55rem 1rem; min-height:48px; color:var(--texto); font-weight:700; font-size:1.02rem; text-align:left; cursor:pointer}
 .bloco-cab:hover{border-color:var(--destaque)}
 .bloco-meta{color:var(--suave); font-weight:600; font-size:.92rem; white-space:nowrap}
 .bloco-corpo{margin-top:1rem}
@@ -527,12 +505,12 @@ a.link-acao{text-decoration:none; color:var(--texto)}
    navegador o inset é 0 e nada muda; no standalone há ainda um piso
    de respiro extra (.75rem), para a faixa da janela nunca encostar
    no conteúdo mesmo quando o sistema reporta inset 0. */
-#view-painel{padding-top:calc(2.25rem + env(safe-area-inset-top, 0px))}
+#view-painel{padding-top:calc(1.25rem + env(safe-area-inset-top, 0px))}
 .barra{padding-top:calc(.5rem + env(safe-area-inset-top, 0px))}
 #gate{padding-top:calc(1rem + env(safe-area-inset-top, 0px))}
 #modal{padding-top:calc(1rem + env(safe-area-inset-top, 0px))}
 @media (display-mode: standalone){
-  #view-painel{padding-top:calc(2.25rem + max(env(safe-area-inset-top, 0px), .75rem))}
+  #view-painel{padding-top:calc(1.25rem + max(env(safe-area-inset-top, 0px), .75rem))}
   .barra{padding-top:calc(.5rem + max(env(safe-area-inset-top, 0px), .75rem))}
 }
 
@@ -617,3 +595,120 @@ button.mig-item:hover{background:var(--fundo-2,rgba(127,127,127,.14))}
 /* O botão da redefinição mora junto do Publicar, com o nome
    inteiro — sem quebrar por dentro; quem quebra é a fileira. */
 #btn-redefinir{white-space:nowrap}
+
+/* ————— v26: Organização do Painel —————
+   Barra superior fina, grade de duas colunas no desktop,
+   "Precisa de você" como lista, cartões enxutos com fileira de
+   ícones e menu ⋯, grupos como dados e a vista de Fluxos. */
+/* Barra fina: marca pequena + ponto de estado + ícones. */
+.barra-painel{display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:48px}
+.barra-painel-marca{font-weight:800; font-size:1.05rem; letter-spacing:.01em; display:inline-flex; align-items:center; gap:.55rem}
+.ponto-intermediario{width:.65rem; height:.65rem; border-radius:50%; background:var(--suave); flex:none; display:inline-block}
+.ponto-intermediario.ok{background:var(--ok)}
+.ponto-intermediario.alerta{background:var(--alerta)}
+.ponto-intermediario.neutro{background:var(--suave); opacity:.55}
+.barra-painel-acoes{display:flex; gap:.25rem; align-items:center}
+.btn-novo-site{width:100%; margin-top:.75rem; font-size:1rem; min-height:52px}
+@media (min-width:1100px){ .btn-novo-site{width:auto; min-width:320px} }
+/* A grade: mobile empilha precisa → seções → atalhos; desktop
+   põe as seções à esquerda e precisa+atalhos numa coluna de
+   340px à direita — nada de coluna esticada. */
+.painel-grade{display:grid; gap:0 1.5rem; grid-template-areas:"precisa" "secoes" "atalhos"; margin-top:.5rem}
+.painel-secoes{grid-area:secoes; min-width:0}
+.faixa-precisa{grid-area:precisa}
+.atalhos-painel{grid-area:atalhos}
+@media (min-width:1100px){
+  .painel-grade{grid-template-columns:minmax(0,1fr) 340px; grid-template-areas:"secoes precisa" "secoes atalhos"; align-items:start}
+}
+/* "Precisa de você" como lista: um item por linha, a linha
+   inteira tocável até a coisa. Some quando vazia ([hidden] vence
+   o display do cartão — a regra antiga de display:flex fazia a
+   faixa vazia aparecer; defeito latente corrigido nesta rodada). */
+.faixa-precisa{margin-top:1rem; background:var(--superficie); border:1px solid var(--linha); border-left:4px solid var(--destaque); border-radius:var(--raio); padding:.8rem .9rem}
+.faixa-precisa[hidden]{display:none}
+.faixa-precisa strong{font-size:.95rem}
+.precisa-lista{list-style:none; margin:.55rem 0 0; padding:0; display:flex; flex-direction:column}
+.precisa-item{width:100%; display:flex; align-items:center; justify-content:space-between; gap:.75rem; text-align:left; padding:.55rem .25rem; min-height:48px; border-top:1px solid var(--linha); color:var(--texto); font-size:.92rem; line-height:1.4}
+.precisa-item strong{font-size:.92rem}
+.precisa-seta{color:var(--suave); font-size:1.2rem; flex:none}
+/* Atalhos */
+.atalhos-painel{margin-top:1.25rem; background:var(--superficie); border:1px solid var(--linha); border-radius:var(--raio); padding:.8rem .9rem}
+.atalhos-painel h2{font-size:.95rem; margin:0 0 .35rem}
+.atalho-item{width:100%; display:flex; align-items:center; justify-content:space-between; gap:.75rem; text-align:left; padding:.55rem .25rem; min-height:52px; color:var(--texto)}
+.atalho-texto strong{display:block; font-size:.95rem}
+.atalho-texto small{display:block; color:var(--suave); font-size:.8rem; line-height:1.4; margin-top:.15rem}
+.atalho-seta{color:var(--suave); font-size:1.3rem; flex:none}
+/* Cabeçalhos de seção e de grupo: o botão-acordeão ocupa a linha
+   e o ⋯ é IRMÃO dele (botão dentro de botão é inválido). */
+.bloco-cab-linha{display:flex; align-items:stretch; gap:.5rem}
+.bloco-cab-linha .bloco-titulo{flex:1; min-width:0}
+.secao-menu-btn{align-self:center}
+.grupo-cab-linha{display:flex; align-items:stretch; gap:.5rem}
+.grupo-cab-linha .grupo-titulo{flex:1; min-width:0; margin:0}
+.grupo-menu-btn{align-self:center}
+.grupo-cab-simples{width:100%; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.8rem 1rem; min-height:48px; font-weight:700}
+.grupo-vazio{margin:.25rem 0 .5rem}
+.novo-grupo-btn{margin-top:.25rem}
+/* Cartão enxuto: topo (nome + ⋯), meta, UMA linha de estado e a
+   fileira de ações (primária + ícones de 44px). */
+.cartao-topo{display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem}
+.cartao-topo h3{flex:1; min-width:0}
+.cartao-menu-btn{margin:-.45rem -.45rem 0 0}
+.estado-linha{font-size:.8rem; color:var(--suave); line-height:1.5}
+.el-item{white-space:nowrap}
+.el-item.ok{color:var(--ok)}
+.el-item.alerta{color:var(--alerta)}
+.el-sep{margin:0 .35rem; opacity:.6}
+.acoes-icones{display:flex; gap:.5rem; align-items:center; margin-top:.35rem}
+.acoes-icones .btn-laranja{flex:1; min-width:0}
+.btn-icone-acao{width:2.75rem; height:2.75rem; min-width:2.75rem; flex:none; border-radius:10px; background:var(--superficie2); border:1px solid var(--linha); color:var(--texto); display:inline-flex; align-items:center; justify-content:center; cursor:pointer}
+.btn-icone-acao:hover{border-color:var(--destaque)}
+.btn-icone-acao.perigo{color:var(--perigo)}
+/* Menu flutuante (⋯): a lista completa das ações. */
+.menu-flutuante{position:fixed; z-index:95; background:var(--superficie); border:1px solid var(--linha); border-radius:12px; box-shadow:0 14px 36px rgba(0,0,0,.45); padding:.35rem; display:flex; flex-direction:column}
+.menu-flutuante-item{text-align:left; padding:.6rem .75rem; min-height:44px; border-radius:8px; color:var(--texto); font-size:.95rem; display:flex; align-items:center}
+.menu-flutuante-item:hover{background:var(--superficie2)}
+.menu-flutuante-item.perigo{color:var(--perigo)}
+/* Elementos globais: item fixo no topo de Minhas páginas. */
+.globais-item{display:flex; align-items:center; justify-content:space-between; gap:1rem; background:var(--superficie); border:1px solid var(--linha); border-radius:var(--raio); padding:.7rem 1rem; margin-bottom:1.25rem}
+.globais-texto strong{display:block; font-size:.98rem}
+.globais-texto small{display:block; color:var(--suave); font-size:.82rem; line-height:1.4; margin-top:.15rem}
+/* Mover para… */
+.mover-lista{display:flex; flex-direction:column; gap:.35rem}
+.mover-linha{display:flex; align-items:center; justify-content:space-between; gap:.75rem; text-align:left; background:var(--superficie2); border:1px solid var(--linha); border-radius:10px; padding:.7rem .9rem; min-height:48px; color:var(--texto); font-size:.95rem; width:100%}
+.mover-linha:hover{border-color:var(--destaque)}
+.mover-atual{color:var(--suave); font-size:.8rem; white-space:nowrap}
+/* Lixeira */
+.lixeira-acoes{display:flex; justify-content:flex-end; margin-bottom:1rem}
+.btn-neutro.perigo{color:var(--perigo)}
+/* ——— Vista de Fluxos ——— */
+#view-fluxos{max-width:860px; margin:0 auto; padding-bottom:3rem}
+.fluxos-corpo{padding:1rem clamp(1rem,2.2vw,1.5rem) 0}
+.fluxo-frente{background:var(--superficie); border:1px solid var(--linha); border-radius:var(--raio); margin-bottom:1rem; overflow:hidden}
+.fluxo-frente-titulo{margin:0}
+.fluxo-cab{width:100%; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.8rem 1rem; min-height:56px; color:var(--texto); font-weight:700; font-size:1.05rem; text-align:left; cursor:pointer}
+.fluxo-cab small{display:block; color:var(--suave); font-weight:400; font-size:.85rem; margin-top:.15rem}
+.fluxo-frente-corpo{padding:0 1rem 1rem}
+.fluxo-frente-corpo[hidden]{display:none}
+.fluxo-nota{background:var(--superficie2); border:1px solid var(--linha); border-left:4px solid var(--destaque); border-radius:10px; padding:.75rem .9rem; font-size:.92rem; line-height:1.55; margin:0 0 1rem}
+.fluxo-etapas{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.9rem}
+.fluxo-etapa{display:flex; gap:.75rem}
+.fluxo-num{flex:none; width:1.7rem; height:1.7rem; border-radius:50%; background:var(--superficie2); border:1px solid var(--linha); color:var(--suave); font-size:.85rem; font-weight:700; display:flex; align-items:center; justify-content:center}
+.fluxo-etapa-corpo{min-width:0}
+.fluxo-etapa-titulo{margin:0; font-size:.95rem; line-height:1.45}
+.fluxo-etapa-texto{margin:.3rem 0 0; color:var(--suave); font-size:.9rem; line-height:1.6}
+.fluxo-lista{margin:.4rem 0 0; padding-left:1.1rem; color:var(--suave); font-size:.9rem; line-height:1.6}
+.selo-fluxo{font-size:.68rem; font-weight:700; letter-spacing:.06em; padding:.18rem .5rem; border-radius:999px; border:1px solid var(--linha); background:var(--superficie2); color:var(--suave); white-space:nowrap; vertical-align:.08em}
+.selo-fluxo.tilda{color:var(--destaque); border-color:var(--destaque)}
+.selo-fluxo.voce{color:var(--ok); border-color:var(--ok)}
+.fluxo-sub{border:1px solid var(--linha); border-radius:10px; margin-top:.9rem; overflow:hidden}
+.fluxo-sub-titulo{margin:0}
+.fluxo-sub-cab{width:100%; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.6rem .9rem; min-height:48px; background:var(--superficie2); color:var(--texto); font-weight:600; font-size:.95rem; text-align:left; cursor:pointer}
+.fluxo-sub-corpo{padding:.9rem}
+.fluxo-sub-corpo[hidden]{display:none}
+.fluxo-extra{border:1px solid var(--linha); border-radius:10px; padding:.75rem .9rem; margin-top:.9rem}
+.fluxo-extra-titulo{margin:0 0 .3rem; font-size:.95rem}
+.fluxo-copias{margin-top:1.1rem}
+.fluxo-copia{border:1px solid var(--linha); border-radius:10px; padding:.75rem .9rem; margin-top:.6rem}
+.fluxo-copia-rotulo{margin:0 0 .3rem; font-weight:700; font-size:.9rem}
+.fluxo-copia-texto{margin:0 0 .6rem; color:var(--suave); font-size:.9rem; line-height:1.6}

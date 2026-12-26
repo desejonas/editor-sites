@@ -43,8 +43,8 @@ const html = ler('../index.html');
 const sw = ler('../sw.js');
 
 console.log('— Versão —');
-ok(/editor-sites-v25/.test(sw), 'cache do service worker na v25');
-ok(app.includes('Studio v25'), 'o rodapé do Painel diz v25');
+ok(/editor-sites-v26/.test(sw), 'cache do service worker na v26');
+ok(app.includes('Studio v26'), 'o programa diz v26 (Configurações)');
 ok(sw.includes("'./js/pedidos.js'"), 'a casca do SW inclui o módulo de pedidos');
 
 console.log('— Peça 3a: o intermediário v6 (fonte) —');
@@ -84,7 +84,7 @@ ok(app.includes('opcoesCliente.modelos[base.id] = card'), 'gravar o cardápio n�
 
 console.log('— Peça 3b: Pedidos no Painel (fonte) —');
 ok(html.includes('data-bloco="pedidos"') && html.includes('id="lista-pedidos"'), 'o bloco Pedidos existe no Painel');
-ok((html.match(/class="bloco-corpo"[^>]*hidden/g) || []).length === 5, 'os cinco corpos dos blocos nascem fechados (padrão v18)');
+ok((html.match(/class="bloco-corpo"[^>]*hidden/g) || []).length === 6, 'os seis corpos dos blocos nascem fechados (padrão v18; o sexto é a Lixeira da v26)');
 ok(app.includes('function pintarPedidos()') && app.includes('function abrirPedido('), 'a lista e o detalhe do pedido existem');
 ok(app.includes('function mesclarPedidos(') && app.includes('o local manda nos ids que conhece'), 'a gravação de pedidos é por releitura + mescla (pedido novo nunca se perde)');
 ok(app.includes('Criar o site deste pedido'), 'a aprovação existe e é um gesto explícito do Jonas');

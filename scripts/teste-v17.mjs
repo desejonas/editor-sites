@@ -85,8 +85,11 @@ ok(app.includes("J_NOVOS['faq-item']") || app.includes("'faq-item': () => ({ p: 
 
 // ——— Bloco 4: Painel reorganizado ———
 console.log('Bloco 4 — Painel:');
+// (v26: os títulos dos grupos viraram DADOS — moram na semente
+// de js/grupos.js, não mais em constante do app.)
+const gruposJs = ler('../js/grupos.js');
 for (const g of ['Páginas de jonasaraujo.com', 'Fotografia', 'Links', 'Meu serviço — sites.jonasaraujo.com', 'Endereço antigo e testes'])
-  ok(app.includes(`'${g}'`) || app.includes(g), 'grupo no Painel: ' + g);
+  ok(gruposJs.includes(`'${g}'`) || gruposJs.includes(g), 'grupo no Painel: ' + g);
 ok(app.includes('gruposFechados') && app.includes('editor-sites:grupos-fechados'), 'grupos recolhíveis com estado guardado');
 ok(html.includes('id="faixa-sessao"'), 'a faixa de sessão existe no HTML');
 ok(app.includes("faixaSessao.hidden = !!lerSessao()"), 'a faixa aparece só sem sessão');
@@ -100,8 +103,11 @@ ok(gs.includes('var VERSAO_INTERMEDIARIO = 6'), 'o .gs está na versão 6 (v20)'
 ok(gs.includes("'ler-rascunhos'") && gs.includes("'gravar-rascunhos'") && gs.includes('ARQ_RASCUNHOS'), 'o .gs traz os tipos de rascunho');
 ok(gs.includes("'rascunhos'"), 'o recurso rascunhos é anunciado no ping');
 ok(app.includes('Abrir no navegador'), 'cartões têm "Abrir no navegador"');
-ok(app.includes('Arquivar só tira da lista'), 'a diferença Arquivar × Apagar está escrita nos cartões');
-ok(app.includes('data-acao="apagar"'), 'o caminho de Apagar… parte do cartão ativo');
+// (v26: a explicação Arquivar × Apagar SAIU do corpo dos cartões
+// por decisão dele — vive nas confirmações e na introdução da
+// seção Arquivados; a exclusão definitiva só existe na Lixeira.)
+ok(html.includes('arquivar não apaga nada'), 'a diferença Arquivar × Excluir está escrita na seção Arquivados');
+ok(app.includes('function abrirExcluirPermanente(') && app.includes('Excluir permanentemente…'), 'o caminho de excluir de vez parte do cartão da Lixeira');
 
 // Raiza registrada (uso interno do Painel — nunca vitrine)
 const raizaPath = new URL('../estados/clientes/raiza-cardoso.json', import.meta.url);

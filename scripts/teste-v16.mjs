@@ -40,7 +40,7 @@ ok(app.includes('const pendentes = new Map()'), 'pendências viram mapa por item
 ok(!app.includes('pendentes.push('), 'nenhum push solto na lista plana antiga');
 ok((app.match(/anotarPendencia\(/g) || []).length >= 5, 'os 5 pontos de coleta usam anotarPendencia');
 ok(app.includes('pendentes.size'), 'a faixa lê o mapa (size), não a lista');
-ok(app.includes('— ${frasePendencias(itens)}'), 'a frase sai como "Nome — pendências juntas"');
+ok(app.includes('— ${escHTML(frasePendencias(entrada.textos))}'), 'a frase sai como "Nome — pendências juntas" (v26: na linha tocável da lista Precisa de você)');
 ok(app.includes("partes.slice(0, -1).join(', ') + ' e '"), 'a junção das pendências do mesmo item usa vírgula + "e"');
 
 // ——— Item 3: <base> só na prévia ———
@@ -64,16 +64,20 @@ for (const [nome, est] of [['Início', inicio], ['Ensaio', ensaio], ['Psicoterap
 }
 
 // ——— Item 4: cabeçalho do Painel ———
-console.log('Cabeçalho do Painel em duas zonas:');
-ok(/id="btn-bloquear"/.test(html) && /class="btn-fantasma btn-bloquear"/.test(html), 'Bloquear virou botão fantasma quieto (btn-bloquear)');
+// (v26: o cabeçalho de duas zonas virou a BARRA FINA — marca +
+// ponto de estado + ícones numa fileira só, e o "+ Novo site"
+// desceu para uma linha própria de destaque. Os pinos abaixo
+// guardam a invariante da v16 — uma fileira só, sem quebra, com
+// o Bloquear quieto — na forma nova.)
+console.log('Barra do Painel (v16 na forma da v26):');
+ok(/id="btn-bloquear"/.test(html) && /class="btn-icone" id="btn-bloquear"/.test(html), 'Bloquear é botão de ícone quieto na barra (btn-icone)');
 ok(!/class="btn-neutro" id="btn-bloquear"/.test(html), 'Bloquear não é mais um neutro igual aos outros');
-ok(/btn-bloquear"[^>]*><svg/.test(html), 'Bloquear tem o ícone de cadeado em SVG');
-ok(/\.topo-painel\{[^}]*align-items:center/.test(css), 'a faixa do topo alinha as duas zonas ao centro');
-ok(!/\.topo-painel\{[^}]*flex-wrap:wrap/.test(css), 'a faixa do topo não quebra mais para uma segunda fileira');
-ok(/\.topo-acoes\{[^}]*flex:none/.test(css), 'o grupo de ações não encolhe (quem flexiona é a identidade)');
-ok(/\.btn-bloquear\{[^}]*background:transparent/.test(css), 'o Bloquear quieto não tem fundo até o hover');
-ok(/@media \(max-width:940px\)\{[^}]*\.topo-painel\{flex-direction:column/.test(css.replace(/\s+/g, ' ')) || css.includes('@media (max-width:940px)'), 'abaixo de 940px o cabeçalho empilha');
-ok(css.includes('@media (max-width:720px)') && css.includes('.topo-acoes #btn-novo-site{flex:1 1 100%}'), 'a 720px, "+ Novo site" ganha a largura cheia');
+ok(/btn-bloquear"[^>]*aria-label="Bloquear"/.test(html), 'Bloquear tem rótulo acessível');
+ok(/\.barra-painel\{[^}]*align-items:center/.test(css), 'a barra alinha marca e ações ao centro');
+ok(!/\.barra-painel\{[^}]*flex-wrap:wrap/.test(css), 'a barra não quebra para uma segunda fileira');
+ok(/\.barra-painel-acoes\{[^}]*display:flex/.test(css), 'o grupo de ações da barra é uma fileira flex');
+ok(!css.includes('.topo-painel'), 'o cabeçalho antigo de duas zonas saiu do CSS');
+ok(css.includes('.btn-novo-site{width:100%'), 'no mobile, "+ Novo site" ganha a largura cheia');
 ok(/editor-sites-v\d+/.test(sw), 'service worker com cache versionado'); // a versão exata é da suíte da rodada atual (v17)
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.');

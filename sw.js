@@ -1,7 +1,7 @@
 /* Service worker do Studio — cacheia a casca do programa para
    abrir instalado (PWA) e funcionar com conexão fraca. Os RASCUNHOS moram
    no localStorage; o service worker só cuida dos arquivos do programa. */
-const CACHE = 'editor-sites-v25';
+const CACHE = 'editor-sites-v26';
 const CASCA = [
   './', './index.html', './manifest.webmanifest', './favicon.svg',
   './css/editor.css',
@@ -11,7 +11,7 @@ const CASCA = [
   './js/estrutura.js', './js/publicar-jonas.js',
   './js/documentos.js', './js/documentos-semente.js', './js/midia.js',
   './js/conversor.js', './js/correcoes.js', './js/semente-raiza-v17.js', './js/semente-raiza-v23.js',
-  './js/redefinir.js'
+  './js/redefinir.js', './js/grupos.js', './js/fluxos.js'
 ];
 
 // Instalação SEM skipWaiting (v17): a versão nova fica ESPERANDO e a

@@ -45,7 +45,7 @@ for (const chave of ['clientes', 'paginas', 'modelos', 'arquivados']) {
   ok(html.includes(`data-bloco-cab="${chave}"`), `bloco "${chave}" tem cabeçalho de acordeão`);
   ok(html.includes(`aria-controls="bloco-corpo-${chave}"`), `bloco "${chave}" liga o cabeçalho ao corpo (ARIA)`);
 }
-ok((html.match(/class="bloco-corpo"[^>]*hidden/g) || []).length === 5, 'os cinco corpos nascem hidden (tudo fechado; o quinto é o Pedidos da v20)');
+ok((html.match(/class="bloco-corpo"[^>]*hidden/g) || []).length === 6, 'os seis corpos nascem hidden (tudo fechado; o sexto é a Lixeira da v26)');
 ok(app.includes('let blocoAbertoPainel = null'), 'o estado do acordeão vive numa variável da sessão');
 ok(!app.includes("localStorage.setItem('editor-sites:blocos"), 'o estado do acordeão NÃO persiste entre aberturas');
 ok(app.includes('function pintarBlocosPainel()'), 'a pintura dos blocos é função própria');
@@ -57,15 +57,22 @@ ok(/Studio v\d+/.test(app), 'o rodapé do Painel traz a versão do Studio');
 // ——— Bloco 1b: contêiner largo ———
 console.log('Bloco 1b — contêiner do Painel (Frente 1, item do print):');
 ok(css.includes('#view-painel{max-width:2560px'), 'o contêiner não é mais a coluna de 1060px');
-ok(css.includes('padding:2.25rem clamp(1rem,2.2vw,2.5rem) 3rem'), 'respiro lateral por clamp (24–40px em telas ≥1440px)');
+ok(css.includes('padding:1.25rem clamp(1rem,2.2vw,2.5rem) 3rem'), 'respiro lateral por clamp (24–40px em telas ≥1440px); o respiro do topo encolheu na v26, com a barra fina');
 ok(css.includes('.sub{color:var(--suave); max-width:520px'), 'a medida de leitura dos textos corridos segue própria (520px)');
-ok(css.includes('.rodape-painel{margin-top:2rem; color:var(--suave); font-size:.85rem; max-width:80ch'), 'o rodapé do Painel também guarda a medida de leitura');
+// (v26: o rodapé técnico do Painel saiu do corpo — o estado do
+// intermediário virou o ponto na barra e o texto mora nas
+// Configurações.)
+ok(!html.includes('id="modo-intermediario"') && app.includes('function textoIntermediario('), 'o rodapé técnico saiu do Painel; o detalhe mora nas Configurações');
 
 // ——— Bloco 2: subgrupos por situação + Beatriz ———
 console.log('Bloco 2 — subgrupos e reconciliação (Frente 2):');
-ok(app.includes("['abertos', 'Abertos — em edição']") && app.includes("['publicados', 'Publicados']") && app.includes("['arquivados', 'Arquivados']"), 'os três subgrupos existem (Abertos · Publicados · Arquivados)');
-ok(app.includes('(publicado ? subgrupos.publicados : subgrupos.abertos).push(card)'), 'publicado tem precedência sobre aberto na classificação');
-ok(app.includes('function pintarSubgruposClientes('), 'a pintura dos subgrupos é função própria');
+// (v26: os subgrupos por situação viraram GRUPOS DE DADOS — os
+// grupos-semente de js/grupos.js — e a situação é a RESERVA:
+// publicado → Publicados, o resto → Em edição. Arquivados virou
+// seção própria do Painel, única para clientes e páginas dele.)
+ok(app.includes("'g-cli-publicados'") && app.includes("'g-cli-edicao'"), 'os grupos-semente de cliente existem (Publicados · Em edição)');
+ok(app.includes("reg.publicado ? 'g-cli-publicados' : 'g-cli-edicao'"), 'publicado tem precedência na reserva (a situação classifica)');
+ok(app.includes('function pintarGruposUniverso('), 'a pintura dos grupos é função própria, compartilhada pelos dois universos');
 ok(app.includes('function enderecoPublicoDoRegistro('), 'o cartão usa o endereço público real (domínio conectado ou urlPublicada)');
 ok(inter.includes('export function reposCandidatos('), 'o intermediário expõe os repos candidatos');
 ok(inter.includes('export async function buscarEstadoPublicadoCandidatos('), 'a busca tenta os candidatos em ordem');

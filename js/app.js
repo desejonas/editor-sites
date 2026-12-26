@@ -15,6 +15,11 @@ import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checkl
 import { explicarErro, ehErroCota, erroDeSessao } from './mensagens.js';
 import { aplicarCorrecoesDeAbertura } from './correcoes.js';
 import { temPublicado, dataPublicacao, origemDaBase, registroRedefinido } from './redefinir.js';
+import {
+  gruposPadrao, normalizarGrupos, grupoPorId, grupoDoSite, arvoreDoUniverso,
+  renomearGrupo, renomearSecao, criarGrupo, excluirGrupo, moverSite
+} from './grupos.js';
+import { FLUXOS, FLUXOS_RETRATO } from './fluxos.js';
 
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -143,6 +148,19 @@ async function reconciliarComIntermediario() {
       const doc = (r && r.documento && typeof r.documento === 'object') ? r.documento : { versao: 1, sites: {} };
       doc.sites = doc.sites || {};
       rascunhosDoc = doc;
+      // Organização (v26): o documento de grupos viaja como
+      // chave-irmã deste documento. A versão mais nova (pelo
+      // carimbo) vence; a local mais nova é anexada e sobe no
+      // próximo envio (enviarRascunhos reenvia o documento
+      // inteiro, sem forma fixa no intermediário v6).
+      if (doc.organizacao) {
+        const remoto = normalizarGrupos(doc.organizacao);
+        if ((remoto.atualizadoEm || '') > (gruposDoc.atualizadoEm || '')) {
+          gruposDoc = remoto;
+          try { localStorage.setItem(CHAVE_GRUPOS, JSON.stringify(gruposDoc)); } catch (e) { /* sem espaço: vale em memória */ }
+        }
+      }
+      if (!doc.organizacao || (gruposDoc.atualizadoEm || '') > (doc.organizacao.atualizadoEm || '')) doc.organizacao = gruposDoc;
       for (const id of carregarIndice() || []) {
         const reg = carregarRegistro(id);
         if (!reg || ehJonas(reg.rascunho)) continue;
@@ -169,6 +187,46 @@ async function reconciliarComIntermediario() {
 // máquina dos rascunhos/publicações, sem infraestrutura nova. Se a
 // implantação do intermediário ainda não conhece os tipos novos, a
 // sincronização falha em silêncio e vale o local.
+// ————— Grupos como dados (v26) —————
+// A organização do Painel (grupos, subgrupos, títulos das seções
+// e a atribuição de cada site a um grupo) é um DOCUMENTO — módulo
+// puro js/grupos.js. Mora neste aparelho (localStorage) e
+// sincroniza entre aparelhos como chave-irmã do documento de
+// rascunhos (ver reconciliarComIntermediario e salvarGrupos): a
+// implantação v6 do intermediário grava o documento inteiro, sem
+// forma fixa, então nenhum canal novo foi preciso. Sem sessão ou
+// sem intermediário, vale o documento local, em silêncio — a
+// mesma degradação do resto do programa.
+const CHAVE_GRUPOS = 'editor-sites:grupos';
+let gruposDoc = (() => {
+  try {
+    const j = JSON.parse(localStorage.getItem(CHAVE_GRUPOS));
+    if (j) return normalizarGrupos(j);
+  } catch (e) { /* primeiro uso ou JSON quebrado: nasce a semente */ }
+  const d = gruposPadrao();
+  try { localStorage.setItem(CHAVE_GRUPOS, JSON.stringify(d)); } catch (e) { /* vale em memória */ }
+  return d;
+})();
+
+function salvarGrupos() {
+  try { localStorage.setItem(CHAVE_GRUPOS, JSON.stringify(gruposDoc)); }
+  catch (e) { toast(explicarErro(e)); }
+  // Anexa ao documento de rascunhos e agenda o envio — o
+  // documento inteiro sobe junto na próxima sincronização.
+  if (rascunhosDoc) { rascunhosDoc.organizacao = gruposDoc; agendarSyncRascunho(); }
+}
+
+// A reserva (fallback) de um site de cliente: a situação decide —
+// publicado mora no grupo-semente Publicados; o resto, em Em
+// edição. A atribuição explícita dele vence a reserva
+// (grupoDoSite, no módulo puro).
+const reservaCliente = reg => (reg && reg.publicado ? 'g-cli-publicados' : 'g-cli-edicao');
+// A reserva de uma página dele: o grupo de origem da migração
+// (grupoDaPagina devolve a chave curta; o id do grupo-semente é
+// 'g-pag-' + chave).
+const reservaPagina = e => 'g-pag-' + grupoDaPagina(e);
+const grupoEfetivoDoSite = (reg, e) => grupoDoSite(gruposDoc, e && e.id, ehJonas(e) ? reservaPagina(e) : reservaCliente(reg));
+
 const CHAVE_AJUSTES_MODELOS = 'editor-sites:ajustes-modelos';
 let ajustesModelos = carregarAjustesModelos();
 let timerSyncModelos = null;
@@ -606,6 +664,84 @@ function arquivarRegistro(id) {
   renderPainel();
   toast('Arquivado: ' + nomeQualquer(reg.rascunho) + ' — está na área Arquivados, com o rascunho intacto.');
 }
+function restaurarRegistro(id) {
+  const reg = carregarRegistro(id); if (!reg) return;
+  reg.arquivado = false; delete reg.arquivadoEm;
+  salvarRegistro(id, reg);
+  renderPainel();
+  toast('Restaurado: ' + nomeQualquer(reg.rascunho) + ' — de volta à lista.');
+}
+
+// ————— Lixeira (v26) —————
+// O passo antes do fim: mover para a lixeira NÃO apaga nada e
+// não tem prazo automático. Da lixeira se restaura (de volta ao
+// lugar de onde o item veio: listas ou Arquivados) ou se exclui
+// permanentemente — e a exclusão permanente só existe AQUI.
+const regLixeira = reg => !!(reg && reg.lixeira);
+function moverParaLixeira(id) {
+  const reg = carregarRegistro(id); if (!reg) return;
+  reg.lixeira = true;
+  reg.lixeiraEm = new Date().toISOString();
+  reg.lixeiraOrigem = regArquivado(reg) ? 'arquivado' : 'ativo';
+  salvarRegistro(id, reg);
+  renderPainel();
+  toast('Na Lixeira: ' + nomeQualquer(reg.rascunho) + ' — de lá você restaura ou exclui de vez. Nada some sozinho.');
+}
+function restaurarDaLixeira(id) {
+  const reg = carregarRegistro(id); if (!reg) return;
+  const origem = reg.lixeiraOrigem;
+  reg.lixeira = false; delete reg.lixeiraEm; delete reg.lixeiraOrigem;
+  if (origem !== 'arquivado') { reg.arquivado = false; delete reg.arquivadoEm; }
+  salvarRegistro(id, reg);
+  renderPainel();
+  toast(origem === 'arquivado'
+    ? 'Restaurado: ' + nomeQualquer(reg.rascunho) + ' — de volta a Arquivados.'
+    : 'Restaurado: ' + nomeQualquer(reg.rascunho) + ' — de volta à lista.');
+}
+// Excluir permanentemente: despacha para a confirmação certa —
+// site de cliente com versão publicada apaga o repositório no
+// GitHub (intermediário); o resto apaga só o registro deste
+// aparelho (o modal diz exatamente isso).
+function abrirExcluirPermanente(id) {
+  const reg = carregarRegistro(id); if (!reg) return;
+  if (!ehJonas(reg.rascunho) && reg.publicado) abrirApagarPublicado(id);
+  else abrirExcluirLocal(id);
+}
+function abrirEsvaziarLixeira() {
+  const itens = [];
+  for (const id of carregarIndice() || []) {
+    const reg = carregarRegistro(id);
+    if (reg && regLixeira(reg)) itens.push({ id, reg });
+  }
+  if (!itens.length) return;
+  const nomes = itens.map(({ reg }) => nomeExibicao(reg.rascunho)).join(', ');
+  const algumPublicado = itens.some(({ reg }) => !ehJonas(reg.rascunho) && reg.publicado);
+  abrirModal('Esvaziar a lixeira?', `
+    <p>Excluir <strong>permanentemente</strong> ${itens.length} ${itens.length === 1 ? 'item' : 'itens'}: ${escHTML(nomes)}.</p>
+    <p class="dica">${algumPublicado
+      ? 'Site de cliente com versão publicada tem o repositório apagado no GitHub — o site sai do ar. Página dele perde só a cópia do Studio (o que está no ar não é tocado).'
+      : 'Some o registro deste aparelho. O que estiver publicado continua no ar — aqui nada foi publicado pelo Studio a partir destes itens.'} Não há desfazer.</p>`,
+    [
+      { rotulo: 'Cancelar' },
+      {
+        rotulo: 'Esvaziar a lixeira', perigo: true, acao: async () => {
+          const falhas = [];
+          for (const { id, reg } of itens) {
+            if (!ehJonas(reg.rascunho) && reg.publicado) {
+              if (!podeApagarRepo()) { falhas.push(nomeExibicao(reg.rascunho)); continue; }
+              try { await apagarRepoSite(reg.rascunho); }
+              catch (e) { falhas.push(nomeExibicao(reg.rascunho)); continue; }
+            }
+            removerRegistroLocal(id);
+          }
+          renderPainel();
+          toast(falhas.length
+            ? `Lixeira esvaziada, menos ${falhas.length} ${falhas.length === 1 ? 'item que ficou' : 'itens que ficaram'}: ${falhas.join(', ')} — a exclusão do repositório não foi confirmada; tente de novo pelo cartão.`
+            : 'Lixeira esvaziada.');
+        }
+      }
+    ]);
+}
 
 function removerRegistroLocal(id) {
   localStorage.removeItem(chaveSite(id));
@@ -670,17 +806,12 @@ function abrirApagarPublicado(id) {
   if (inp && btn) inp.addEventListener('input', () => { btn.disabled = inp.value.trim() !== nome; });
 }
 
-// Grupos das páginas dele no Painel (v17): recolhíveis, com
-// contagem. Psicologia (endereço antigo) e Lente (teste) moram no
-// grupo próprio, fora das páginas principais; o grupo Links fica
-// mesmo com uma página só — pedido expresso do Jonas.
-const GRUPOS_PAINEL = [
-  ['principais', 'Páginas de jonasaraujo.com'],
-  ['fotografia', 'Fotografia'],
-  ['links', 'Links'],
-  ['servico', 'Meu serviço — sites.jonasaraujo.com'],
-  ['antigos', 'Endereço antigo e testes']
-];
+// Grupo de ORIGEM de uma página dele (v17): de onde a migração
+// a trouxe — Psicologia (endereço antigo) e Lente (teste) moram
+// no grupo próprio; Links fica mesmo com uma página só. Na v26
+// isto virou a RESERVA (fallback) da organização: os grupos são
+// dados (js/grupos.js) e a atribuição dele vence a reserva; a
+// reserva aponta para o grupo-semente 'g-pag-' + esta chave.
 function grupoDaPagina(e) {
   if (ehServico(e)) return 'servico';
   const cam = e.pagina.caminho;
@@ -688,31 +819,6 @@ function grupoDaPagina(e) {
   if (e.pagina.familia === 'fotografia') return 'fotografia';
   if (cam === 'links.html') return 'links';
   return 'principais';
-}
-function gruposFechados() {
-  try { return JSON.parse(localStorage.getItem('editor-sites:grupos-fechados')) || []; } catch (e) { return []; }
-}
-function pintarGruposJonas(grupos) {
-  const cont = $('#lista-jonas'); if (!cont) return;
-  const fechados = gruposFechados();
-  for (const [chave, titulo] of GRUPOS_PAINEL) {
-    const itens = grupos[chave];
-    if (!itens || !itens.length) continue;
-    const aberto = !fechados.includes(chave);
-    const sec = document.createElement('section');
-    sec.className = 'grupo-paginas';
-    sec.innerHTML = `<button type="button" class="grupo-cab" aria-expanded="${aberto}"><span>${titulo}</span><span class="grupo-meta">${itens.length} ${itens.length === 1 ? 'página' : 'páginas'} <span class="grupo-seta" aria-hidden="true">${aberto ? '▾' : '▸'}</span></span></button><div class="lista-sites grupo-corpo" ${aberto ? '' : 'hidden'}></div>`;
-    const corpo = sec.querySelector('.grupo-corpo');
-    itens.forEach(c => corpo.appendChild(c));
-    sec.querySelector('.grupo-cab').onclick = () => {
-      const f = gruposFechados();
-      const i = f.indexOf(chave);
-      if (i >= 0) f.splice(i, 1); else f.push(chave);
-      try { localStorage.setItem('editor-sites:grupos-fechados', JSON.stringify(f)); } catch (e) { /* sem persistência, o clique só não fica guardado */ }
-      renderPainel();
-    };
-    cont.appendChild(sec);
-  }
 }
 
 // Seção de Modelos do Painel (v17, Bloco 5): os 8 modelos abertos
@@ -744,26 +850,23 @@ function pintarModelos() {
   const cont = $('#lista-modelos'); if (!cont) return;
   cont.innerHTML = '';
   for (const M of MODELOS) {
-    const card = document.createElement('article');
-    card.className = 'cartao-site';
-    card.innerHTML = `
-      <h3>Modelo ${M.id} · ${escHTML(M.nome)}</h3>
-      <p class="meta">Demonstração com ${escHTML(M.demo)} (persona fictícia)</p>
-      <p class="amostra-cores" aria-hidden="true"><span style="background:${M.papel}"></span><span style="background:${M.tinta}"></span><span style="background:${M.destaque}"></span></p>
-      <div class="acoes">
-        <button class="btn-laranja" data-acao="abrir">Abrir demonstração</button>
-        <button class="btn-neutro" data-acao="ajustes">Ajustes do modelo</button>
-        <button class="btn-neutro" data-acao="restaurar">Restaurar modelo original</button>
-        <a class="btn-neutro link-acao" href="https://sites.jonasaraujo.com/${DEMO_SLUG_MODELO[M.id]}" target="_blank" rel="noopener">Abrir no navegador</a>
-      </div>`;
-    card.querySelector('[data-acao="abrir"]').onclick = () => abrirDemoModelo(M.id, false);
-    card.querySelector('[data-acao="ajustes"]').onclick = () => abrirDemoModelo(M.id, true);
-    // v22: a restauração também mora no cartão (onde ele procura
-    // primeiro), com a mesma confirmação do modal de Ajustes —
-    // aqui só os ajustes do modelo estão em jogo (nenhum site
-    // aberto é tocado). Funções na seção "Restaurar o modelo
-    // original", junto de abrirAjustesModelo.
-    card.querySelector('[data-acao="restaurar"]').onclick = () => confirmarRestaurarModelo(M, 'painel');
+    // Cartão na anatomia v26: a primária abre a demonstração; os
+    // Ajustes e a restauração moram no menu ⋯ (a restauração
+    // segue com a mesma confirmação de sempre, v22).
+    const card = montarCartao({
+      nome: `Modelo ${M.id} · ${M.nome}`,
+      meta: `Demonstração com ${escHTML(M.demo)} (persona fictícia)<br><span class="amostra-cores" aria-hidden="true"><span style="background:${M.papel}"></span><span style="background:${M.tinta}"></span><span style="background:${M.destaque}"></span></span>`,
+      estado: '',
+      primaria: { rotulo: 'Abrir demonstração', acao: () => abrirDemoModelo(M.id, false) },
+      icones: [
+        { rotulo: 'Abrir a demonstração no navegador', svg: ICO.navegador, href: `https://sites.jonasaraujo.com/${DEMO_SLUG_MODELO[M.id]}` }
+      ],
+      menu: [
+        { rotulo: 'Abrir demonstração', acao: () => abrirDemoModelo(M.id, false) },
+        { rotulo: 'Ajustes do modelo', acao: () => abrirDemoModelo(M.id, true) },
+        { rotulo: 'Restaurar modelo original', acao: () => confirmarRestaurarModelo(M, 'painel') }
+      ]
+    });
     cont.appendChild(card);
   }
 }
@@ -776,8 +879,8 @@ function pintarModelos() {
 // estado vive nesta variável, só na memória: NÃO persiste entre
 // aberturas (persistir era o comportamento que ele rejeitou).
 let blocoAbertoPainel = null;
-let contasBlocosPainel = { clientes: 0, pedidos: 0, paginas: 0, modelos: 0, arquivados: 0 };
-const ROTULOS_CONTA_BLOCO = { clientes: 'site(s)', pedidos: 'pedido(s)', paginas: 'página(s)', modelos: 'modelo(s)', arquivados: 'item(ns)' };
+let contasBlocosPainel = { clientes: 0, pedidos: 0, paginas: 0, modelos: 0, arquivados: 0, lixeira: 0 };
+const ROTULOS_CONTA_BLOCO = { clientes: 'site(s)', pedidos: 'pedido(s)', paginas: 'página(s)', modelos: 'modelo(s)', arquivados: 'item(ns)', lixeira: 'item(ns)' };
 function pintarBlocosPainel() {
   document.querySelectorAll('#view-painel [data-bloco]').forEach(sec => {
     const chave = sec.dataset.bloco;
@@ -788,7 +891,11 @@ function pintarBlocosPainel() {
     const n = contasBlocosPainel[chave] || 0;
     if (conta) {
       const rotulo = ROTULOS_CONTA_BLOCO[chave] || 'item(ns)';
-      const singular = rotulo.replace('(s)', '').replace('(ns)', 'm');
+      // Singular = o rótulo sem os marcadores: 'site(s)' → 'site',
+      // 'item(ns)' → 'item'. (A forma antiga trocava '(ns)' por
+      // 'm' e imprimia "1 itemm" — defeito achado pelo cenário da
+      // v26 com a Lixeira de um item só.)
+      const singular = rotulo.replace('(ns)', '').replace('(s)', '');
       conta.textContent = n + ' ' + (n === 1 ? singular : rotulo.replace('(s)', 's').replace('(ns)', 'ns'));
     }
     if (cab) {
@@ -797,10 +904,9 @@ function pintarBlocosPainel() {
       if (seta) seta.textContent = aberto ? '▾' : '▸';
     }
     if (corpo) corpo.hidden = !aberto;
-    // O bloco Arquivados (páginas dele) só existe quando tem item —
-    // os sites de cliente arquivados moram no subgrupo próprio,
-    // dentro de Sites de cliente (Frente 2).
-    if (chave === 'arquivados') sec.hidden = n === 0;
+    // Arquivados e Lixeira só existem quando têm item (v26: as
+    // duas seções são únicas, para clientes e páginas dele).
+    if (chave === 'arquivados' || chave === 'lixeira') sec.hidden = n === 0;
   });
 }
 document.addEventListener('click', e => {
@@ -810,48 +916,17 @@ document.addEventListener('click', e => {
   blocoAbertoPainel = blocoAbertoPainel === chave ? null : chave;
   pintarBlocosPainel();
 });
+// Menus ⋯ das seções (v26): organizar a seção (renomear).
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-secao-menu]');
+  if (!btn) return;
+  menuDaSecao(btn, btn.getAttribute('data-secao-menu'));
+});
 
-// Subgrupos por situação dentro de Sites de cliente (v18, Frente
-// 2): Abertos (em edição, não publicados) · Publicados ·
-// Arquivados — recolhíveis com contagem, no mesmo padrão visual
-// dos grupos de páginas. Publicado tem precedência sobre aberto;
-// arquivado é o estado próprio do registro. O estado fechado dos
-// subgrupos persiste por aparelho (como o dos grupos de páginas);
-// quem nasce fechado por regra são os BLOCOS do Painel.
-const SUBGRUPOS_CLIENTES = [
-  ['abertos', 'Abertos — em edição'],
-  ['publicados', 'Publicados'],
-  ['arquivados', 'Arquivados']
-];
-function subgruposFechados() {
-  try { return JSON.parse(localStorage.getItem('editor-sites:subgrupos-fechados')) || []; } catch (e) { return []; }
-}
-function pintarSubgruposClientes(subgrupos) {
-  const cont = $('#lista-sites'); if (!cont) return;
-  cont.innerHTML = '';
-  const fechados = subgruposFechados();
-  for (const [chave, titulo] of SUBGRUPOS_CLIENTES) {
-    const itens = subgrupos[chave];
-    if (!itens || !itens.length) continue;
-    const aberto = !fechados.includes(chave);
-    const sec = document.createElement('section');
-    sec.className = 'grupo-paginas subgrupo-clientes';
-    sec.innerHTML = `<button type="button" class="grupo-cab" aria-expanded="${aberto}"><span>${titulo}</span><span class="grupo-meta">${itens.length} ${itens.length === 1 ? 'site' : 'sites'} <span class="grupo-seta" aria-hidden="true">${aberto ? '▾' : '▸'}</span></span></button><div class="lista-sites grupo-corpo" ${aberto ? '' : 'hidden'}></div>`;
-    const corpo = sec.querySelector('.grupo-corpo');
-    itens.forEach(c => corpo.appendChild(c));
-    sec.querySelector('.grupo-cab').onclick = () => {
-      const f = subgruposFechados();
-      const i = f.indexOf(chave);
-      if (i >= 0) f.splice(i, 1); else f.push(chave);
-      try { localStorage.setItem('editor-sites:subgrupos-fechados', JSON.stringify(f)); } catch (e) { /* sem persistência, o clique só não fica guardado */ }
-      renderPainel();
-    };
-    cont.appendChild(sec);
-  }
-  if (!cont.children.length) {
-    cont.innerHTML = '<p class="sub">Nenhum site de cliente ainda. Use “+ Novo site” para criar o primeiro rascunho.</p>';
-  }
-}
+// (v26: os subgrupos por situação de Sites de cliente viraram
+// GRUPOS DE DADOS — os grupos-semente Publicados/Em edição de
+// js/grupos.js, com a situação como reserva. A pintura é a de
+// pintarGruposUniverso, compartilhada com Minhas páginas.)
 
 // ————————————————— Pedidos (v20): a fábrica briefing → rascunho —————————————————
 // O pedido chega sozinho (o script do briefing encaminha ao
@@ -882,31 +957,54 @@ function pintarPedidos() {
   }
   for (const p of lista) {
     const r = p.respostas || {};
-    const card = document.createElement('article');
-    card.className = 'cartao-site';
-    card.innerHTML = `
-      <h3>${escHTML(nomeDoPedido(p))}</h3>
-      <p class="meta">${escHTML(r.modelo || 'Modelo a definir')} · ${escHTML(r.pacote || '')}<br>recebido ${p.recebidoEm ? new Date(p.recebidoEm).toLocaleString('pt-BR') : ''}</p>
-      <div class="selos">
-        <span class="selo ${p.situacao === 'novo' ? 'alerta' : 'ok'}">${SITUACOES_PEDIDO[p.situacao] || p.situacao}</span>
-        ${p.escolhas ? '<span class="selo">Escolhas do visual no pedido</span>' : '<span class="selo">Sem escolhas do visual (envio anterior)</span>'}
-      </div>
-      <div class="acoes">
-        <button class="btn-laranja" data-acao="abrir">Abrir pedido</button>
-        ${p.situacao === 'aprovado' && p.siteId && carregarRegistro(p.siteId) ? '<button class="btn-neutro" data-acao="site">Abrir o site</button>' : ''}
-        ${p.situacao !== 'arquivado'
-          ? '<button class="btn-neutro" data-acao="arquivar">Arquivar</button>'
-          : '<button class="btn-neutro" data-acao="restaurar">Restaurar</button>'}
-      </div>`;
-    card.querySelector('[data-acao="abrir"]').onclick = () => abrirPedido(p.id);
-    const btnSite = card.querySelector('[data-acao="site"]');
-    if (btnSite) btnSite.onclick = () => abrirEditor(p.siteId);
-    const btnArq = card.querySelector('[data-acao="arquivar"]');
-    if (btnArq) btnArq.onclick = () => { p.situacao = 'arquivado'; agendarSyncPedidos(); renderPainel(); toast('Pedido arquivado: ' + nomeDoPedido(p) + '.'); };
-    const btnRes = card.querySelector('[data-acao="restaurar"]');
-    if (btnRes) btnRes.onclick = () => { p.situacao = p.siteId ? 'aprovado' : 'novo'; agendarSyncPedidos(); renderPainel(); };
+    const arquivarPedido = () => { p.situacao = 'arquivado'; agendarSyncPedidos(); renderPainel(); toast('Pedido arquivado: ' + nomeDoPedido(p) + '.'); };
+    const restaurarPedido = () => { p.situacao = p.siteId ? 'aprovado' : 'novo'; agendarSyncPedidos(); renderPainel(); };
+    const card = montarCartao({
+      nome: nomeDoPedido(p),
+      meta: `${escHTML(r.modelo || 'Modelo a definir')} · ${escHTML(r.pacote || '')}<br>recebido ${p.recebidoEm ? new Date(p.recebidoEm).toLocaleString('pt-BR') : ''}`,
+      estado: [
+        seg(p.situacao === 'novo' ? 'alerta' : 'ok', SITUACOES_PEDIDO[p.situacao] || p.situacao),
+        seg('neutro', p.escolhas ? 'com as escolhas do visual' : 'sem escolhas do visual (envio anterior)')
+      ].join('<span class="el-sep" aria-hidden="true">·</span>'),
+      primaria: { rotulo: 'Abrir pedido', acao: () => abrirPedido(p.id) },
+      icones: [
+        ...(p.situacao !== 'arquivado'
+          ? [{ rotulo: 'Arquivar pedido', svg: ICO.arquivar, acao: arquivarPedido }]
+          : [{ rotulo: 'Restaurar pedido', svg: ICO.restaurar, acao: restaurarPedido }])
+      ],
+      menu: [
+        { rotulo: 'Abrir pedido', acao: () => abrirPedido(p.id) },
+        ...(p.situacao === 'aprovado' && p.siteId && carregarRegistro(p.siteId)
+          ? [{ rotulo: 'Abrir o site criado', acao: () => abrirEditor(p.siteId) }] : []),
+        ...(p.situacao === 'novo'
+          ? [{
+            rotulo: 'Mover para Sites de clientes — criar o site', acao: () => {
+              criarSiteDoPedido(p);
+              renderPainel();
+              toast('Site criado do pedido de ' + nomeDoPedido(p) + ' — está em Sites de cliente, pronto para revisar.');
+            }
+          }] : []),
+        ...(p.situacao !== 'arquivado'
+          ? [{ rotulo: 'Arquivar pedido', acao: arquivarPedido }]
+          : [{ rotulo: 'Restaurar pedido', acao: restaurarPedido }])
+      ]
+    });
     cont.appendChild(card);
   }
+}
+
+// Criar o site de um pedido (v26: extraído do botão do modal —
+// o menu ⋯ do cartão de pedido chama a MESMA função: "mover para
+// Sites de clientes" é aprovar o pedido virando site). A
+// conversão pode ser reaproveitada (a do modal, já calculada
+// para a prévia) ou nascer aqui.
+function criarSiteDoPedido(p, convPrevia) {
+  const r = p.respostas || {};
+  const conv = convPrevia || estadoDoPedido(p, modeloEfetivo(idModeloDoFormulario(r.modelo) || 3));
+  salvarRegistro(conv.estado.id, { rascunho: conv.estado, publicado: null, historico: [], histIdx: -1 });
+  p.situacao = 'aprovado'; p.siteId = conv.estado.id;
+  agendarSyncPedidos();
+  return conv;
 }
 
 function abrirPedido(id) {
@@ -942,10 +1040,8 @@ function abrirPedido(id) {
       ...(p.situacao === 'arquivado' ? [{ rotulo: 'Restaurar pedido', acao: () => { p.situacao = p.siteId ? 'aprovado' : 'novo'; agendarSyncPedidos(); renderPainel(); } }] : []),
       ...(p.situacao === 'novo' ? [{
         rotulo: 'Criar o site deste pedido', primario: true, acao: () => {
-          salvarRegistro(conv.estado.id, { rascunho: conv.estado, publicado: null, historico: [], histIdx: -1 });
-          p.situacao = 'aprovado'; p.siteId = conv.estado.id;
-          agendarSyncPedidos();
-          renderPainel(); abrirEditor(conv.estado.id);
+          const criado = criarSiteDoPedido(p, conv);
+          renderPainel(); abrirEditor(criado.estado.id);
           toast('Site criado do pedido de ' + nomeDoPedido(p) + ' — rascunho pronto para revisar.');
         }
       }] : []),
@@ -976,151 +1072,473 @@ function naturezaDoEstado(e) {
   return `Modelo ${M.id} — ${M.nome}`;
 }
 
+// O rascunho difere da última publicação? (a comparação que os
+// cartões faziam solta, agora num lugar só — v26.)
+const estadoAlterado = reg => !!reg.publicado && JSON.stringify(reg.rascunho) !== JSON.stringify(reg.publicado);
+
+// ————— Menu ancorado (v26) —————
+// Um menu flutuante só por vez, aberto pelo botão ⋯ de um cartão
+// ou de um cabeçalho: fecha ao clicar fora, no Esc ou ao escolher
+// um item. É a via completa das ações de um cartão — a fileira de
+// ícones do cartão é o atalho das frequentes (o mesmo desenho da
+// barra flutuante da v25: atalho visível + lista completa).
+let menuFlutuanteAberto = null;
+function fecharMenuFlutuante() {
+  if (!menuFlutuanteAberto) return;
+  menuFlutuanteAberto.el.remove();
+  if (menuFlutuanteAberto.botao) menuFlutuanteAberto.botao.setAttribute('aria-expanded', 'false');
+  menuFlutuanteAberto = null;
+  document.removeEventListener('pointerdown', menuFora, true);
+  document.removeEventListener('keydown', menuEsc, true);
+}
+function menuFora(ev) {
+  if (menuFlutuanteAberto && !menuFlutuanteAberto.el.contains(ev.target) && ev.target !== menuFlutuanteAberto.botao && !menuFlutuanteAberto.botao.contains(ev.target)) fecharMenuFlutuante();
+}
+function menuEsc(ev) { if (ev.key === 'Escape') fecharMenuFlutuante(); }
+function abrirMenuAncora(botao, itens) {
+  if (menuFlutuanteAberto && menuFlutuanteAberto.botao === botao) { fecharMenuFlutuante(); return; }
+  fecharMenuFlutuante();
+  const el = document.createElement('div');
+  el.className = 'menu-flutuante';
+  el.setAttribute('role', 'menu');
+  for (const item of itens) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'menu-flutuante-item' + (item.perigo ? ' perigo' : '');
+    b.textContent = item.rotulo;
+    b.addEventListener('click', () => { fecharMenuFlutuante(); item.acao(); });
+    el.appendChild(b);
+  }
+  document.body.appendChild(el);
+  const r = botao.getBoundingClientRect();
+  const largura = Math.min(260, window.innerWidth - 16);
+  el.style.width = largura + 'px';
+  el.style.left = Math.max(8, Math.min(r.right - largura, window.innerWidth - largura - 8)) + 'px';
+  const altura = el.offsetHeight;
+  el.style.top = (r.bottom + altura + 10 <= window.innerHeight ? r.bottom + 6 : Math.max(8, r.top - altura - 6)) + 'px';
+  botao.setAttribute('aria-expanded', 'true');
+  menuFlutuanteAberto = { el, botao };
+  document.addEventListener('pointerdown', menuFora, true);
+  document.addEventListener('keydown', menuEsc, true);
+}
+
+// ————— Cartões do Painel (v26) —————
+// Anatomia nova, enxuta (print dele): nome + ⋯, meta curta, UMA
+// linha de estado (as pílulas de antes, condensadas — texto, não
+// só cor) e a fileira de ações: a primária em botão e as
+// frequentes em ícone de 44px com rótulo acessível. Os textos
+// explicativos (arquivar × apagar) NÃO moram mais no cartão —
+// vivem nas confirmações. O contrato com a suíte de QA se
+// mantém: article.cartao-site, h3 com o nome e a primária com
+// data-acao="abrir".
+const ICO = {
+  navegador: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4L11 13"/><path d="M19 14v5a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 19V7a1.5 1.5 0 0 1 1.5-1.5H10"/></svg>',
+  exportar: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M4.5 20h15"/></svg>',
+  arquivar: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1"/><path d="M5.5 9v9A1.5 1.5 0 0 0 7 19.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13.5h4"/></svg>',
+  lixeira: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h15"/><path d="M9.5 6V5A1.5 1.5 0 0 1 11 3.5h2A1.5 1.5 0 0 1 14.5 5v1"/><path d="M6.5 6.5l1 12A1.5 1.5 0 0 0 9 19.7h6a1.5 1.5 0 0 0 1.5-1.2l1-12"/><path d="M10 10.5v6M14 10.5v6"/></svg>',
+  restaurar: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8.5 8.5 0 1 1 3.6 15"/><path d="M4 4.5v5h5"/></svg>'
+};
+function montarCartao({ nome, meta, estado, primaria, icones = [], menu = [] }) {
+  const art = document.createElement('article');
+  art.className = 'cartao-site';
+  const iconesHTML = icones.map((ic, i) => ic.href
+    ? `<a class="btn-icone-acao${ic.perigo ? ' perigo' : ''}" href="${escHTML(ic.href)}" target="_blank" rel="noopener" data-icone="${i}" aria-label="${escHTML(ic.rotulo)}" title="${escHTML(ic.rotulo)}">${ic.svg}</a>`
+    : `<button type="button" class="btn-icone-acao${ic.perigo ? ' perigo' : ''}" data-icone="${i}" aria-label="${escHTML(ic.rotulo)}" title="${escHTML(ic.rotulo)}">${ic.svg}</button>`).join('');
+  art.innerHTML = `
+    <div class="cartao-topo">
+      <h3>${escHTML(nome)}</h3>
+      ${menu.length ? `<button type="button" class="btn-icone cartao-menu-btn" aria-label="Ações de ${escHTML(nome)}" aria-haspopup="true" aria-expanded="false" title="Ações">⋯</button>` : ''}
+    </div>
+    ${meta ? `<p class="meta">${meta}</p>` : ''}
+    ${estado ? `<p class="estado-linha">${estado}</p>` : ''}
+    <div class="acoes-icones">
+      <button type="button" class="btn-laranja" data-acao="abrir">${escHTML(primaria.rotulo)}</button>
+      ${iconesHTML}
+    </div>`;
+  art.querySelector('[data-acao="abrir"]').addEventListener('click', primaria.acao);
+  icones.forEach((ic, i) => {
+    if (ic.href) return;
+    art.querySelector(`[data-icone="${i}"]`).addEventListener('click', ic.acao);
+  });
+  if (menu.length) {
+    art.querySelector('.cartao-menu-btn').addEventListener('click', ev => {
+      abrirMenuAncora(ev.currentTarget, menu);
+    });
+  }
+  return art;
+}
+const seg = (classe, texto) => `<span class="el-item ${classe}">● ${escHTML(texto)}</span>`;
+function estadoLinhaCliente(reg, e) {
+  const segs = [];
+  const alterado = reg.publicado && estadoAlterado(reg);
+  if (reg.publicado) {
+    segs.push(seg('ok', 'Publicado'));
+    if (alterado) segs.push(seg('alerta', 'rascunho com alterações'));
+  } else segs.push(seg('neutro', 'Não publicado'));
+  const sit = (e.aprovacao && e.aprovacao.status) || 'aguardando';
+  if (sit !== 'aprovado') segs.push(seg('alerta', 'aprovação ' + ({ aguardando: 'aguardando', alteracoes: 'pediu alterações' }[sit] || sit)));
+  const saude = e.saude || {};
+  segs.push(seg(saude.dominioConectado ? 'ok' : 'alerta', saude.dominioConectado ? ('Saúde: domínio ok' + (saude.https ? ' · HTTPS' : '')) : 'Saúde: domínio pendente'));
+  return segs.join('<span class="el-sep" aria-hidden="true">·</span>');
+}
+function estadoLinhaJonas(reg, e) {
+  const segs = [];
+  if (reg.publicado) segs.push(seg('ok', 'Publicada pelo Studio'));
+  else if (e.origem && e.origem.tipo === 'migrada') segs.push(seg('neutro', 'No ar — cópia editável'));
+  else segs.push(seg('neutro', 'Rascunho — não publicada'));
+  if (reg.publicado && estadoAlterado(reg)) segs.push(seg('alerta', 'alterações não publicadas'));
+  if (!reg.publicado && e.origem && e.origem.tipo === 'migrada') segs.push(seg('neutro', 'nada republicado pelo Studio'));
+  return segs.join('<span class="el-sep" aria-hidden="true">·</span>');
+}
+
+// ————— Mover para… (v26) —————
+// A lista de destinos do universo do site, com o grupo atual
+// marcado; escolher grava a atribuição no documento de grupos
+// (sincroniza entre aparelhos). "Voltar ao grupo da situação"
+// remove a atribuição e devolve o site à reserva.
+function abrirMoverPara(id, universo) {
+  const reg = carregarRegistro(id); if (!reg) return;
+  const e = reg.rascunho;
+  const atual = grupoEfetivoDoSite(reg, e);
+  const arvore = arvoreDoUniverso(gruposDoc, universo);
+  const linhas = arvore.map(({ grupo, nivel }) => `
+    <button type="button" class="mover-linha" data-mover-grupo="${escHTML(grupo.id)}" style="padding-left:${0.9 + nivel * 1.1}rem">
+      <span>${escHTML(grupo.nome)}</span>${grupo.id === atual ? '<span class="mover-atual">grupo atual</span>' : ''}
+    </button>`).join('');
+  abrirModal(`Mover “${nomeExibicao(e)}” para…`, `
+    <div class="mover-lista">${linhas || '<p class="dica">Nenhum grupo neste universo ainda — crie um pelo botão “+ Novo grupo”, no fim da lista da seção.</p>'}</div>
+    <div class="modal-acoes" style="margin-top:1rem">
+      <button type="button" class="btn-neutro" id="mover-reserva">Voltar ao grupo da situação</button>
+    </div>`,
+    [{ rotulo: 'Cancelar' }]);
+  document.querySelectorAll('[data-mover-grupo]').forEach(b => b.addEventListener('click', () => {
+    gruposDoc = moverSite(gruposDoc, id, b.dataset.moverGrupo);
+    salvarGrupos();
+    fecharModal();
+    renderPainel();
+    const g = grupoPorId(gruposDoc, b.dataset.moverGrupo);
+    toast(`Movido para ${g ? g.nome : 'o grupo'} — a organização sincroniza entre os seus aparelhos.`);
+  }));
+  const res = document.getElementById('mover-reserva');
+  if (res) res.addEventListener('click', () => {
+    gruposDoc = moverSite(gruposDoc, id, null);
+    salvarGrupos();
+    fecharModal();
+    renderPainel();
+    toast('De volta ao grupo da situação do site.');
+  });
+}
+
+// ————— Organizar seções e grupos (v26) —————
+const novoIdGrupo = () => 'g-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+function modalNomeGrupo(titulo, valorAtual, rotuloBotao, aoSalvar) {
+  abrirModal(titulo, `
+    <div class="campo"><label for="grupo-nome">Nome</label>
+    <input type="text" id="grupo-nome" value="${escHTML(valorAtual || '')}" autocomplete="off"></div>`,
+    [
+      { rotulo: 'Cancelar' },
+      {
+        // manterAberto + fechar manual: nome vazio segura o modal
+        // aberto com o aviso (o fechar automático do abrirModal
+        // fecharia antes da correção).
+        rotulo: rotuloBotao, manterAberto: true, acao: () => {
+          const nome = document.getElementById('grupo-nome').value.trim();
+          if (!nome) { toast('Dê um nome ao grupo.'); return; }
+          fecharModal();
+          aoSalvar(nome);
+        }
+      }
+    ]);
+  const inp = document.getElementById('grupo-nome');
+  if (inp) { inp.focus(); inp.select(); }
+}
+function abrirRenomearSecao(chave) {
+  modalNomeGrupo('Renomear a seção', gruposDoc.secoes[chave], 'Renomear', nome => {
+    gruposDoc = renomearSecao(gruposDoc, chave, nome);
+    salvarGrupos();
+    renderPainel();
+    toast('Seção renomeada.');
+  });
+}
+function abrirNovoGrupo(universo, pai) {
+  modalNomeGrupo(pai ? 'Novo subgrupo' : 'Novo grupo', '', 'Criar', nome => {
+    gruposDoc = criarGrupo(gruposDoc, { id: novoIdGrupo(), universo, nome, pai: pai || null });
+    salvarGrupos();
+    renderPainel();
+    toast(pai ? 'Subgrupo criado — mova sites para ele pelo menu ⋯ dos cartões.' : 'Grupo criado — mova sites para ele pelo menu ⋯ dos cartões.');
+  });
+}
+function abrirRenomearGrupo(id) {
+  const g = grupoPorId(gruposDoc, id); if (!g) return;
+  modalNomeGrupo('Renomear o grupo', g.nome, 'Renomear', nome => {
+    gruposDoc = renomearGrupo(gruposDoc, id, nome);
+    salvarGrupos();
+    renderPainel();
+    toast('Grupo renomeado.');
+  });
+}
+function abrirExcluirGrupo(id) {
+  const g = grupoPorId(gruposDoc, id); if (!g) return;
+  abrirModal(`Excluir o grupo “${g.nome}”?`, `
+    <p>Nenhum site é apagado: os sites deste grupo voltam ao grupo da situação deles${g.pai ? '' : ' e os subgrupos sobem para a lista principal'}.</p>`,
+    [
+      { rotulo: 'Cancelar' },
+      {
+        rotulo: 'Excluir o grupo', perigo: true, acao: () => {
+          gruposDoc = excluirGrupo(gruposDoc, id);
+          salvarGrupos();
+          renderPainel();
+          toast('Grupo excluído — os sites voltaram ao grupo da situação.');
+        }
+      }
+    ]);
+}
+function menuDaSecao(botao, chave) {
+  abrirMenuAncora(botao, [
+    { rotulo: 'Renomear a seção…', acao: () => abrirRenomearSecao(chave) }
+  ]);
+}
+function menuDoGrupo(botao, grupo) {
+  abrirMenuAncora(botao, [
+    { rotulo: 'Renomear o grupo…', acao: () => abrirRenomearGrupo(grupo.id) },
+    { rotulo: 'Novo subgrupo…', acao: () => abrirNovoGrupo(grupo.universo, grupo.id) },
+    { rotulo: 'Excluir o grupo…', perigo: true, acao: () => abrirExcluirGrupo(grupo.id) }
+  ]);
+}
+
+// Pinta os grupos de um universo (clientes/páginas) como
+// subseções recolhíveis, na ordem da árvore, com os cartões de
+// cada grupo; no fim, o balde "Sem grupo" (se houver) e o botão
+// "+ Novo grupo". ACRESCENTA ao contêiner — quem chama limpa
+// antes e compõe o resto (globais, nova página).
+function gruposFechadosIds() {
+  try { return new Set(JSON.parse(localStorage.getItem('editor-sites:grupos-fechados') || '[]')); }
+  catch (e) { return new Set(); }
+}
+function pintarGruposUniverso(universo, cont, porGrupo) {
+  const fechados = gruposFechadosIds();
+  const arvore = arvoreDoUniverso(gruposDoc, universo);
+  for (const { grupo, nivel } of arvore) {
+    const itens = porGrupo.get(grupo.id) || [];
+    const sec = document.createElement('section');
+    sec.className = 'grupo-paginas';
+    const fechado = fechados.has(grupo.id);
+    sec.innerHTML = `
+      <div class="grupo-cab-linha" style="margin-left:${nivel * 1.25}rem">
+        <h3 class="grupo-titulo"><button type="button" class="grupo-cab" data-grupo-id="${escHTML(grupo.id)}" aria-expanded="${fechado ? 'false' : 'true'}"><span>${escHTML(grupo.nome)}</span><span class="grupo-meta">${itens.length} ${itens.length === 1 ? 'site' : 'sites'} <span class="grupo-seta" aria-hidden="true">${fechado ? '▸' : '▾'}</span></span></button></h3>
+        <button type="button" class="btn-icone grupo-menu-btn" aria-label="Organizar o grupo ${escHTML(grupo.nome)}" aria-haspopup="true" title="Organizar o grupo">⋯</button>
+      </div>
+      <div class="grupo-corpo"${fechado ? ' hidden' : ''}>
+        ${itens.length ? '<div class="lista-sites"></div>' : '<p class="sub grupo-vazio">Nenhum site aqui — mova sites para este grupo pelo menu ⋯ dos cartões.</p>'}
+      </div>`;
+    const grade = sec.querySelector('.lista-sites');
+    if (grade) for (const cartao of itens) grade.appendChild(cartao);
+    sec.querySelector('.grupo-cab').addEventListener('click', ev => {
+      const corpo = sec.querySelector('.grupo-corpo');
+      const abre = corpo.hidden;
+      corpo.hidden = !abre;
+      ev.currentTarget.setAttribute('aria-expanded', String(abre));
+      ev.currentTarget.querySelector('.grupo-seta').textContent = abre ? '▾' : '▸';
+      const f = gruposFechadosIds();
+      if (abre) f.delete(grupo.id); else f.add(grupo.id);
+      try { localStorage.setItem('editor-sites:grupos-fechados', JSON.stringify([...f])); } catch (e) { /* vale na sessão */ }
+    });
+    sec.querySelector('.grupo-menu-btn').addEventListener('click', ev => menuDoGrupo(ev.currentTarget, grupo));
+    cont.appendChild(sec);
+  }
+  const sem = porGrupo.get(null) || [];
+  if (sem.length) {
+    const sec = document.createElement('section');
+    sec.className = 'grupo-paginas';
+    sec.innerHTML = `
+      <div class="grupo-cab-linha">
+        <h3 class="grupo-titulo"><span class="grupo-cab-simples">Sem grupo <span class="grupo-meta">${sem.length} ${sem.length === 1 ? 'site' : 'sites'}</span></span></h3>
+      </div>
+      <div class="grupo-corpo"><div class="lista-sites"></div></div>`;
+    const grade = sec.querySelector('.lista-sites');
+    for (const cartao of sem) grade.appendChild(cartao);
+    cont.appendChild(sec);
+  }
+  const novo = document.createElement('button');
+  novo.type = 'button';
+  novo.className = 'btn-neutro novo-grupo-btn';
+  novo.textContent = '+ Novo grupo';
+  novo.addEventListener('click', () => abrirNovoGrupo(universo, null));
+  cont.appendChild(novo);
+}
+
 function renderPainel() {
-  $('#view-editor').hidden = true; $('#view-painel').hidden = false;
+  $('#view-editor').hidden = true; $('#view-painel').hidden = false; const fv = $('#view-fluxos'); if (fv) fv.hidden = true;
   const idx = carregarIndice() || [];
   const lista = $('#lista-sites'); lista.innerHTML = '';
   const listaJ0 = $('#lista-jonas'); if (listaJ0) listaJ0.innerHTML = '';
   const listaArq = $('#lista-arquivados'); if (listaArq) listaArq.innerHTML = '';
-  const gruposJonas = { principais: [], fotografia: [], links: [], servico: [], antigos: [] };
-  // Subgrupos por situação (v18, Frente 2) e contagens dos blocos
-  // (v18, Frente 1): arquivados de CLIENTE vão para o subgrupo
-  // Arquivados dentro de Sites de cliente; os das páginas dele vão
-  // para o bloco Arquivados do Painel.
-  const subgrupos = { abertos: [], publicados: [], arquivados: [] };
-  let arquivadosJonas = 0;
+  const listaLix = $('#lista-lixeira'); if (listaLix) listaLix.innerHTML = '';
+  // Organização (v26): os cartões ativos vão para o mapa
+  // grupo → cartões do universo deles (clientes/páginas), e a
+  // pintura dos grupos lê a árvore de dados (pintarGruposUniverso).
+  // Arquivados é UMA seção para os dois universos; a Lixeira idem.
+  const porGrupoClientes = new Map();
+  const porGrupoPaginas = new Map();
+  const empurrar = (mapa, grupoId, cartao) => {
+    if (!mapa.has(grupoId)) mapa.set(grupoId, []);
+    mapa.get(grupoId).push(cartao);
+  };
+  const cartoesArquivados = [];
+  const cartoesLixeira = [];
   let totalClientes = 0;
   let totalPaginas = 0;
   // Pendências agrupadas por página/site (v16): uma entrada por
-  // item, com as pendências dele juntas. Antes era uma lista plana
-  // e a mesma página se repetia uma vez por pendência na faixa
-  // "Precisa de você" (achado do Jonas em print, 2026-12-25).
+  // item, com as pendências dele juntas. Na v26 cada entrada
+  // carrega o ALVO (site ou pedido): a faixa "Precisa de você"
+  // virou lista de linhas tocáveis que levam até a coisa.
   const pendentes = new Map();
-  const anotarPendencia = (nome, texto) => {
-    if (!pendentes.has(nome)) pendentes.set(nome, []);
-    pendentes.get(nome).push(texto);
+  const anotarPendencia = (nome, texto, alvo) => {
+    if (!pendentes.has(nome)) pendentes.set(nome, { textos: [], alvo: alvo || null });
+    pendentes.get(nome).textos.push(texto);
+    if (alvo && !pendentes.get(nome).alvo) pendentes.get(nome).alvo = alvo;
   };
   idx.forEach(id => {
     const reg = carregarRegistro(id); if (!reg) return;
     const e = reg.rascunho;
+    // Ciclo de vida (v26): lixeira primeiro, depois arquivado,
+    // depois as listas. Arquivados e Lixeira são seções ÚNICAS —
+    // sites de cliente e páginas dele moram juntos nelas.
+    const ehJ = ehJonas(e);
+    const metaBase = ehJ
+      ? `${rotuloFormato(e.pagina.formato)} · ${naturezaDoEstado(e)} · ${ehServico(e) ? 'sites.jonasaraujo.com' : 'jonasaraujo.com'}`
+      : `${naturezaDoEstado(e)}<br>${escHTML(e.ficha.dominio || e.publicacao.endereco || 'sem domínio')} · editado ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}`;
+    const urlNav = ehJ
+      ? (e.pagina.formato === 'livre' && !reg.publicado ? null : e.pagina.url)
+      : enderecoPublicoDoRegistro(reg);
+    if (regLixeira(reg)) {
+      const cardL = montarCartao({
+        nome: nomeQualquer(e),
+        meta: metaBase,
+        estado: [
+          seg('neutro', 'na lixeira desde ' + (reg.lixeiraEm ? new Date(reg.lixeiraEm).toLocaleDateString('pt-BR') : '')),
+          seg('neutro', reg.lixeiraOrigem === 'arquivado' ? 'veio de Arquivados' : 'veio das listas'),
+          reg.publicado ? seg('alerta', 'tem versão publicada') : seg('neutro', 'nunca publicado pelo Studio')
+        ].join('<span class="el-sep" aria-hidden="true">·</span>'),
+        primaria: { rotulo: 'Restaurar', acao: () => restaurarDaLixeira(id) },
+        icones: urlNav ? [{ rotulo: 'Abrir no navegador', svg: ICO.navegador, href: urlNav }] : [],
+        menu: [
+          { rotulo: 'Restaurar', acao: () => restaurarDaLixeira(id) },
+          { rotulo: 'Excluir permanentemente…', perigo: true, acao: () => abrirExcluirPermanente(id) }
+        ]
+      });
+      cardL.classList.add('arquivado');
+      cartoesLixeira.push(cardL);
+      return;
+    }
     if (regArquivado(reg)) {
-      const ehJ = ehJonas(e);
-      const cardA = document.createElement('article');
-      cardA.className = 'cartao-site arquivado';
-      cardA.innerHTML = `
-      <h3>${escHTML(nomeQualquer(e))}</h3>
-      <p class="meta">${ehJ ? rotuloFormato(e.pagina.formato) + ' · ' + naturezaDoEstado(e) + ' · jonasaraujo.com' : 'Site de cliente · ' + naturezaDoEstado(e) + ' · ' + (e.ficha.dominio || e.publicacao.endereco || 'sem domínio')}<br>arquivado em ${reg.arquivadoEm ? new Date(reg.arquivadoEm).toLocaleDateString('pt-BR') : ''}</p>
-      <div class="selos">
-        ${reg.publicado ? '<span class="selo ok">Tem versão publicada</span>' : '<span class="selo">Nunca publicado pelo Studio</span>'}
-      </div>
-      <div class="acoes">
-        <button class="btn-laranja" data-acao="restaurar">Restaurar</button>
-        ${ehJ ? `<a class="btn-neutro link-acao" href="${escHTML(e.pagina.url)}" target="_blank" rel="noopener">Abrir no navegador</a>` : (reg.publicado && enderecoPublicoDoRegistro(reg) ? `<a class="btn-neutro link-acao" href="${escHTML(enderecoPublicoDoRegistro(reg))}" target="_blank" rel="noopener">Abrir no navegador</a>` : '')}
-        ${!ehJ && reg.publicado ? `<button class="btn-neutro perigo" data-acao="apagar-publicado" ${podeApagarRepo() ? '' : 'disabled title="Aguardando a nova versão do intermediário (a que traz o tipo apagar-repo)"'}>Apagar site publicado</button>` : ''}
-        <button class="btn-neutro perigo" data-acao="excluir">Excluir deste aparelho…</button>
-      </div>
-      ${!ehJ && reg.publicado && !podeApagarRepo() ? '<small class="dica">“Apagar site publicado” está desabilitado por enquanto: ele espera a nova versão do intermediário (a que traz o tipo apagar-repo) ser publicada por você. Excluir deste aparelho já funciona — e não afeta o que está no ar.</small>' : ''}`;
-      cardA.querySelector('[data-acao="restaurar"]').onclick = () => {
-        reg.arquivado = false; delete reg.arquivadoEm;
-        salvarRegistro(id, reg); renderPainel();
-        toast('Restaurado: ' + nomeQualquer(e) + ' voltou à lista, com o rascunho intacto.');
-      };
-      const btnApagar = cardA.querySelector('[data-acao="apagar-publicado"]');
-      if (btnApagar && podeApagarRepo()) btnApagar.onclick = () => abrirApagarPublicado(id);
-      cardA.querySelector('[data-acao="excluir"]').onclick = () => abrirExcluirLocal(id);
-      // Rota do arquivado (v18): cliente → subgrupo Arquivados de
-      // Sites de cliente; página dele → bloco Arquivados do Painel.
-      // Restaurar tira reg.arquivado e o próximo render devolve o
-      // item ao subgrupo certo pela situação dele.
-      if (ehJ) { arquivadosJonas++; if (listaArq) listaArq.appendChild(cardA); }
-      else { totalClientes++; subgrupos.arquivados.push(cardA); }
+      const cardA = montarCartao({
+        nome: nomeQualquer(e),
+        meta: metaBase,
+        estado: [
+          seg('neutro', 'arquivado em ' + (reg.arquivadoEm ? new Date(reg.arquivadoEm).toLocaleDateString('pt-BR') : '')),
+          reg.publicado ? seg('ok', 'tem versão publicada') : seg('neutro', 'nunca publicado pelo Studio')
+        ].join('<span class="el-sep" aria-hidden="true">·</span>'),
+        primaria: { rotulo: 'Restaurar', acao: () => restaurarRegistro(id) },
+        icones: [
+          ...(urlNav ? [{ rotulo: 'Abrir no navegador', svg: ICO.navegador, href: urlNav }] : []),
+          { rotulo: 'Mover para a lixeira', svg: ICO.lixeira, perigo: true, acao: () => moverParaLixeira(id) }
+        ],
+        menu: [
+          { rotulo: 'Restaurar', acao: () => restaurarRegistro(id) },
+          { rotulo: 'Mover para a lixeira', perigo: true, acao: () => moverParaLixeira(id) }
+        ]
+      });
+      cardA.classList.add('arquivado');
+      cartoesArquivados.push(cardA);
       return;
     }
     if (ehJonas(e)) {
       // Cartão de página do próprio Jonas (Fase 2) ou do serviço
-      // (Bloco 5): entra no GRUPO dela (v17), não mais numa lista
-      // plana — os grupos são pintados depois do laço.
+      // (Bloco 5): entra no GRUPO dela — na v26 o grupo é dado
+      // (atribuição dele ou a reserva da origem), pintado depois
+      // do laço por pintarGruposUniverso.
       // Pendências de cabeça só onde a cabeça é editável de fato:
       // página preservada e redirecionamento trazem a cabeça do ar
       // como ela é — apontar "falta" nelas é ruído (v17).
       if (e.pagina.formato !== 'preservada' && e.pagina.formato !== 'redirecionamento') {
-        if (!e.cabeca.ogImagem) anotarPendencia(nomePaginaJonas(e), 'falta a imagem de compartilhamento');
-        if (!e.cabeca.descricao) anotarPendencia(nomePaginaJonas(e), 'falta a descrição (meta)');
+        if (!e.cabeca.ogImagem) anotarPendencia(nomePaginaJonas(e), 'falta a imagem de compartilhamento', { tipo: 'site', id });
+        if (!e.cabeca.descricao) anotarPendencia(nomePaginaJonas(e), 'falta a descrição (meta)', { tipo: 'site', id });
       }
       const dominioPagina = ehServico(e) ? 'sites.jonasaraujo.com' : 'jonasaraujo.com';
       const ehLivreJonas = e.pagina.formato === 'livre';
-      const cardJ = document.createElement('article');
-      cardJ.className = 'cartao-site';
-      cardJ.innerHTML = `
-      <h3>${escHTML(nomePaginaJonas(e))}</h3>
-      <p class="meta">${rotuloFormato(e.pagina.formato)} · ${naturezaDoEstado(e)} · ${dominioPagina}/${escHTML(e.pagina.caminho)}<br>${ehLivreJonas ? 'criada no Studio' : 'migrada do site no ar'} · editada ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
-      <div class="selos">
-        ${ehLivreJonas
-          ? (reg.publicado ? '<span class="selo ok">Publicada pelo Studio</span>' : '<span class="selo">Rascunho — ainda não publicada</span>')
-          : `<span class="selo ok">No ar (cópia editável)</span>${reg.publicado ? '' : '<span class="selo">Nada republicado pelo Studio</span>'}`}
-      </div>
-      <div class="acoes">
-        <button class="btn-laranja" data-acao="abrir">Abrir no editor</button>
-        ${ehLivreJonas && !reg.publicado ? '' : `<a class="btn-neutro link-acao" href="${escHTML(e.pagina.url)}" target="_blank" rel="noopener">Abrir no navegador</a>`}
-        <button class="btn-neutro" data-acao="exportar">Exportar estado</button>
-        <button class="btn-neutro" data-acao="arquivar">Arquivar</button>
-        <button class="btn-neutro perigo" data-acao="apagar">Apagar…</button>
-      </div>
-      <small class="dica">Arquivar só tira da lista (reversível, não apaga nada). Apagar… remove a cópia do Studio deste aparelho — o site no ar NÃO é tocado.</small>`;
-      cardJ.querySelector('[data-acao="abrir"]').onclick = () => abrirEditor(id);
-      cardJ.querySelector('[data-acao="exportar"]').onclick = () => baixarJSON(e, 'estado-' + id + '.json');
-      cardJ.querySelector('[data-acao="arquivar"]').onclick = () => arquivarRegistro(id);
-      cardJ.querySelector('[data-acao="apagar"]').onclick = () => abrirExcluirLocal(id);
-      gruposJonas[grupoDaPagina(e)].push(cardJ);
+      const cardJ = montarCartao({
+        nome: nomePaginaJonas(e),
+        meta: `${rotuloFormato(e.pagina.formato)} · ${naturezaDoEstado(e)} · ${dominioPagina}/${escHTML(e.pagina.caminho)}<br>${ehLivreJonas ? 'criada no Studio' : 'migrada do site no ar'} · editada ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}`,
+        estado: estadoLinhaJonas(reg, e),
+        primaria: { rotulo: 'Abrir no editor', acao: () => abrirEditor(id) },
+        icones: [
+          ...(urlNav ? [{ rotulo: 'Abrir no navegador', svg: ICO.navegador, href: urlNav }] : []),
+          { rotulo: 'Exportar estado', svg: ICO.exportar, acao: () => baixarJSON(e, 'estado-' + id + '.json') },
+          { rotulo: 'Arquivar', svg: ICO.arquivar, acao: () => arquivarRegistro(id) },
+          { rotulo: 'Mover para a lixeira', svg: ICO.lixeira, perigo: true, acao: () => moverParaLixeira(id) }
+        ],
+        menu: [
+          { rotulo: 'Abrir no editor', acao: () => abrirEditor(id) },
+          { rotulo: 'Mover para…', acao: () => abrirMoverPara(id, 'paginas') },
+          { rotulo: 'Arquivar', acao: () => arquivarRegistro(id) },
+          { rotulo: 'Mover para a lixeira', perigo: true, acao: () => moverParaLixeira(id) }
+        ]
+      });
+      empurrar(porGrupoPaginas, grupoEfetivoDoSite(reg, e), cardJ);
       totalPaginas++;
       return;
     }
     // Demonstrações de modelo (seção própria abaixo) não são sites
     // de cliente: fora desta lista.
     if (e.demonstracao === 'modelo') return;
-    const M = modeloPorId(e.modelo);
     const publicado = !!reg.publicado;
-    const alterado = publicado && JSON.stringify(reg.rascunho) !== JSON.stringify(reg.publicado);
-    if (e.aprovacao.status === 'aguardando' && publicado) anotarPendencia(nomeExibicao(e), 'aprovação da cliente aguardando');
-    if (e.aprovacao.status === 'alteracoes') anotarPendencia(nomeExibicao(e), 'cliente pediu alterações');
-    if (!e.fotos.og.src) anotarPendencia(nomeExibicao(e), 'falta a imagem de compartilhamento');
-    const card = document.createElement('article');
-    card.className = 'cartao-site';
-    card.innerHTML = `
-      <h3>${nomeExibicao(e)}</h3>
-      <p class="meta">${naturezaDoEstado(e)}<br>${e.ficha.dominio || e.publicacao.endereco || 'sem domínio'} · editado ${new Date(e.atualizadoEm).toLocaleDateString('pt-BR')}</p>
-      <div class="selos">
-        <span class="selo ${publicado ? 'ok' : 'alerta'}">${publicado ? 'Publicado' : 'Não publicado'}</span>
-        ${alterado ? '<span class="selo alerta">Rascunho com alterações</span>' : ''}
-        <span class="selo">Aprovação: ${{ aguardando: 'aguardando', aprovado: 'aprovada', alteracoes: 'pediu alterações' }[e.aprovacao.status]}</span>
-        <span class="selo ${e.saude.https ? 'ok' : ''}">Saúde: ${e.saude.dominioConectado ? 'domínio ok' : 'domínio pendente'}${e.saude.https ? ' · HTTPS' : ''}</span>
-      </div>
-      <div class="acoes">
-        <button class="btn-laranja" data-acao="abrir">Abrir no editor</button>
-        ${enderecoPublicoDoRegistro(reg) ? `<a class="btn-neutro link-acao" href="${escHTML(enderecoPublicoDoRegistro(reg))}" target="_blank" rel="noopener">Abrir no navegador</a>` : ''}
-        <button class="btn-neutro" data-acao="exportar">Exportar estado</button>
-        <button class="btn-neutro" data-acao="arquivar">Arquivar</button>
-        <button class="btn-neutro perigo" data-acao="apagar">Apagar…</button>
-      </div>
-      <small class="dica">Arquivar só tira da lista (reversível, não apaga nada). Apagar… é definitivo${publicado ? ' — apaga o site publicado e esta cópia' : ' — remove esta cópia do aparelho'}.</small>`;
-    card.querySelector('[data-acao="abrir"]').onclick = () => abrirEditor(id);
-    card.querySelector('[data-acao="exportar"]').onclick = () => baixarJSON(e, 'estado-' + id + '.json');
-    card.querySelector('[data-acao="arquivar"]').onclick = () => arquivarRegistro(id);
-    card.querySelector('[data-acao="apagar"]').onclick = () => {
-      if (!publicado) { abrirExcluirLocal(id); return; }
-      if (!podeApagarRepo()) { toast('Apagar o site publicado espera a nova versão do intermediário (a que traz o tipo apagar-repo) ser publicada por você. Arquivar já funciona — e excluir a cópia deste aparelho também, sem tocar no ar.'); return; }
-      abrirApagarPublicado(id);
-    };
-    // Situação manda no subgrupo (v18, Frente 2): publicado tem
-    // precedência sobre aberto.
+    if (e.aprovacao.status === 'aguardando' && publicado) anotarPendencia(nomeExibicao(e), 'aprovação da cliente aguardando', { tipo: 'site', id });
+    if (e.aprovacao.status === 'alteracoes') anotarPendencia(nomeExibicao(e), 'cliente pediu alterações', { tipo: 'site', id });
+    if (!e.fotos.og.src) anotarPendencia(nomeExibicao(e), 'falta a imagem de compartilhamento', { tipo: 'site', id });
+    const card = montarCartao({
+      nome: nomeExibicao(e),
+      meta: metaBase,
+      estado: estadoLinhaCliente(reg, e),
+      primaria: { rotulo: 'Abrir no editor', acao: () => abrirEditor(id) },
+      icones: [
+        ...(urlNav ? [{ rotulo: 'Abrir no navegador', svg: ICO.navegador, href: urlNav }] : []),
+        { rotulo: 'Exportar estado', svg: ICO.exportar, acao: () => baixarJSON(e, 'estado-' + id + '.json') },
+        { rotulo: 'Arquivar', svg: ICO.arquivar, acao: () => arquivarRegistro(id) },
+        { rotulo: 'Mover para a lixeira', svg: ICO.lixeira, perigo: true, acao: () => moverParaLixeira(id) }
+      ],
+      menu: [
+        { rotulo: 'Abrir no editor', acao: () => abrirEditor(id) },
+        { rotulo: 'Mover para…', acao: () => abrirMoverPara(id, 'clientes') },
+        { rotulo: 'Arquivar', acao: () => arquivarRegistro(id) },
+        { rotulo: 'Mover para a lixeira', perigo: true, acao: () => moverParaLixeira(id) }
+      ]
+    });
     totalClientes++;
-    (publicado ? subgrupos.publicados : subgrupos.abertos).push(card);
+    empurrar(porGrupoClientes, grupoEfetivoDoSite(reg, e), card);
   });
   // Pedidos novos também são "precisa de você" (v20): um por
-  // cliente, na mesma faixa agrupada das pendências dos sites.
-  for (const p of pedidosNovos()) anotarPendencia(nomeDoPedido(p), 'novo pedido pelo briefing — aguardando você abrir e aprovar');
-  pintarSubgruposClientes(subgrupos);
-  pintarGruposJonas(gruposJonas);
+  // cliente, na mesma lista agrupada das pendências dos sites —
+  // na v26 a linha leva ao pedido (alvo).
+  for (const p of pedidosNovos()) anotarPendencia(nomeDoPedido(p), 'novo pedido pelo briefing — aguardando você abrir e aprovar', { tipo: 'pedido', id: p.id });
+  pintarGruposUniverso('clientes', lista, porGrupoClientes);
+  // Elementos globais (v26): item FIXO no topo de Minhas páginas —
+  // é conteúdo dos sites dele, não ajuste do programa (decisão
+  // dele, 2026-12-26). O botão mantém o id btn-globais.
+  if (listaJ0) {
+    const globaisItem = document.createElement('div');
+    globaisItem.className = 'globais-item';
+    globaisItem.innerHTML = `
+      <div class="globais-texto"><strong>Elementos globais</strong><small>O menu, o rodapé e as redes que as suas páginas compartilham — valem para todas de uma vez.</small></div>
+      <button type="button" class="btn-neutro" id="btn-globais">Abrir</button>`;
+    globaisItem.querySelector('#btn-globais').addEventListener('click', () => abrirGlobais());
+    listaJ0.appendChild(globaisItem);
+  }
+  pintarGruposUniverso('paginas', listaJ0, porGrupoPaginas);
+  for (const c of cartoesArquivados) if (listaArq) listaArq.appendChild(c);
+  for (const c of cartoesLixeira) if (listaLix) listaLix.appendChild(c);
+  const btnEsvaziar = $('#btn-esvaziar-lixeira');
+  if (btnEsvaziar) { btnEsvaziar.hidden = !cartoesLixeira.length; btnEsvaziar.onclick = () => abrirEsvaziarLixeira(); }
   // Nova página dele do zero (v19): o mesmo "Do zero — estrutura
   // livre" dos sites de cliente, no fluxo das páginas dele.
   if (listaJ0) {
@@ -1149,8 +1567,14 @@ function renderPainel() {
   pintarPedidos();
   sincronizarPedidos();
   sincronizarOpcoesCliente();
-  contasBlocosPainel = { clientes: totalClientes, pedidos: (pedidosDoc.pedidos || []).length, paginas: totalPaginas, modelos: MODELOS.length, arquivados: arquivadosJonas };
+  contasBlocosPainel = { clientes: totalClientes, pedidos: (pedidosDoc.pedidos || []).length, paginas: totalPaginas, modelos: MODELOS.length, arquivados: cartoesArquivados.length, lixeira: cartoesLixeira.length };
   pintarBlocosPainel();
+  // Títulos das seções vindos dos dados (v26): renomear a seção
+  // muda o documento de grupos, não o código.
+  document.querySelectorAll('[data-secao-titulo]').forEach(el => {
+    const chave = el.getAttribute('data-secao-titulo');
+    if (gruposDoc.secoes[chave]) el.textContent = gruposDoc.secoes[chave];
+  });
   // Faixa de sessão (v17): visível quando NÃO há sessão neste
   // aparelho — o rodapé em microcópia não bastava (ele não viu no
   // iPhone). Entrar = limpar a sessão guardada e recarregar: o
@@ -1158,33 +1582,55 @@ function renderPainel() {
   const faixaSessao = $('#faixa-sessao');
   if (faixaSessao) faixaSessao.hidden = !!lerSessao();
   reconciliarComIntermediario();
+  // "Precisa de você" como LISTA (v26): um item por linha, cada
+  // linha um botão que leva até a coisa (o site no editor, o
+  // pedido aberto). A seção SOME quando não há nada pendente.
   const faixa = $('#faixa-precisa');
-  if (pendentes.size) {
+  const listaPrecisa = $('#precisa-lista');
+  if (pendentes.size && listaPrecisa) {
     faixa.hidden = false;
+    listaPrecisa.innerHTML = '';
     // As pendências do mesmo item viram uma frase só — "falta X e
     // Y": quando a frase já abriu com "falta", o segundo cai.
     const frasePendencias = itens => {
       const partes = itens.map((t, i) => (i > 0 && itens[0].startsWith('falta ') && t.startsWith('falta ')) ? t.slice('falta '.length) : t);
       return partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + ' e ' + partes[partes.length - 1];
     };
-    $('#faixa-texto').textContent = [...pendentes.entries()]
-      .map(([nome, itens]) => `${nome} — ${frasePendencias(itens)}`).join(' · ');
-  } else faixa.hidden = true;
+    for (const [nome, entrada] of pendentes.entries()) {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'precisa-item';
+      b.innerHTML = `<span class="precisa-texto"><strong>${escHTML(nome)}</strong> — ${escHTML(frasePendencias(entrada.textos))}</span><span class="precisa-seta" aria-hidden="true">›</span>`;
+      b.addEventListener('click', () => {
+        const alvo = entrada.alvo;
+        if (!alvo) return;
+        if (alvo.tipo === 'pedido') {
+          blocoAbertoPainel = 'pedidos';
+          pintarBlocosPainel();
+          const corpo = document.getElementById('bloco-corpo-pedidos');
+          if (corpo) corpo.scrollIntoView({ block: 'start' });
+          abrirPedido(alvo.id);
+        } else abrirEditor(alvo.id);
+      });
+      li.appendChild(b);
+      listaPrecisa.appendChild(li);
+    }
+  } else { faixa.hidden = true; if (listaPrecisa) listaPrecisa.innerHTML = ''; }
   pintarRodapePainel();
   verificarIntermediario();
 }
 
-// Rodapé do Painel: a versão do programa + o estado da sessão + o
-// indicador de versão do intermediário (Bloco 4) — discreto, sem
-// alarme: "atualizado" / "desatualizado — sincronizações novas em
-// espera" / "não confirmado" (sem sessão, sem rede, ou implantação
-// antiga demais até para o ping existir).
+// Estado do intermediário (v26): o rodapé técnico do Painel
+// virou o PONTO na barra superior — cor + título dizem o estado
+// (atualizado / desatualizado / não confirmado / sem sessão) — e
+// o texto completo mora nas Configurações ("Sobre o Studio"),
+// pintado por textoIntermediario(). A função segue chamando
+// pintarRodapePainel por compatibilidade com os chamadores.
 let infoIntermediario = null;   // null = ainda não verificado
 let pingEmAndamento = false;
-function pintarRodapePainel() {
-  const el = $('#modo-intermediario');
-  if (!el) return;
-  let texto = 'Studio v25 · ' + (lerSessao()
+function textoIntermediario() {
+  let texto = 'Studio v26 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1192,7 +1638,22 @@ function pintarRodapePainel() {
     else if (infoIntermediario.estado === 'desatualizado') texto += ' Intermediário desatualizado — sincronizações novas em espera (elas valem neste aparelho; publicar a nova versão da implantação as ativa).';
     else texto += ' Versão do intermediário não confirmada.';
   }
-  el.textContent = texto;
+  return texto;
+}
+function pintarRodapePainel() {
+  const ponto = $('#ponto-intermediario');
+  if (ponto) {
+    const semSessao = !lerSessao();
+    const estado = semSessao ? 'sem sessão'
+      : !infoIntermediario ? 'não confirmado'
+      : infoIntermediario.estado === 'atualizado' ? 'atualizado'
+      : infoIntermediario.estado === 'desatualizado' ? 'desatualizado' : 'não confirmado';
+    ponto.className = 'ponto-intermediario ' + (estado === 'atualizado' ? 'ok' : estado === 'desatualizado' ? 'alerta' : 'neutro');
+    ponto.title = 'Studio v26 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
+    ponto.setAttribute('aria-label', 'Estado do intermediário: ' + estado);
+  }
+  const cfg = document.getElementById('cfg-intermediario');
+  if (cfg) cfg.textContent = textoIntermediario();
 }
 function verificarIntermediario() {
   if (infoIntermediario || pingEmAndamento || !lerSessao()) return;
@@ -1258,7 +1719,7 @@ function abrirEditor(id) {
   if (ehLivre(reg.rascunho)) { secaoAtual = 'livre:0'; abaAtual = 'conteudo'; }
   else if (ehJonas(reg.rascunho)) { secaoAtual = 'pagina'; abaAtual = 'conteudo'; garantirAssetsVivos(reg.rascunho); }
   mobileConferida = false;
-  $('#view-painel').hidden = true; $('#view-editor').hidden = false;
+  $('#view-painel').hidden = true; $('#view-editor').hidden = false; const fv2 = $('#view-fluxos'); if (fv2) fv2.hidden = true;
   renderTrilho(); renderBarra(); renderPainelLateral(); renderPreview(true);
   atualizarBotoesHistorico();
 }
@@ -3862,14 +4323,15 @@ document.addEventListener('keydown', ev => {
 // pela cor; cada linha é um alvo de ≥44px (role=radio).
 const fontesCurtasDoModelo = m => [m.fonteTitulo, m.fonteTexto]
   .map(f => String(f).split(',')[0].replace(/["']/g, '').trim()).join(' · ');
-function montarSeletorNascimento() {
+function montarSeletorNascimento(inicial = 'modelo') {
+  const selM = inicial === 'modelo', selL = inicial === 'livre';
   return `
   <div class="novo-modos" role="radiogroup" aria-label="Como o site nasce">
-    <button type="button" class="novo-modo sel" data-novo-modo="modelo" role="radio" aria-checked="true">
+    <button type="button" class="novo-modo${selM ? ' sel' : ''}" data-novo-modo="modelo" role="radio" aria-checked="${selM}">
       <strong>Com um modelo</strong>
       <small>O site nasce com a espinha de um dos 8 modelos — conteúdo vazio, pronto para preencher.</small>
     </button>
-    <button type="button" class="novo-modo" data-novo-modo="livre" role="radio" aria-checked="false">
+    <button type="button" class="novo-modo${selL ? ' sel' : ''}" data-novo-modo="livre" role="radio" aria-checked="${selL}">
       <strong>Do zero</strong>
       <small>Estrutura livre, sem modelo: a página nasce com uma seção vazia para compor com blocos.</small>
     </button>
@@ -3915,13 +4377,17 @@ function lerSeletorNascimento() {
   const id = Number(document.querySelector('[data-novo-modelo].sel')?.dataset.novoModelo || 1);
   return { modo: 'modelo', modelo: id };
 }
+// "+ Novo site" INVERTIDO (v26): o fluxo abre já no modo LIVRE —
+// a página livre é o caminho direto; "Com um modelo" é a opção,
+// no mesmo seletor desenhado da v25 (o componente não dependia da
+// ordem dos passos). O rótulo do botão primário acompanha o modo.
 $('#btn-novo-site').addEventListener('click', () => {
   abrirModal('Novo site', `
     <label class="campo"><span>Nome completo da cliente</span><input type="text" id="novo-nome"></label>
     <span class="campo-rotulo" id="novo-rotulo-modo">Como o site nasce</span>
-    ${montarSeletorNascimento()}`,
+    ${montarSeletorNascimento('livre')}`,
     [{ rotulo: 'Cancelar' }, {
-      rotulo: 'Criar rascunho', primario: true, acao: () => {
+      id: 'novo-criar', rotulo: 'Criar página livre', primario: true, acao: () => {
         const escolha = lerSeletorNascimento();
         const e = escolha.modo === 'livre' ? estadoLivreNovo(3) : estadoNovo(escolha.modelo);
         e.ficha.nomeCompleto = $('#novo-nome').value.trim();
@@ -3930,7 +4396,98 @@ $('#btn-novo-site').addEventListener('click', () => {
       }
     }]);
   ligarSeletorNascimento();
+  document.querySelectorAll('[data-novo-modo]').forEach(b => b.addEventListener('click', () => {
+    const btn = document.getElementById('novo-criar');
+    if (btn) btn.textContent = b.dataset.novoModo === 'livre' ? 'Criar página livre' : 'Criar rascunho';
+  }));
 });
+// ————————————————— Fluxos do serviço (v26) —————————————————
+// Cópia de REFERÊNCIA, somente leitura, dos dois fluxos do Dash
+// ("Sites para Psicólogos" e "Studio — Sites para Psicólogos"):
+// o conteúdo é estático (js/fluxos.js, retrato datado do Dash) e
+// funciona offline. Blocos recolhidos, um aberto por vez — o
+// mesmo padrão do Painel. A no máximo 2 toques do Painel: o
+// atalho mora na coluna de atalhos.
+const SELO_CLASSE_FLUXO = { 'AUTOMÁTICO': 'auto', 'TILDA FAZ': 'tilda', 'VOCÊ FAZ': 'voce' };
+const seloFluxo = s => s ? `<span class="selo-fluxo ${SELO_CLASSE_FLUXO[s] || 'auto'}">${escHTML(s)}</span>` : '';
+const etapaFluxoHTML = (et, i) => `
+  <li class="fluxo-etapa">
+    <span class="fluxo-num" aria-hidden="true">${i + 1}</span>
+    <div class="fluxo-etapa-corpo">
+      <p class="fluxo-etapa-titulo">${seloFluxo(et.selo)} <strong>${escHTML(et.titulo)}</strong></p>
+      ${et.texto ? `<p class="fluxo-etapa-texto">${escHTML(et.texto)}</p>` : ''}
+      ${et.lista ? `<ul class="fluxo-lista">${et.lista.map(x => `<li>${escHTML(x)}</li>`).join('')}</ul>` : ''}
+    </div>
+  </li>`;
+let fluxosPintados = false;
+function pintarFluxos() {
+  const retrato = $('#fluxos-retrato');
+  if (retrato) retrato.textContent = 'Cópia de referência · ' + FLUXOS_RETRATO.fonte;
+  if (fluxosPintados) return;
+  fluxosPintados = true;
+  const cont = $('#fluxos-conteudo'); if (!cont) return;
+  cont.innerHTML = FLUXOS.map((f, fi) => `
+    <section class="fluxo-frente" data-frente="${fi}">
+      <h2 class="fluxo-frente-titulo"><button type="button" class="fluxo-cab" data-fluxo-cab="${fi}" aria-expanded="false"><span>${escHTML(f.titulo)}<small>${escHTML(f.subtitulo)}</small></span><span class="grupo-seta" aria-hidden="true">▸</span></button></h2>
+      <div class="fluxo-frente-corpo" hidden>
+        ${f.nota ? `<p class="fluxo-nota">${escHTML(f.nota)}</p>` : ''}
+        <ol class="fluxo-etapas">${f.etapas.map(etapaFluxoHTML).join('')}</ol>
+        ${(f.subfluxos || []).map((sf, si) => `
+          <div class="fluxo-sub" data-sub="${fi}-${si}">
+            <h3 class="fluxo-sub-titulo"><button type="button" class="fluxo-sub-cab" data-fluxo-sub="${fi}-${si}" aria-expanded="false"><span>${escHTML(sf.titulo)}</span><span class="grupo-seta" aria-hidden="true">▸</span></button></h3>
+            <div class="fluxo-sub-corpo" hidden><ol class="fluxo-etapas">${sf.etapas.map(etapaFluxoHTML).join('')}</ol></div>
+          </div>`).join('')}
+        ${(f.extras || []).map(ex => `
+          <div class="fluxo-extra">
+            <p class="fluxo-extra-titulo"><strong>${escHTML(ex.titulo)}</strong></p>
+            ${ex.linhas.map(l => `<p class="fluxo-etapa-texto">${seloFluxo(l.selo)} ${escHTML(l.texto)}</p>`).join('')}
+          </div>`).join('')}
+        ${(f.copias && f.copias.length) ? `
+          <div class="fluxo-copias">
+            <p class="fluxo-extra-titulo"><strong>Para copiar e responder</strong></p>
+            <p class="fluxo-etapa-texto">Toque em Copiar e cole na conversa com o cliente.</p>
+            ${f.copias.map((c, ci) => `
+              <div class="fluxo-copia">
+                <p class="fluxo-copia-rotulo">${escHTML(c.rotulo)}</p>
+                <p class="fluxo-copia-texto">${escHTML(c.texto)}</p>
+                <button type="button" class="btn-neutro" data-copiar="${fi}-${ci}">Copiar</button>
+              </div>`).join('')}
+          </div>` : ''}
+      </div>
+    </section>`).join('');
+  cont.querySelectorAll('[data-fluxo-cab]').forEach(cab => cab.addEventListener('click', () => {
+    const alvo = cab.closest('.fluxo-frente');
+    const corpo = alvo.querySelector('.fluxo-frente-corpo');
+    const abre = corpo.hidden;
+    cont.querySelectorAll('.fluxo-frente-corpo').forEach(c => { c.hidden = true; });
+    cont.querySelectorAll('[data-fluxo-cab]').forEach(c => { c.setAttribute('aria-expanded', 'false'); c.querySelector('.grupo-seta').textContent = '▸'; });
+    if (abre) { corpo.hidden = false; cab.setAttribute('aria-expanded', 'true'); cab.querySelector('.grupo-seta').textContent = '▾'; }
+  }));
+  cont.querySelectorAll('[data-fluxo-sub]').forEach(cab => cab.addEventListener('click', () => {
+    const frente = cab.closest('.fluxo-frente');
+    const alvo = cab.closest('.fluxo-sub');
+    const corpo = alvo.querySelector('.fluxo-sub-corpo');
+    const abre = corpo.hidden;
+    frente.querySelectorAll('.fluxo-sub-corpo').forEach(c => { c.hidden = true; });
+    frente.querySelectorAll('[data-fluxo-sub]').forEach(c => { c.setAttribute('aria-expanded', 'false'); c.querySelector('.grupo-seta').textContent = '▸'; });
+    if (abre) { corpo.hidden = false; cab.setAttribute('aria-expanded', 'true'); cab.querySelector('.grupo-seta').textContent = '▾'; }
+  }));
+  cont.querySelectorAll('[data-copiar]').forEach(b => b.addEventListener('click', async () => {
+    const [fi, ci] = b.dataset.copiar.split('-').map(Number);
+    const texto = FLUXOS[fi].copias[ci].texto;
+    try { await navigator.clipboard.writeText(texto); toast('Texto copiado — é só colar na conversa.'); }
+    catch (e) { toast('Não consegui copiar automaticamente neste aparelho.'); }
+  }));
+}
+function abrirFluxos() {
+  pintarFluxos();
+  $('#view-painel').hidden = true; $('#view-editor').hidden = true;
+  $('#view-fluxos').hidden = false;
+  window.scrollTo(0, 0);
+}
+$('#btn-fluxos')?.addEventListener('click', abrirFluxos);
+$('#btn-voltar-fluxos')?.addEventListener('click', () => { $('#view-fluxos').hidden = true; renderPainel(); });
+
 $('#btn-config').addEventListener('click', () => {
   abrirModal('Configurações', `
     <p style="margin-bottom:.5rem"><strong>Aparência</strong></p>
@@ -3957,7 +4514,9 @@ $('#btn-config').addEventListener('click', () => {
     <small class="dica" style="display:block;margin-bottom:.5rem">Os arquivos-mestre dos documentos do serviço — é deles que a seção Documentos de cada cliente gera o documento preenchido. Editar o mestre não altera documentos já enviados ou assinados.</small>
     <div style="display:flex;flex-wrap:wrap;gap:.5rem">
       ${DOCUMENTOS_SERVICO.map(d => `<button type="button" class="btn-neutro" data-modelo-doc="${d.id}">${d.nome}</button>`).join('')}
-    </div>`);
+    </div>
+    <p style="margin:1.1rem 0 .5rem"><strong>Sobre o Studio</strong></p>
+    <small class="dica" id="cfg-intermediario" style="display:block">${escHTML(textoIntermediario())}</small>`);
   document.querySelectorAll('[data-modelo-doc]').forEach(b => b.addEventListener('click', () => { fecharModal(); abrirEditorModelo(b.dataset.modeloDoc); }));
   // Aparência — fiação do controle segmentado de tema.
   document.querySelectorAll('[data-tema-op]').forEach(b =>
@@ -4871,7 +5430,9 @@ function abrirPublicarQualquer() {
   else abrirPublicar();
 }
 
-$('#btn-globais')?.addEventListener('click', () => abrirGlobais());
+// (v26: o botão de Elementos globais não é mais estático — ele
+// nasce a cada render dentro de Minhas páginas, com a fiação no
+// próprio renderPainel.)
 // Fechar as folhas inferiores do mobile (v17): qualquer botão
 // [data-fechar-folha] — no painel de abas ou no trilho de seções —
 // recolhe as duas folhas e devolve a tela ao canvas.

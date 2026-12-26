@@ -68,7 +68,7 @@ console.log('\n— B. A fiação no programa —');
   ok(app.includes('salvarRegistro(atual.id, atual.reg);'), 'o fluxo das páginas dele grava o registro de verdade');
 
   ok(!app.includes('id="novo-modelo"') && !app.includes('<select id="novo-modelo">'), 'o <select> nativo do Novo site saiu');
-  ok(app.includes('function montarSeletorNascimento()') && app.includes('function ligarSeletorNascimento()') && app.includes('function lerSeletorNascimento()'), 'o seletor é um componente (montar/ligar/ler) reaproveitável');
+  ok(app.includes('function montarSeletorNascimento(inicial') && app.includes('function ligarSeletorNascimento()') && app.includes('function lerSeletorNascimento()'), 'o seletor é um componente (montar/ligar/ler) reaproveitável — a v26 parametrizou o modo inicial');
   ok(app.includes('data-novo-modo="modelo"') && app.includes('data-novo-modo="livre"') && app.includes('data-novo-modelo="${m.id}"'), 'dois cartões de modo + as linhas dos 8 modelos');
   ok(app.includes("escolha.modo === 'livre' ? estadoLivreNovo(3) : estadoNovo(escolha.modelo)"), 'a criação lê a escolha do componente');
 
@@ -96,9 +96,9 @@ console.log('\n— C. O CSS da rodada —');
 
 console.log('\n— D. Casca e versão —');
 {
-  ok(/editor-sites-v25/.test(sw), 'cache do service worker na v25');
+  ok(/editor-sites-v26/.test(sw), 'cache do service worker na v26');
   ok(sw.includes("'./js/redefinir.js'"), 'o módulo da redefinição está na casca (offline)');
-  ok(app.includes('Studio v25'), 'o rodapé do Painel diz v25');
+  ok(app.includes('Studio v26'), 'o programa diz v26 (Configurações)');
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S) na v25.` : '\nSuíte v25 verde.');

@@ -46,33 +46,39 @@
 </div>
 
 <!-- ══════════ PAINEL (lista de sites) ══════════ -->
+<!-- Painel v26 (rodada de organização): barra superior fina —
+     marca pequena, ponto de estado do intermediário e os ícones
+     de Configurações e Bloquear numa fileira só; o "+ Novo site"
+     logo abaixo, como único destaque; o "Precisa de você" vira
+     LISTA (um item por linha, tocável) na coluna da direita no
+     desktop e logo após o Novo site no mobile; as seções moram
+     na coluna principal. O rodapé técnico (versão/estado do
+     intermediário) saiu do corpo: o estado vira o ponto na barra
+     e o detalhe mora nas Configurações. Elementos globais saiu
+     do cabeçalho: é item fixo no topo de Minhas páginas. -->
 <div id="view-painel">
-  <header class="topo-painel">
-    <div>
-      <h1>Studio</h1>
-      <!-- Cabeçalho limpo a pedido do Jonas (v19): saíram a linha
-           (a linha de sobretítulo) e a tagline
-           (a frase que ficava sob o título). O
-           cabeçalho do Painel é só o título e as ações. A classe
-           .sobretitulo segue viva no portão ("Área restrita"). -->
-    </div>
-    <div class="topo-acoes">
-      <button class="btn-laranja" id="btn-novo-site">+ Novo site</button>
-      <button class="btn-neutro" id="btn-globais">Elementos globais</button>
-      <button class="btn-neutro" id="btn-config">Configurações</button>
-      <button class="btn-fantasma btn-bloquear" id="btn-bloquear"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>Bloquear</button>
+  <header class="barra-painel">
+    <span class="barra-painel-marca">Studio <span class="ponto-intermediario" id="ponto-intermediario" role="img" aria-label="Estado do intermediário: não confirmado" title="Intermediário: não confirmado"></span></span>
+    <div class="barra-painel-acoes">
+      <button type="button" class="btn-icone" id="btn-config" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8.5M17.5 7H20M4 12h2.5M11.5 12H20M4 17h10M19 17h1"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="12" r="2.1"/><circle cx="16.5" cy="17" r="2.1"/></svg></button>
+      <button type="button" class="btn-icone" id="btn-bloquear" aria-label="Bloquear" title="Bloquear"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></button>
     </div>
   </header>
 
-  <div class="faixa-precisa" id="faixa-precisa" hidden>
-    <strong>Precisa de você</strong>
-    <span id="faixa-texto"></span>
-  </div>
+  <button class="btn-laranja btn-novo-site" id="btn-novo-site" type="button">+ Novo site</button>
 
   <div class="faixa-sessao" id="faixa-sessao" hidden>
     <span><strong>Sem sessão neste aparelho</strong> — entrar para publicar e sincronizar.</span>
     <button class="btn-laranja" id="btn-entrar-sessao" type="button">Entrar</button>
   </div>
+
+  <div class="painel-grade">
+    <section class="faixa-precisa" id="faixa-precisa" hidden aria-label="Precisa de você">
+      <strong>Precisa de você</strong>
+      <ul class="precisa-lista" id="precisa-lista"></ul>
+    </section>
+
+    <div class="painel-secoes">
 
   <!-- Blocos do Painel (v18): TODAS as seções são acordeão — uma
        aberta por vez — e TODAS nascem FECHADAS a cada abertura do
@@ -81,7 +87,10 @@
        O estado aberto/fechado vive só na memória da sessão: não
        persiste entre aberturas, de propósito. -->
   <section class="bloco-painel" data-bloco="clientes">
-    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="clientes" aria-expanded="false" aria-controls="bloco-corpo-clientes"><span>Sites de cliente</span><span class="bloco-meta"><span data-bloco-conta="clientes"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-cab-linha">
+      <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="clientes" aria-expanded="false" aria-controls="bloco-corpo-clientes"><span data-secao-titulo="clientes">Sites de cliente</span><span class="bloco-meta"><span data-bloco-conta="clientes"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+      <button type="button" class="btn-icone secao-menu-btn" data-secao-menu="clientes" aria-label="Organizar a seção Sites de cliente" aria-haspopup="true" title="Organizar a seção">⋯</button>
+    </div>
     <div class="bloco-corpo" id="bloco-corpo-clientes" hidden>
       <div id="lista-sites"></div>
     </div>
@@ -91,7 +100,10 @@
        Cada pedido vira rascunho pronto ao ser aprovado aqui — a
        conversão nunca publica nada. Nasce fechado, como os outros. -->
   <section class="bloco-painel" data-bloco="pedidos">
-    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="pedidos" aria-expanded="false" aria-controls="bloco-corpo-pedidos"><span>Pedidos</span><span class="bloco-meta"><span data-bloco-conta="pedidos"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-cab-linha">
+      <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="pedidos" aria-expanded="false" aria-controls="bloco-corpo-pedidos"><span data-secao-titulo="pedidos">Pedidos</span><span class="bloco-meta"><span data-bloco-conta="pedidos"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+      <button type="button" class="btn-icone secao-menu-btn" data-secao-menu="pedidos" aria-label="Organizar a seção Pedidos" aria-haspopup="true" title="Organizar a seção">⋯</button>
+    </div>
     <div class="bloco-corpo" id="bloco-corpo-pedidos" hidden>
       <p class="sub" style="margin:0 0 1rem">Os briefings que chegaram pelo site do serviço, já montados: abrir um pedido mostra o site pronto na prévia — aprovar cria o rascunho editável; arquivar tira da frente sem apagar o registro.</p>
       <div id="lista-pedidos"></div>
@@ -99,7 +111,10 @@
   </section>
 
   <section class="bloco-painel" data-bloco="paginas">
-    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="paginas" aria-expanded="false" aria-controls="bloco-corpo-paginas"><span>Minhas páginas</span><span class="bloco-meta"><span data-bloco-conta="paginas"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-cab-linha">
+      <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="paginas" aria-expanded="false" aria-controls="bloco-corpo-paginas"><span data-secao-titulo="paginas">Minhas páginas</span><span class="bloco-meta"><span data-bloco-conta="paginas"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+      <button type="button" class="btn-icone secao-menu-btn" data-secao-menu="paginas" aria-label="Organizar a seção Minhas páginas" aria-haspopup="true" title="Organizar a seção">⋯</button>
+    </div>
     <div class="bloco-corpo" id="bloco-corpo-paginas" hidden>
       <p class="sub" style="margin:0 0 1rem">As suas páginas, migradas dos sites no ar como cópias editáveis, em grupos. Editar aqui não muda nada no ar — publicar uma página sua é ato separado, só com a sua ordem.</p>
       <div id="lista-jonas"></div>
@@ -107,22 +122,69 @@
   </section>
 
   <section class="bloco-painel" data-bloco="modelos">
-    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="modelos" aria-expanded="false" aria-controls="bloco-corpo-modelos"><span>Modelos — Sites para Psicólogos</span><span class="bloco-meta"><span data-bloco-conta="modelos"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-cab-linha">
+      <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="modelos" aria-expanded="false" aria-controls="bloco-corpo-modelos"><span data-secao-titulo="modelos">Modelos</span><span class="bloco-meta"><span data-bloco-conta="modelos"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+      <button type="button" class="btn-icone secao-menu-btn" data-secao-menu="modelos" aria-label="Organizar a seção Modelos" aria-haspopup="true" title="Organizar a seção">⋯</button>
+    </div>
     <div class="bloco-corpo" id="bloco-corpo-modelos" hidden>
       <p class="sub" style="margin:0 0 1rem">Os 8 modelos do serviço, para trabalhar neles direto — sem passar pelo fluxo de Novo site. Abrir mostra uma demonstração com persona fictícia; os Ajustes do modelo valem para todos os sites com aquele modelo.</p>
       <div id="lista-modelos" class="lista-sites"></div>
     </div>
   </section>
 
+  <!-- Ciclo de vida (v26): Arquivados é UMA seção para sites de
+       cliente e páginas dele (até a v25 os de cliente moravam num
+       subgrupo dentro de Sites de cliente). Arquivar tira da
+       vista, reversível, sem apagar nada; o passo seguinte é a
+       Lixeira. -->
   <section class="bloco-painel" data-bloco="arquivados" id="bloco-arquivados" hidden>
-    <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="arquivados" aria-expanded="false" aria-controls="bloco-corpo-arquivados"><span>Arquivados</span><span class="bloco-meta"><span data-bloco-conta="arquivados"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    <div class="bloco-cab-linha">
+      <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="arquivados" aria-expanded="false" aria-controls="bloco-corpo-arquivados"><span>Arquivados</span><span class="bloco-meta"><span data-bloco-conta="arquivados"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    </div>
     <div class="bloco-corpo" id="bloco-corpo-arquivados" hidden>
-      <p class="sub" style="margin:0 0 1rem">As suas páginas fora das listas principais, com o rascunho intacto. (Os sites de cliente arquivados moram no subgrupo Arquivados, dentro de “Sites de cliente”.) Restaurar devolve o item à lista; excluir de verdade é só daqui, digitando o nome.</p>
+      <p class="sub" style="margin:0 0 1rem">Sites e páginas fora das listas, com o rascunho intacto — arquivar não apaga nada. Restaurar devolve o item à lista dele; o passo antes do fim é a Lixeira.</p>
       <div id="lista-arquivados" class="lista-sites"></div>
     </div>
   </section>
 
-  <p class="rodape-painel" id="modo-intermediario"></p>
+  <!-- Lixeira (v26): sem prazo automático — nada some sozinho.
+       Daqui se restaura ou se exclui permanentemente (site de
+       cliente publicado: apaga o repositório no GitHub; página
+       dele: só a cópia do Studio). -->
+  <section class="bloco-painel" data-bloco="lixeira" id="bloco-lixeira" hidden>
+    <div class="bloco-cab-linha">
+      <h2 class="bloco-titulo"><button type="button" class="bloco-cab" data-bloco-cab="lixeira" aria-expanded="false" aria-controls="bloco-corpo-lixeira"><span>Lixeira</span><span class="bloco-meta"><span data-bloco-conta="lixeira"></span> <span class="grupo-seta" aria-hidden="true">▸</span></span></button></h2>
+    </div>
+    <div class="bloco-corpo" id="bloco-corpo-lixeira" hidden>
+      <p class="sub" style="margin:0 0 1rem">O passo antes do fim — e nada sai daqui sozinho: a lixeira não tem prazo automático. Restaurar devolve o item ao lugar de onde ele veio; excluir é permanente.</p>
+      <div class="lixeira-acoes"><button type="button" class="btn-neutro perigo" id="btn-esvaziar-lixeira">Esvaziar lixeira</button></div>
+      <div id="lista-lixeira" class="lista-sites"></div>
+    </div>
+  </section>
+    </div><!-- /.painel-secoes -->
+
+    <aside class="atalhos-painel" aria-label="Atalhos">
+      <h2>Atalhos</h2>
+      <button type="button" class="atalho-item" id="btn-fluxos">
+        <span class="atalho-texto"><strong>Fluxos do serviço</strong><small>Os fluxos do Dash — Sites para Psicólogos e Studio — para consultar sem sair do Studio.</small></span>
+        <span class="atalho-seta" aria-hidden="true">›</span>
+      </button>
+    </aside>
+  </div><!-- /.painel-grade -->
+</div>
+
+<!-- ══════════ FLUXOS (cópia de referência do Dash, v26) ══════════ -->
+<div id="view-fluxos" hidden>
+  <header class="barra">
+    <button class="btn-barra" id="btn-voltar-fluxos" type="button">← Painel</button>
+    <div class="barra-site">
+      <div>
+        <strong>Fluxos do serviço</strong>
+        <small id="fluxos-retrato"></small>
+      </div>
+    </div>
+  </header>
+  <div class="fluxos-corpo" id="fluxos-conteudo"></div>
 </div>
 
 <!-- ══════════ EDITOR ══════════ -->
