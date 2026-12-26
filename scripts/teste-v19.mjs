@@ -51,8 +51,8 @@ const html = ler('../index.html');
 const sw = ler('../sw.js');
 
 console.log('— Versão e cabeçalho —');
-ok(/editor-sites-v21/.test(sw), 'cache do service worker na v21');
-ok(app.includes('Studio v21'), 'o rodapé do Painel diz v21');
+ok(/editor-sites-v22/.test(sw), 'cache do service worker na v22');
+ok(app.includes('Studio v22'), 'o rodapé do Painel diz v22');
 ok(!html.includes('Seus sites de cliente, num programa só'), 'a tagline saiu do index.html (nem em comentário)');
 ok(!html.includes('Editor — Sites para Psicólogos'), 'a linha "Editor — Sites…" saiu do index.html');
 ok(html.includes('id="migalhas"'), 'o index.html tem a faixa de migalhas');
@@ -151,7 +151,12 @@ console.log('— Defeito E: restaurar o preset —');
 ok(app.includes("delete ajustesModelos.modelos[base.id]"), 'restaurar apaga os ajustes do modelo');
 ok(app.includes("mudou('design.destaque', '')"), 'restaurar limpa a sobreposição design.destaque deste site');
 ok(app.includes("mudou('design.livre', livre)"), 'restaurar limpa os Seus ajustes (design.livre) deste site');
-ok(app.includes('Restaurar apaga os ajustes'), 'a semântica do restaurar está escrita na interface');
+// v22: a semântica saiu da dica no fim do modal e foi para o bloco
+// no TOPO do modal ("Restaurar o modelo original") e para a
+// confirmação da ação ("Você perde: …" / o cardápio se mantém) —
+// é lá que a interface a escreve agora.
+ok(app.includes('Restaurar modelo original') && app.includes('Você perde:') && app.includes('o cardápio de opções da cliente deste modelo'), 'a semântica do restaurar está escrita na interface');
+ok(app.includes('executarRestaurarModelo(base, true); abrirAjustesModelo();'), 'após restaurar pelo modal, ele reabre mostrando os valores do preset');
 ok(app.includes('fecharModal(); abrirAjustesModelo();'), 'o modal reabre mostrando os valores restaurados');
 
 console.log('— Regressão cruzada: os geradores antigos intactos —');

@@ -751,10 +751,17 @@ function pintarModelos() {
       <div class="acoes">
         <button class="btn-laranja" data-acao="abrir">Abrir demonstração</button>
         <button class="btn-neutro" data-acao="ajustes">Ajustes do modelo</button>
+        <button class="btn-neutro" data-acao="restaurar">Restaurar modelo original</button>
         <a class="btn-neutro link-acao" href="https://sites.jonasaraujo.com/${DEMO_SLUG_MODELO[M.id]}" target="_blank" rel="noopener">Abrir no navegador</a>
       </div>`;
     card.querySelector('[data-acao="abrir"]').onclick = () => abrirDemoModelo(M.id, false);
     card.querySelector('[data-acao="ajustes"]').onclick = () => abrirDemoModelo(M.id, true);
+    // v22: a restauração também mora no cartão (onde ele procura
+    // primeiro), com a mesma confirmação do modal de Ajustes —
+    // aqui só os ajustes do modelo estão em jogo (nenhum site
+    // aberto é tocado). Funções na seção "Restaurar o modelo
+    // original", junto de abrirAjustesModelo.
+    card.querySelector('[data-acao="restaurar"]').onclick = () => confirmarRestaurarModelo(M, 'painel');
     cont.appendChild(card);
   }
 }
@@ -1156,7 +1163,7 @@ let pingEmAndamento = false;
 function pintarRodapePainel() {
   const el = $('#modo-intermediario');
   if (!el) return;
-  let texto = 'Studio v21 · ' + (lerSessao()
+  let texto = 'Studio v22 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1293,7 +1300,32 @@ function renderTrilho() {
     return;
   }
   const temEspaco = estado().ficha.modalidade !== 'online';
-  trilho.innerHTML = folhaCab + '<h4>Seções da página</h4>' + SECOES
+  // A lista do trilho deriva da ORDEM DO ESTADO (v22 — defeito
+  // relatado pelo Jonas: ele reordenava as seções na página e a
+  // lista do painel "não acompanhava"). Antes a lista nascia da
+  // ordem fixa do SECOES e o design.ordem só decidia a alça —
+  // a ordem visual era sempre a canônica, qualquer que fosse o
+  // caminho da reordenação (arrasto na prévia, arrasto no trilho,
+  // botões no painel). Agora: as seções fixas das pontas (Ficha,
+  // Documentos, Abertura · Convite, Publicação) ficam onde o
+  // SECOES as põe, e as do meio entram na ordem de design.ordem —
+  // a mesma ordem que o gerador emite na página. Id que o estado
+  // liste fora do SECOES é ignorado aqui como o gerador ignora.
+  const ordemMeio = (estado().design.ordem || []).filter(id => id !== 'espaco' || temEspaco);
+  const idsMeio = new Set(ordemMeio);
+  const listaSecoes = [];
+  let meioInserido = false;
+  for (const s of SECOES) {
+    if (idsMeio.has(s.id)) {
+      if (!meioInserido) {
+        meioInserido = true;
+        for (const id of ordemMeio) { const def = SECOES.find(x => x.id === id); if (def) listaSecoes.push(def); }
+      }
+      continue;
+    }
+    listaSecoes.push(s);
+  }
+  trilho.innerHTML = folhaCab + '<h4>Seções da página</h4>' + listaSecoes
     .filter(s => s.id !== 'espaco' || temEspaco)
     .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${estado().design.ordem.includes(s.id) ? '<span class="trilho-alca" data-alca-trilho title="Arrastar para mudar a posição da seção na página">⠿</span>' : ''}${nomeSecaoExibicao(s.id)}</button>`).join('');
   trilho.querySelectorAll('button[data-secao]').forEach(b => b.onclick = () => {
@@ -1347,7 +1379,7 @@ function ligarArrastoTrilhoCliente() {
     const para = estado().design.ordem.indexOf(alvoEl.dataset.secao);
     if (para < 0 || para === de) return;
     mudou('design.ordem', moverNaLista([...estado().design.ordem], de, para));
-    renderPainelLateral();
+    renderTrilho(); renderPainelLateral();
     toast('Seção movida para a posição ' + (para + 1) + ' da página.');
   });
 }
@@ -2444,7 +2476,7 @@ function ligarEventosPainel() {
     const j = b.dataset.ordem === 'subir' ? i - 1 : i + 1;
     if (j < 0 || j >= ordem.length) return;
     [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
-    mudou('design.ordem', ordem); renderPainelLateral();
+    mudou('design.ordem', ordem); renderTrilho(); renderPainelLateral();
   });
   // Listas de conteúdo dos modelos (cartões de Para quem é, passos
   // de Como funciona): adicionar, remover e reordenar — o gerador
@@ -2995,6 +3027,77 @@ document.addEventListener('keydown', ev => {
 // prévia e vale para todos os sites com o modelo: os novos já nascem
 // assim; os antigos, ao serem republicados. O par tipográfico entra
 // como exibição (trocar o par de UM site é dos Seus ajustes).
+
+// ——— Restaurar o modelo original (v22) ———
+// Defeito relatado pelo Jonas: a restauração existia só como um
+// botão no FIM do modal de Ajustes do modelo ("Restaurar o modelo
+// (voltar ao preset)") — ele não a encontrava. Agora a ação tem o
+// nome que ele procura, "Restaurar modelo original", em dois
+// lugares visíveis: no TOPO do modal de Ajustes do modelo e no
+// cartão do modelo no Painel — as duas chamam a mesma confirmação
+// e a mesma execução (uma ação, uma via). A confirmação diz o que
+// se perde e o que se mantém; ela existe porque os ajustes do
+// modelo NÃO entram no Desfazer (só as sobreposições do site
+// aberto entram). Semântica herdada da v19, sem mudar: restaurar
+// apaga os ajustes do modelo e — no contexto de um site aberto —
+// as sobreposições daquele site (design.destaque e as chaves de
+// design.livre); o CARDÁPIO da cliente não é apagado (mora em
+// opcoesCliente, documento separado — comportamento da v20).
+const ROTULOS_AJUSTE_MODELO = { papel: 'a cor Papel', tinta: 'a cor Tinta', suave: 'a cor Suave', linha: 'a cor Linha', destaque: 'a cor de Destaque', cartao: 'a cor Cartão', cantos: 'os Cantos', formaFoto: 'a Forma da foto', botaoFator: 'o Tamanho do botão' };
+const CHAVES_SOBREPOSICAO = ['papel', 'tinta', 'suave', 'linha', 'destaque', 'cartao', 'parTipografico', 'cantos', 'formaFoto', 'botaoFator'];
+function listaAjustesModelo(id) {
+  const aj = (ajustesModelos.modelos || {})[id] || {};
+  return Object.keys(aj).filter(k => aj[k] !== '' && aj[k] != null).map(k => ROTULOS_AJUSTE_MODELO[k] || k);
+}
+function listaSobreposicoesSite(e) {
+  const lista = [];
+  if (!e || !e.design) return lista;
+  if (e.design.destaque) lista.push('a cor de destaque definida no Design');
+  const livre = e.design.livre || {};
+  if (CHAVES_SOBREPOSICAO.some(k => livre[k])) lista.push('os Seus ajustes deste site');
+  return lista;
+}
+function executarRestaurarModelo(base, limparSiteAberto) {
+  delete ajustesModelos.modelos[base.id];
+  salvarAjustesModelos();
+  if (!limparSiteAberto) return;
+  const e2 = estado();
+  if (e2 && e2.design) {
+    if (e2.design.destaque) mudou('design.destaque', '');
+    const livre = { ...(e2.design.livre || {}) };
+    let mexeu = false;
+    for (const k of CHAVES_SOBREPOSICAO) { if (livre[k]) { livre[k] = ''; mexeu = true; } }
+    if (mexeu) mudou('design.livre', livre);
+  }
+  renderPreview(true); renderPainelLateral();
+}
+function confirmarRestaurarModelo(base, contexto) {
+  // contexto: 'modal' (um site está aberto no editor) ou 'painel'
+  // (cartão do modelo no Painel — só os ajustes do modelo em jogo).
+  const ajustes = listaAjustesModelo(base.id);
+  const sobre = contexto === 'modal' ? listaSobreposicoesSite(estado()) : [];
+  if (!ajustes.length && !sobre.length) { toast('O modelo ' + base.nome + ' já está no original — nenhum ajuste dele para apagar.'); return; }
+  const perde = [];
+  if (ajustes.length) perde.push('os ajustes do modelo: ' + ajustes.join(', '));
+  if (sobre.length) perde.push('as sobreposições deste site que escondem o modelo: ' + sobre.join(', '));
+  const corpo = `
+    <p>O modelo <strong>${escHTML(base.nome)}</strong> volta ao preset original do Studio.</p>
+    <p style="margin-top:.5rem"><strong>Você perde:</strong> ${perde.join('; ')}.</p>
+    <p style="margin-top:.5rem"><strong>Fica como está:</strong> o cardápio de opções da cliente deste modelo — ele <strong>não</strong> é apagado —, os pedidos recebidos e o conteúdo dos sites.${contexto === 'modal' ? ' Neste site, a escala de fonte, os respiros e a ordem das seções também ficam.' : ''}</p>
+    <p style="margin-top:.5rem">Os ajustes do modelo não entram no Desfazer — é por isso que esta ação pede confirmação.</p>`;
+  if (contexto === 'modal') {
+    abrirModal('Restaurar o modelo original — ' + base.nome, corpo, [
+      { rotulo: 'Voltar', manterAberto: true, acao: () => abrirAjustesModelo() },
+      { rotulo: 'Restaurar modelo original', primario: true, manterAberto: true, acao: () => { executarRestaurarModelo(base, true); abrirAjustesModelo(); toast('Modelo ' + base.nome + ' restaurado ao original.'); } }
+    ]);
+  } else {
+    abrirModal('Restaurar o modelo original — ' + base.nome, corpo, [
+      { rotulo: 'Cancelar' },
+      { rotulo: 'Restaurar modelo original', primario: true, acao: () => { executarRestaurarModelo(base, false); toast('Modelo ' + base.nome + ' restaurado ao original — os ajustes dele foram apagados; o cardápio ficou.'); } }
+    ]);
+  }
+}
+
 function abrirAjustesModelo() {
   const e = estado();
   const base = modeloPorId(e.modelo);
@@ -3007,6 +3110,11 @@ function abrirAjustesModelo() {
     `<div class="linha"><span class="rotulo">${rotulo}</span><span style="display:flex;gap:.5rem;align-items:center"><input type="color" data-ajm-cor="${chave}" value="${M[chave]}" style="width:3.25rem">${aj()[chave] ? '<button type="button" class="btn-neutro mini" data-ajm-cor-reset="' + chave + '">do preset</button>' : ''}</span></div>`;
   abrirModal('Ajustes do modelo — ' + base.nome, `
     <p><strong>Isto muda o modelo ${base.nome}</strong>, não só este site: vale para todos os seus sites com ele — os novos já nascem assim; os antigos, ao serem republicados.</p>
+    <div style="margin:1rem 0;padding:.75rem 1rem;border:1px solid var(--linha);border-radius:var(--raio)">
+      <p><strong>Restaurar o modelo original</strong></p>
+      <p style="margin:.25rem 0 .5rem">Volta este modelo ao preset original: apaga os ajustes dele (os campos abaixo) e, neste site, as sobreposições que escondem o modelo. O cardápio de opções da cliente <strong>não</strong> é apagado. A ação pede confirmação.</p>
+      <button type="button" class="btn-neutro" data-ajm-restaurar>Restaurar modelo original</button>
+    </div>
     ${sel('botaoFator', [['', 'Do preset (Padrão)'], ...PARADAS_BOTAO.map(([v, r]) => [String(v), r])], aj().botaoFator != null ? String(aj().botaoFator) : '')}
     ${sel('cantos', [['', `Do preset (${base.cantos === 'reto' ? 'Reto' : 'Curvado'})`], ['curvado', 'Curvado'], ['reto', 'Reto']], aj().cantos || '')}
     ${sel('formaFoto', [['', `Do preset (${({ arco: 'Arco', circular: 'Circular', reta: 'Reta', arredondada: 'Arredondada' })[base.fotoHero]})`], ['arco', 'Arco'], ['circular', 'Circular'], ['reta', 'Reta'], ['arredondada', 'Arredondada']], aj().formaFoto || '')}
@@ -3039,8 +3147,7 @@ function abrirAjustesModelo() {
       <div class="linha"><span class="rotulo">Públicos no briefing</span><select data-opc-publicos>${MODOS_PUBLICOS.map(([v, r]) => `<option value="${v}" ${card.publicos.modo === v ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
       <small class="dica" style="display:block">Forma da foto: ${Object.values(ROTULOS_FORMA_FOTO).join(' · ')}. Cantos: ${Object.values(ROTULOS_CANTOS).join(' · ')}. Botão: Menor · Padrão · Maior. São os conjuntos fechados do próprio modelo — por isso aqui é só ligar ou desligar; as cores é que ganham amostras suas.</small>`;
     })()}
-    <p style="margin-top:1rem"><button type="button" class="btn-neutro" data-ajm-restaurar>Restaurar o modelo (voltar ao preset)</button></p>
-    <small class="dica">Restaurar apaga os ajustes <strong>deste modelo</strong> (acima) <strong>e</strong> as sobreposições <strong>deste site</strong> que escondem o modelo: a cor de destaque do Design e os Seus ajustes (cores livres, par tipográfico, cantos, forma da foto e tamanho do botão). O conteúdo, a escala de fonte, os respiros e a ordem das seções deste site ficam como estão. Dá para desfazer com ⌘Z.</small>`);
+`);
   const aplicar = () => { salvarAjustesModelos(); renderPreview(true); renderPainelLateral(); };
   document.querySelectorAll('[data-ajm]').forEach(el => el.addEventListener('change', () => {
     const reg = { ...(ajustesModelos.modelos[base.id] || {}) };
@@ -3123,21 +3230,13 @@ function abrirAjustesModelo() {
     // afastados. Agora: limpa o modelo E as sobreposições deste
     // site que o mascaram (via mudou: entra no Desfazer e salva),
     // e o modal reabre mostrando os valores do preset.
-    delete ajustesModelos.modelos[base.id];
-    salvarAjustesModelos();
-    const e2 = estado();
-    if (e2 && e2.design) {
-      if (e2.design.destaque) mudou('design.destaque', '');
-      const livre = { ...(e2.design.livre || {}) };
-      let mexeu = false;
-      for (const k of ['papel', 'tinta', 'suave', 'linha', 'destaque', 'cartao', 'parTipografico', 'cantos', 'formaFoto', 'botaoFator']) {
-        if (livre[k]) { livre[k] = ''; mexeu = true; }
-      }
-      if (mexeu) mudou('design.livre', livre);
-    }
-    renderPreview(true); renderPainelLateral();
-    fecharModal(); abrirAjustesModelo();
-    toast('Modelo ' + base.nome + ' restaurado ao preset — ajustes do modelo e sobreposições deste site apagados.');
+    // v22 — o botão subiu para o TOPO do modal, ganhou o nome
+    // "Restaurar modelo original" e passou a pedir confirmação
+    // (os ajustes do modelo não entram no Desfazer — só as
+    // sobreposições do site entram). A execução é a de
+    // executarRestaurarModelo, a mesma do cartão do modelo no
+    // Painel; a confirmação mora em confirmarRestaurarModelo.
+    confirmarRestaurarModelo(base, 'modal');
   };
 }
 
@@ -3353,7 +3452,7 @@ function tratarGestosCliente(d) {
   const e = estado();
   if (d.tipo === 'ed-reordenar' && d.alvo === 'secao') {
     const ordem = moverNaLista([...e.design.ordem], d.de, d.para);
-    if (JSON.stringify(ordem) !== JSON.stringify(e.design.ordem)) { mudou('design.ordem', ordem); renderPainelLateral(); toast('Ordem das seções atualizada.'); }
+    if (JSON.stringify(ordem) !== JSON.stringify(e.design.ordem)) { mudou('design.ordem', ordem); renderTrilho(); renderPainelLateral(); toast('Ordem das seções atualizada.'); }
   } else if (d.tipo === 'ed-reordenar' && d.alvo === 'item') {
     mudou(d.caminho, moverNaLista([...(lerCaminho(e, d.caminho) || [])], d.de, d.para));
     renderPainelLateral();

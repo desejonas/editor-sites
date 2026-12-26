@@ -123,6 +123,13 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .segmentado{display:flex; background:var(--superficie2); border:1px solid var(--linha); border-radius:9px; overflow:hidden}
 .segmentado button{padding:.5rem .75rem; font-size:.95rem; min-height:44px; min-width:2.75rem; display:inline-flex; align-items:center; justify-content:center}
 .segmentado button.ativo{background:var(--destaque-forte); color:#fff}
+/* Mesma classe do defeito da .cab (v22): o botão ativo tem fundo
+   e cantos quadrados dentro de um contêiner arredondado com
+   overflow:hidden — a ponta e a cauda do controle ganham o raio
+   do contêiner menos a borda, em vez de dependerem do recorte. */
+.segmentado button:first-child{border-radius:8px 0 0 8px}
+.segmentado button:last-child{border-radius:0 8px 8px 0}
+.segmentado button:first-child:last-child{border-radius:8px}
 /* Dentro do painel (320px), o segmentado quebra em vez de cortar a
    última opção: o "Amplo" do Respiro nascia fora do painel
    (varredura 2026-12-26, O2). Botões fluidos dividem a largura
@@ -150,7 +157,18 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .painel-trilha{padding:.5rem 1rem; font-size:.8rem; color:var(--suave); border-bottom:1px solid var(--linha); min-height:2rem}
 .painel-corpo{overflow-y:auto; padding:1rem 1rem 2rem}
 .grupo{border:1px solid var(--linha); border-radius:var(--raio); margin-bottom:.75rem; overflow:hidden}
-.grupo>button.cab{width:100%; display:flex; justify-content:space-between; align-items:center; padding:.75rem 1rem; font-weight:600; background:var(--superficie2); min-height:48px}
+/* A barra carrega a PRÓPRIA curva (v22 — defeito relatado pelo
+   Jonas: "a margem fica comendo um pouquinho da curva de cada
+   barra"). Antes o fundo quadrado da .cab dependia só do recorte
+   do overflow:hidden do .grupo: medido em pixels, o fundo da barra
+   passava ~1px além da curva interna da borda na diagonal dos
+   cantos — pouco no Chromium, visível no motor do aparelho dele.
+   Agora a barra nasce com os raios de cima iguais aos do grupo
+   (menos a borda) e, recolhida (aria-expanded="false", quando ela
+   é a última coisa visível do grupo), com os quatro raios: a
+   curva é da barra, não do recorte. */
+.grupo>button.cab{width:100%; display:flex; justify-content:space-between; align-items:center; padding:.75rem 1rem; font-weight:600; background:var(--superficie2); min-height:48px; border-radius:calc(var(--raio) - 1px) calc(var(--raio) - 1px) 0 0}
+.grupo>button.cab[aria-expanded="false"]{border-radius:calc(var(--raio) - 1px)}
 .grupo .corpo{padding:1rem}
 .grupo .fixo-selo{font-size:.65rem; color:var(--suave); border:1px solid var(--linha); padding:0 .5rem; border-radius:999px; font-weight:400}
 .linha{display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.5rem 0; border-bottom:1px solid var(--linha)}
@@ -165,7 +183,23 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .foto-campo .botoes{display:flex; flex-direction:column; gap:.25rem}
 .foto-campo .botoes button{font-size:.82rem; padding:.25rem .5rem; min-height:44px}
 .faq-item-ed{border:1px solid var(--linha); border-radius:var(--raio); padding:.75rem; margin-bottom:.75rem}
-.faq-item-ed .topo{display:flex; justify-content:space-between; align-items:center; margin-bottom:.5rem}
+/* Cabeçalho do cartão de item (v22 — defeito relatado pelo Jonas:
+   "o número está embaixo, os botões estão colados um no outro").
+   Medido no painel de 320px: o <span> das ações era conteúdo
+   inline e QUEBRAVA por dentro — ↑ e ↓ numa linha, o Remover
+   caía para a linha de baixo, e o título, centrado contra as
+   duas linhas, parecia "embaixo". Agora: o título ocupa a
+   primeira linha (flexível, sem cortar); as ações são uma fileira
+   flex que NUNCA quebra por dentro, com respiro de 8px entre os
+   botões (antes era só o espaço do HTML, ~4px e irregular); se
+   título + ações não couberem na mesma linha, as ações descem
+   INTEIRAS para a linha de baixo, alinhadas à direita — o título
+   fica em cima, no lugar dele. Vale para todas as listas que usam
+   .faq-item-ed (Conteúdo de cliente, listas das páginas dele,
+   Elementos globais, blocos livres e de documento). */
+.faq-item-ed .topo{display:flex; justify-content:space-between; align-items:center; gap:.5rem; flex-wrap:wrap; margin-bottom:.5rem}
+.faq-item-ed .topo>strong{flex:1 1 auto; min-width:0}
+.faq-item-ed .topo>span{display:flex; align-items:center; gap:.5rem; flex:none; margin-left:auto}
 /* Botões mini (↑, ↓, Remover, "do modelo") nas listas densas.
    Até a v21 a faixa era 40px (densidade aprovada na auditoria
    v12); a varredura automática de 2026-12-26 mediu a massa de
@@ -208,6 +242,10 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .crop-aparelho{display:flex; background:var(--superficie2); border-radius:8px; overflow:hidden; margin-left:auto}
 .crop-aparelho button{padding:.25rem .75rem; font-size:.82rem; min-height:44px; display:inline-flex; align-items:center}
 .crop-aparelho button.ativo{background:var(--destaque-forte); color:#fff}
+/* Raio próprio nas pontas, como no .segmentado (v22). */
+.crop-aparelho button:first-child{border-radius:7px 0 0 7px}
+.crop-aparelho button:last-child{border-radius:0 7px 7px 0}
+.crop-aparelho button:first-child:last-child{border-radius:7px}
 .crop-caixa footer{display:flex; justify-content:flex-end; gap:.5rem}
 
 /* ——— Públicos livres e caixa de adicionar foto (v13) ——— */

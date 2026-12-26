@@ -176,7 +176,14 @@ console.log('\n— Frente 3: publicar as páginas dele (ENSAIO, dublê) —');
   ok(d.url === 'https://jonasaraujo.com/fotografia/moda', 'o endereço vivo derivado confere');
 
   const { html } = montarPublicacaoPagina(moda, globais, {});
-  ok(html === gerarPaginaJonasHTML(moda, globais, {}), 'a montagem da publicação é o gerador em modo publicação');
+  // O selo do gerador carrega o instante da geração (ISO, com
+  // milissegundos) — duas gerações seguidas só são byte-idênticas
+  // se caírem no mesmo milissegundo, o que tornava esta asserção
+  // intermitente (falhava ~1 em cada 13 rodadas, sem defeito
+  // nenhum). Normaliza o instante dos dois lados: o que se prova
+  // é a igualdade de todo o resto. (Ajuste da rodada v22.)
+  const semInstante = h => h.replace(/· \d{4}-\d{2}-\d{2}T[\d:.]+Z ·/g, '· <instante> ·');
+  ok(semInstante(html) === semInstante(gerarPaginaJonasHTML(moda, globais, {})), 'a montagem da publicação é o gerador em modo publicação');
   ok(!html.includes('data-ed'), 'o HTML de publicação não tem marcas do editor');
 
   // Ensaio: um publicador DUBLÊ com o mesmo contrato de
@@ -219,8 +226,8 @@ console.log('\n— Fiação no programa (fontes) —');
   ok(!app.includes("rotulo: 'Publicar esta página', primario: true, desabilitado: true"), 'o desenho desabilitado da v14 saiu');
   ok(app.includes('data-jmoverfoto') && app.includes('data-jfileiras'), 'o painel da galeria tem mover foto e fileiras');
   ok(app.includes('data-livre-cont') && app.includes('data-livre-mover'), 'o painel livre tem parâmetros do contêiner e o Mover para');
-  ok(/editor-sites-v21/.test(sw) && sw.includes("'./js/estrutura.js'") && sw.includes("'./js/publicar-jonas.js'"), 'o SW está na v21 com os módulos novos na casca');
-  ok(app.includes('Studio v21'), 'o rodapé do Painel diz v21');
+  ok(/editor-sites-v22/.test(sw) && sw.includes("'./js/estrutura.js'") && sw.includes("'./js/publicar-jonas.js'"), 'o SW está na v22 com os módulos novos na casca');
+  ok(app.includes('Studio v22'), 'o rodapé do Painel diz v22');
 }
 
 console.log(falhas === 0 ? '\n✓ v21: tudo certo' : `\n✗ v21: ${falhas} asserção(ões) falharam`);
