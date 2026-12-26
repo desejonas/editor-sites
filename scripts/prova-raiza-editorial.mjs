@@ -1,5 +1,6 @@
-// Prova do Item A da v23 — Raiza Cardoso no modelo Editorial.
-// Três conferências, na técnica do conferir-migracao:
+// Prova da Raiza Cardoso — v23 (base Editorial) + v24 (igualdade
+// completa com o site no ar). Três conferências, na técnica do
+// conferir-migracao:
 //  1. BASE — o mesmo estado renderizado como modelo 1 (convertido)
 //     e como modelo 3 (a base errada da v17) só pode diferir nas
 //     linhas da BASE do modelo: fontes, forma da foto principal e
@@ -8,13 +9,14 @@
 //     variáveis de cor geradas são as dela, as fontes são as do
 //     Editorial (as mesmas que a página viva carrega) e a foto
 //     principal sai em arco, como no ar.
-//  3. CONTEÚDO × VIVO — texto/imagens/links do convertido × vivo:
-//     as divergências têm de ser EXATAMENTE as mesmas do
-//     renderizado em modelo 3 (a conversão não cria divergência
-//     nova). As que existem são anteriores à v23 — nasceram da
-//     semente da v17 × a página construída à mão — e estão
-//     nomeadas no relatório da rodada; não se força correspondência
-//     onde o modelo não tem campo para ela.
+//  3. IGUALDADE COMPLETA × VIVO (v24) — o texto visível inteiro, o
+//     conjunto de imagens e o conjunto de links do gerado são
+//     IGUAIS aos da página viva: zero divergências. A igualdade é
+//     do REGISTRO (a correção da v24), não do modelo: o mesmo
+//     estado forçado ao modelo 3 também empata em conteúdo.
+//     A extração normaliza UM artefato de leitura, documentado em
+//     textoVisivel: fronteira de tag não cria espaço antes de
+//     pontuação no texto renderizado.
 // Uso: node scripts/prova-raiza-editorial.mjs [--verbose]
 import { readFileSync } from 'node:fs';
 import { gerarSiteHTML } from '../js/gerador.js';
@@ -69,7 +71,13 @@ function textoVisivel(html) {
     .replace(/<style[\s\S]*?<\/style>/g, ' ')
     .replace(/<svg[\s\S]*?<\/svg>/g, ' ');
   h = h.replace(/<[^>]+>/g, ' ');
-  return decodificar(h).replace(/\s+/g, ' ').trim();
+  // Normalização de renderização (v24): trocar tag por espaço cria
+  // um espaço FALSO antes da pontuação quando a página viva fecha
+  // uma tag colada nela ("autoficcional</em>," ou "</strong>.") —
+  // no texto renderizado não há espaço ali, e o português não usa
+  // espaço antes de pontuação. Sem isto, a comparação cobraria do
+  // gerador um defeito que a página não tem.
+  return decodificar(h).replace(/\s+/g, ' ').trim().replace(/\s+([,.;:!?])/g, '$1');
 }
 function resolver(url) {
   if (!url) return url;
@@ -89,30 +97,60 @@ function lista(html, re) {
   while ((m = re.exec(html))) out.push(resolver(decodificar(m[1])));
   return out;
 }
+function contaMultiset(arr) { return arr.reduce((m, x) => (m.set(x, (m.get(x) || 0) + 1), m), new Map()); }
+function difMultiset(a, b) {
+  const ca = contaMultiset(a), cb = contaMultiset(b);
+  const out = [];
+  for (const [k, v] of cb) { const d = v - (ca.get(k) || 0); if (d > 0) out.push(`falta ${k} ×${d}`); }
+  for (const [k, v] of ca) { const d = v - (cb.get(k) || 0); if (d > 0) out.push(`sobra ${k} ×${d}`); }
+  return out;
+}
+// TODAS as regiões divergentes do texto (diff por palavras, LCS) —
+// a v23 mostrava só a primeira, e foi assim que sete divergências
+// passaram nomeadas como "três". Lista vazia = textos iguais.
+function regioesDivergentes(tG, tR) {
+  if (tG === tR) return [];
+  const A = tG.split(' '), B = tR.split(' ');
+  const n = A.length, m = B.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const regioes = [];
+  let i = 0, j = 0, atual = null;
+  const fechar = () => { if (atual) { regioes.push(atual); atual = null; } };
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === B[j]) { fechar(); i++; j++; continue; }
+    if (!atual) atual = { ctx: A.slice(Math.max(0, i - 6), i).join(' '), ger: [], viv: [] };
+    if (j >= m || (i < n && dp[i + 1][j] >= dp[i][j + 1])) atual.ger.push(A[i++]);
+    else atual.viv.push(B[j++]);
+  }
+  fechar();
+  return regioes.map(r => `…${r.ctx} ⟦GERADO: ${r.ger.join(' ') || '∅'} ⟷ VIVO: ${r.viv.join(' ') || '∅'}⟧`);
+}
 function divergencias(ger, ref) {
-  const tG = textoVisivel(ger), tR = textoVisivel(ref);
-  let i = 0;
-  while (i < Math.min(tG.length, tR.length) && tG[i] === tR[i]) i++;
-  const texto = tG === tR ? '' : `texto@${i}: «${tG.slice(Math.max(0, i - 30), i + 50)}» × «${tR.slice(Math.max(0, i - 30), i + 50)}»`;
-  const conta = arr => arr.reduce((m, x) => (m.set(x, (m.get(x) || 0) + 1), m), new Map());
-  const dif = (a, b) => {
-    const ca = conta(a), cb = conta(b);
-    const out = [];
-    for (const [k, v] of cb) { const d = v - (ca.get(k) || 0); if (d > 0) out.push(`falta ${k} ×${d}`); }
-    for (const [k, v] of ca) { const d = v - (cb.get(k) || 0); if (d > 0) out.push(`sobra ${k} ×${d}`); }
-    return out;
-  };
   return [
-    ...(texto ? [texto] : []),
-    ...dif(lista(ger, /<img[^>]+src="([^"]+)"/g), lista(ref, /<img[^>]+src="([^"]+)"/g)),
-    ...dif(lista(ger, /<a[^>]+href="([^"]+)"/g), lista(ref, /<a[^>]+href="([^"]+)"/g))
+    ...regioesDivergentes(textoVisivel(ger), textoVisivel(ref)).map(r => 'texto ' + r),
+    ...difMultiset(lista(ger, /<img[^>]+src="([^"]+)"/g), lista(ref, /<img[^>]+src="([^"]+)"/g)).map(d => 'img ' + d),
+    ...difMultiset(lista(ger, /<a[^>]+href="([^"]+)"/g), lista(ref, /<a[^>]+href="([^"]+)"/g)).map(d => 'link ' + d)
   ].sort();
 }
 
-console.log('\n— 3. Conteúdo × página viva (divergências novas = falha) —');
-const divNovo = divergencias(gerado, vivo);
-const divAntes = divergencias(geradoM3, vivo);
-ok(JSON.stringify(divNovo) === JSON.stringify(divAntes), 'as divergências do convertido são as mesmas de antes da conversão (nenhuma nova)');
-divNovo.forEach(d => console.log('    conhecida: ' + d.slice(0, 190)));
-console.log(falhas ? `\n${falhas} falha(s) na prova.` : '\nProva completa: base trocada sem tocar no conteúdo; identidade dela sobre o Editorial.');
+console.log('\n— 3. Igualdade completa × página viva (v24) —');
+const divGerado = divergencias(gerado, vivo);
+ok(divGerado.length === 0, 'texto, imagens e links do gerado são IGUAIS aos da página viva (zero divergências)', divGerado.length + ' divergência(s)');
+divGerado.forEach(d => console.log('    ✗ ' + d.slice(0, 220)));
+const divM3 = divergencias(geradoM3, vivo);
+ok(divM3.length === 0, 'a igualdade é do registro, não do modelo: o mesmo estado em modelo 3 também empata em conteúdo');
+{
+  // Lugar de cada foto nova: o consultório dentro do Como funciona
+  // e o retrato dentro do Sobre — conjunto igual no lugar errado
+  // não é a mesma página.
+  const secao = (html, id) => { const i = html.indexOf(`id="${id}"`); const f = html.indexOf('<section', i + 1); const f2 = html.indexOf('<footer', i + 1); return html.slice(i, Math.min(f < 0 ? 1e12 : f, f2 < 0 ? 1e12 : f2)); };
+  const cfGer = secao(gerado, 'como-funciona'), soGer = secao(gerado, 'sobre');
+  const cfViv = secao(vivo, 'como-funciona'), soViv = secao(vivo, 'sobre');
+  ok(cfGer.includes('raiza-consultorio.jpg') && cfViv.includes('raiza-consultorio.jpg'), 'a foto do consultório está na seção Como funciona, como no ar');
+  ok(soGer.includes('raiza-retrato-2.jpg') && soViv.includes('raiza-retrato-2.jpg'), 'o retrato está na seção Sobre, como no ar');
+  const linksWhats = lista(gerado, /<a[^>]+href="([^"]+)"/g).filter(h => h.includes('wa.me'));
+  ok(linksWhats.length === 5 && new Set(linksWhats).size === 1, 'os 5 links de WhatsApp do gerado são o mesmo link (a mensagem do ar)', linksWhats.length + ' links');
+}
+console.log(falhas ? `\n${falhas} falha(s) na prova.` : '\nProva completa: base Editorial, identidade dela e conteúdo IGUAL ao site no ar.');
 process.exit(falhas ? 1 : 0);

@@ -1183,7 +1183,7 @@ let pingEmAndamento = false;
 function pintarRodapePainel() {
   const el = $('#modo-intermediario');
   if (!el) return;
-  let texto = 'Studio v23 · ' + (lerSessao()
+  let texto = 'Studio v24 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -2394,14 +2394,18 @@ function htmlConteudo() {
       campo('comoFunciona.tituloSecao', 'Título da seção') +
       e.comoFunciona.passos.map((p, i) => `<div class="faq-item-ed" data-item-painel="comoFunciona.passos:${i}"><div class="topo"><strong>Passo ${i + 1}</strong><span><button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-listaop="comoFunciona.passos" data-op="remover" data-i="${i}">Remover</button></span></div>${campo(`comoFunciona.passos.${i}.titulo`, 'Título')}${campo(`comoFunciona.passos.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
       `<button class="btn-neutro" data-listaop="comoFunciona.passos" data-op="adicionar" data-novo='{"titulo":"","texto":""}'>+ Adicionar passo</button>` +
-      campo('comoFunciona.botaoMeio', 'Texto do botão intermediário'));
+      campo('comoFunciona.botaoMeio', 'Texto do botão intermediário') +
+      fotoCampanhaHTML('comoFunciona.foto', 'Foto própria da seção (opcional)') +
+      `<small class="dica">Com foto própria, ela aparece ao lado dos passos. Sem foto própria, aparece a foto do Sobre — a menos que o Sobre mostre a foto nele.</small>`);
     case 'espaco': return grupo(e.espaco.titulo || 'O espaço',
       campo('espaco.titulo', 'Título da seção') + campo('espaco.texto', 'Texto', 'textarea') +
       fotoCampo('espaco1', 'Foto 1 do consultório') + fotoCampo('espaco2', 'Foto 2 do consultório') +
       campo('espaco.enderecoLinha', 'Linha do endereço'));
     case 'sobre': return grupo(e.sobre.titulo || 'Sobre',
       campo('sobre.titulo', 'Título da seção') + campo('sobre.texto', 'Texto sobre a profissional', 'textarea') +
-      fotoCampo('sobre', 'Foto da seção (aparece no Como funciona)'));
+      `<label class="campo"><span>Onde a foto aparece</span><select data-campo="sobre.mostrarFoto"><option value="false" ${!e.sobre.mostrarFoto ? 'selected' : ''}>No Como funciona (padrão)</option><option value="true" ${e.sobre.mostrarFoto ? 'selected' : ''}>No Sobre, ao lado do texto</option></select></label>` +
+      fotoCampo('sobre', e.sobre.mostrarFoto ? 'Foto da seção (aparece no Sobre)' : 'Foto da seção (aparece no Como funciona)') +
+      campo('sobre.botao', 'Texto do botão no fim do Sobre (vazio = sem botão)'));
     case 'faq': return grupo(e.faqTitulo || 'Perguntas frequentes',
       campo('faqTitulo', 'Título da seção') +
       e.faq.map((item, i) => `<div class="faq-item-ed" data-item-painel="faq:${i}"><div class="topo"><strong>Pergunta ${i + 1}</strong><span><button class="btn-neutro mini" data-faq="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-faq="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-faq="remover" data-i="${i}">Remover</button></span></div>${campo(`faq.${i}.p`, 'Pergunta')}${campo(`faq.${i}.r`, 'Resposta (linha maior)')}${campo(`faq.${i}.r2`, 'Complemento (linha menor)')}</div>`).join('') +
@@ -2410,6 +2414,7 @@ function htmlConteudo() {
     case 'convite': return grupo('Convite final e rodapé',
       campo('convite.titulo', 'Título da seção') + campo('convite.texto', 'Texto do convite', 'textarea') +
       campo('convite.botaoFinal', 'Texto do botão final') +
+      `<label class="campo"><span>Preço no convite final</span><select data-campo="convite.mostrarPreco"><option value="true" ${e.convite.mostrarPreco !== false ? 'selected' : ''}>Ligado</option><option value="false" ${e.convite.mostrarPreco === false ? 'selected' : ''}>Desligado</option></select></label>` +
       `<label class="campo"><span>Crédito do rodapé</span><select data-campo="publicacao.credito"><option value="true" ${e.publicacao.credito ? 'selected' : ''}>Ligado</option><option value="false" ${!e.publicacao.credito ? 'selected' : ''}>Desligado (a pedido da cliente)</option></select></label>` +
       campo('publicacao.creditoTexto', 'Texto do crédito', 'text', { dica: 'Enquanto o texto contém “Sites para Psicólogos”, esse trecho continua sendo o link para o serviço.' }) +
       campo('publicacao.linhaOnline', 'Linha “atende on-line” do rodapé', 'text', { dica: 'Aparece no rodapé quando a modalidade inclui on-line.' }) +
@@ -2488,7 +2493,7 @@ function ligarEventosPainel() {
   corpo.querySelectorAll('[data-campo]').forEach(el => {
     el.addEventListener('input', () => {
       let v = el.value;
-      if (el.dataset.campo.endsWith('.credito') || el.dataset.campo.endsWith('dominioConectado') || el.dataset.campo.endsWith('.https')) v = v === 'true';
+      if (el.dataset.campo.endsWith('.credito') || el.dataset.campo.endsWith('dominioConectado') || el.dataset.campo.endsWith('.https') || el.dataset.campo.endsWith('.mostrarFoto') || el.dataset.campo.endsWith('.mostrarPreco')) v = v === 'true';
       if (el.type === 'number' || el.dataset.campo === 'design.duracaoAnimacao') v = v === '' ? null : Number(v);
       if (el.dataset.campo === 'design.citacaoTamanho' || el.dataset.campo === 'design.precoFator') v = Number(v);
       if ((el.dataset.campo === 'aparelho.mobile.escalaFonte' || el.dataset.campo === 'aparelho.mobile.respiros')) v = v === '' ? null : Number(v);
@@ -2564,6 +2569,21 @@ function ligarEventosPainel() {
     bloco.querySelector('[data-foto-acao="enquadrar"]').onclick = () => abrirCrop(slot);
     bloco.querySelector('[data-foto-acao="pb"]').onclick = () => { mudou(`fotos.${slot}.pb`, !estado().fotos[slot].pb); renderPainelLateral(); };
   });
+  // Fotos por caminho no painel de cliente (v24): a foto própria
+  // do Como funciona usa os mesmos botões da campanha (Trocar,
+  // Banco de mídia, Enquadrar) — as funções são genéricas por
+  // caminho, a ligação é que só existia no painel das páginas dele.
+  corpo.querySelectorAll('[data-trocar-foto]').forEach(b => b.onclick = () =>
+    trocarFotoCaminho(b.dataset.trocarFoto, b.dataset.rotuloFoto || 'Foto'));
+  corpo.querySelectorAll('[data-banco-foto]').forEach(b => b.onclick = () => {
+    const caminho = b.dataset.bancoFoto;
+    abrirBancoMidia({
+      titulo: 'Banco de mídia — escolher a foto',
+      aoEscolher: (src) => { mudou(caminho + '.src', src); renderPainelLateral(); }
+    });
+  });
+  corpo.querySelectorAll('[data-enquadrar-foto]').forEach(b => b.onclick = () =>
+    abrirCropCaminho(b.dataset.enquadrarFoto, b.dataset.rotuloFoto || 'Foto'));
   ligarEventosDocumentos(corpo);
 }
 
@@ -3654,6 +3674,9 @@ window.addEventListener('message', ev => {
   // foto (três fontes); com foto → enquadramento.
   if (ev.data.tipo === 'ed-duplo-foto') {
     const slotD = String(ev.data.campo || '').slice(5);
+    // A foto própria do Como funciona (v24) mora fora de fotos.*:
+    // o enquadramento dela é o genérico por caminho.
+    if (slotD === 'comoFunciona') { abrirCropCaminho('comoFunciona.foto', 'Foto do Como funciona'); return; }
     if (ev.data.vazio) abrirAdicionarFoto(slotD); else abrirCrop(slotD);
     return;
   }
@@ -3668,6 +3691,19 @@ window.addEventListener('message', ev => {
   // enquadramento na hora. O gesto de abrir é o clique duplo.
   if (campoMsg.startsWith('foto:')) {
     const slot = campoMsg.slice(5);
+    // Foto própria do Como funciona (v24): leva o painel à seção e
+    // à linha da foto (o controle dela é por caminho, não é um slot
+    // de fotos.*).
+    if (slot === 'comoFunciona') {
+      secaoAtual = 'como-funciona'; abaAtual = 'conteudo';
+      document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+      renderTrilho(); renderPainelLateral();
+      rolarPainelAte(document.querySelector('[data-trocar-foto="comoFunciona.foto"]'));
+      if (innerWidth <= 900) $('#painel').classList.add('aberto');
+      $('#painel-trilha').textContent = 'Selecionado na prévia: foto do Como funciona (clique duas vezes na foto: enquadrar)';
+      definirSelecaoPrevia({ migalhas: ['Foto do Como funciona'], rotulo: 'Foto do Como funciona', irNivel: null, mover: null, duplicar: null, remover: null });
+      return;
+    }
     const secaoFoto = { hero: 'abertura', sobre: 'sobre', espaco1: 'espaco', espaco2: 'espaco', og: 'publicacao' }[slot];
     if (secaoFoto) {
       secaoAtual = secaoFoto; abaAtual = 'conteudo';

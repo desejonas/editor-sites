@@ -12,7 +12,7 @@
     "email": "",
     "modalidade": "ambos",
     "cidade": "Recife",
-    "endereco": "Galeria Joana d’Arc — Av. Herculano Bandeira, 513, Pina, Recife",
+    "endereco": "Galeria Joana d'Arc\nAv. Herculano Bandeira, 513, Pina, Recife",
     "dominio": "raizacardoso.com.br",
     "pacote": "so-pagina"
   },
@@ -20,15 +20,9 @@
     "rotulo": "Psicoterapia em Recife · On-line e presencial",
     "titulo": "Um espaço de escuta para cada fase da vida.",
     "abordagem": "Psicoterapia com orientação psicanalítica para crianças, adolescentes e adultos.",
-    "publicos": [
-      "adultos"
-    ],
-    "publicosLivres": [
-      "Crianças",
-      "Adolescentes",
-      "Adultos"
-    ],
-    "valor": "R$ 180",
+    "publicos": [],
+    "publicosLivres": [],
+    "valor": "180",
     "duracao": 40,
     "pacotes": "",
     "botaoHero": "Fale comigo"
@@ -74,16 +68,30 @@
         "titulo": "Sigilo profissional",
         "texto": "Tudo o que é conversado é protegido pelo sigilo profissional, conforme o Código de Ética do Psicólogo, respeitando os limites éticos e legais."
       }
-    ]
+    ],
+    "botaoMeio": "Tirar uma dúvida pelo WhatsApp",
+    "foto": {
+      "src": "https://raizacardoso.com.br/fotos/raiza-consultorio.jpg",
+      "foco": {
+        "x": 50,
+        "y": 20
+      },
+      "focoMobile": null,
+      "zoom": 1,
+      "pb": false,
+      "alt": "Raiza Cardoso em seu consultório"
+    }
   },
   "espaco": {
     "titulo": "O espaço",
-    "texto": "O atendimento presencial acontece em um consultório na Galeria Joana d’Arc, no Pina, em Recife. Penso o espaço como parte do trabalho: um lugar de escuta, protegido pelo sigilo, onde cada um pode falar de si no seu tempo. Para as crianças, o espaço também acolhe o brincar — jogos, desenhos e histórias.",
-    "enderecoLinha": "Galeria Joana d’Arc — Av. Herculano Bandeira, 513, Pina, Recife"
+    "texto": "O atendimento presencial acontece em um consultório na Galeria Joana d’Arc, no Pina, em Recife. Penso o espaço como parte do trabalho: um lugar de escuta, protegido pelo sigilo, onde cada um pode falar de si no seu tempo. Para as crianças, o espaço também acolhe o brincar — jogos, desenhos e histórias são, para elas, um modo de dizer o que ainda não se diz em palavras.",
+    "enderecoLinha": "Galeria Joana d’Arc — Av. Herculano Bandeira, 513, Pina, Recife."
   },
   "sobre": {
     "titulo": "Sobre Raiza Cardoso",
-    "texto": "Sou psicóloga clínica, formada pela Universidade Federal de Pernambuco (UFPE) em 2016, e desenvolvo meu trabalho a partir da abordagem psicanalítica. Entendo a prática clínica como um trabalho que exige constante construção — por isso, meu percurso é fundamentado na formação continuada, na análise pessoal e na supervisão clínica.\n\nMinha trajetória também é marcada pelo diálogo entre a Psicanálise e a Arte. Sou mestre em Estudos Contemporâneos das Artes pela Universidade Federal Fluminense (UFF), onde desenvolvi a pesquisa Duas Atrizes: uma aproximação autoficcional, explorando relações entre o teatro e a Psicanálise. Atualmente, aprofundo minha formação em Psicanálise com crianças no CPPL-PE.\n\nAtendo crianças, adolescentes e adultos, considerando as particularidades de cada fase da vida e a singularidade de cada sujeito."
+    "texto": "Sou psicóloga clínica, formada pela Universidade Federal de Pernambuco (UFPE) em 2016, e desenvolvo meu trabalho a partir da abordagem psicanalítica. Entendo a prática clínica como um trabalho que exige constante construção — por isso, meu percurso é fundamentado na formação continuada, na análise pessoal e na supervisão clínica.\n\nMinha trajetória também é marcada pelo diálogo entre a Psicanálise e a Arte. Sou mestre em Estudos Contemporâneos das Artes pela Universidade Federal Fluminense (UFF), onde desenvolvi a pesquisa Duas Atrizes: uma aproximação autoficcional, explorando relações entre o teatro e a Psicanálise. Atualmente, aprofundo minha formação em Psicanálise com crianças no CPPL-PE.\n\nAtendo crianças, adolescentes e adultos, considerando as particularidades de cada fase da vida e a singularidade de cada sujeito.",
+    "mostrarFoto": true,
+    "botao": "Fale comigo"
   },
   "faq": [
     {
@@ -108,7 +116,7 @@
     },
     {
       "p": "As sessões são on-line ou presenciais?",
-      "r": "Os atendimentos podem ser presenciais ou on-line. O presencial é na Galeria Joana d’Arc — Av. Herculano Bandeira, 513, Pina, Recife.",
+      "r": "Os atendimentos podem ser presenciais ou on-line. O presencial é na Galeria Joana d'Arc — Av. Herculano Bandeira, 513, Pina, Recife.",
       "r2": ""
     },
     {
@@ -126,7 +134,8 @@
   "convite": {
     "titulo": "Será um prazer receber você",
     "texto": "Se você sente que é o momento de olhar com mais atenção para suas questões, sua história e seus sentimentos, a psicoterapia pode ser um espaço para iniciar esse percurso.",
-    "botao": "Fale comigo"
+    "botaoFinal": "Agendar uma primeira conversa",
+    "mostrarPreco": false
   },
   "fotos": {
     "hero": {

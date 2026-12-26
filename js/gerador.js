@@ -127,11 +127,20 @@ export function gerarSiteHTML(estado, opcoes = {}) {
       ${estado.citacao.autoria ? `<cite${ed('citacao.autoria')}>— ${esc(estado.citacao.autoria)}</cite>` : ''}
     </blockquote>
   </section>` : '',
-    'como-funciona': () => `
+    'como-funciona': () => {
+      // Foto lateral da seção (v24): a foto própria do Como funciona
+      // (comoFunciona.foto, slot opcional) quando ela existe; senão a
+      // foto do Sobre — salvo quando o Sobre mostra a própria foto
+      // (sobre.mostrarFoto), caso em que a seção fica sem foto lateral.
+      const fotoPropria = estado.comoFunciona.foto && estado.comoFunciona.foto.src ? estado.comoFunciona.foto : null;
+      const fotoLado = fotoPropria
+        ? fotoHTML('comoFunciona', fotoPropria, 'foto-lado', ed('foto:comoFunciona'))
+        : (estado.sobre.mostrarFoto ? '' : fotoHTML('sobre', estado.fotos.sobre, 'foto-lado', ed('foto:sobre')));
+      return `
   <section id="como-funciona"${edOrdem('como-funciona')}>
     <h2 class="revelar"${ed('comoFunciona.tituloSecao')}>${esc(estado.comoFunciona.tituloSecao || 'Como funciona')}</h2>
-    <div class="colunas quadro">
-      ${fotoHTML('sobre', estado.fotos.sobre, 'foto-lado', ed('foto:sobre'))}
+    <div class="${fotoLado ? 'colunas quadro' : 'quadro'}">
+      ${fotoLado}
       <div class="miolo grade grade-1">
         ${estado.comoFunciona.passos.map((p, i) => `
         <article class="cartao revelar ${i === 1 ? 'a1' : i === 2 ? 'a2' : ''}"${edItem('comoFunciona.passos', i)}>
@@ -141,7 +150,8 @@ export function gerarSiteHTML(estado, opcoes = {}) {
         <a class="btn btn-secao revelar a3" href="${linkWhats(estado)}" target="_blank" rel="noopener"${ed('comoFunciona.botaoMeio')}>${esc(estado.comoFunciona.botaoMeio)}</a>
       </div>
     </div>
-  </section>`,
+  </section>`;
+    },
     'espaco': () => !temEspaco ? '' : `
   <section id="espaco"${edOrdem('espaco')}>
     <h2 class="revelar"${ed('espaco.titulo')}>${esc(estado.espaco.titulo)}</h2>
@@ -152,13 +162,30 @@ export function gerarSiteHTML(estado, opcoes = {}) {
     </div>
     ${estado.espaco.enderecoLinha ? `<p class="revelar endereco" style="margin-top:1.2rem; color:var(--suave)"${ed('espaco.enderecoLinha')}>${esc(estado.espaco.enderecoLinha)}</p>` : ''}
   </section>`,
-    'sobre': () => `
+    'sobre': () => {
+      // Botão opcional no fim do texto (v24): sobre.botao vazio, sem
+      // botão. Com sobre.mostrarFoto, a foto do Sobre vai ao lado do
+      // texto nesta seção (e deixa de aparecer no Como funciona).
+      const botaoSobre = estado.sobre.botao ? `<p><a class="btn" href="${linkWhats(estado)}" target="_blank" rel="noopener"${ed('sobre.botao')}>${esc(estado.sobre.botao)}</a></p>` : '';
+      const mioloSobre = paras(estado.sobre.texto).map(p => `<p${ed('sobre.texto')}>${nl2br(p)}</p>`).join('') + (botaoSobre ? '\n      ' + botaoSobre : '');
+      if (estado.sobre.mostrarFoto) return `
+  <section id="sobre"${edOrdem('sobre')}>
+    <h2 class="revelar"${ed('sobre.titulo')}>${esc(estado.sobre.titulo)}</h2>
+    <div class="colunas">
+      ${fotoHTML('sobre', estado.fotos.sobre, 'foto-lado', ed('foto:sobre'))}
+      <div class="miolo texto revelar a1">
+      ${mioloSobre}
+      </div>
+    </div>
+  </section>`;
+      return `
   <section id="sobre"${edOrdem('sobre')}>
     <h2 class="revelar"${ed('sobre.titulo')}>${esc(estado.sobre.titulo)}</h2>
     <div class="texto revelar a1">
-      ${paras(estado.sobre.texto).map(p => `<p${ed('sobre.texto')}>${nl2br(p)}</p>`).join('')}
+      ${mioloSobre}
     </div>
-  </section>`,
+  </section>`;
+    },
     'faq': () => `
   <section id="faq"${edOrdem('faq')}>
     <h2 class="revelar"${ed('faqTitulo')}>${esc(estado.faqTitulo || 'Perguntas frequentes')}</h2>
@@ -172,6 +199,9 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   const meio = (d.ordem || Object.keys(secoes)).map(id => secoes[id] ? secoes[id]() : '').join('');
 
   const precoLinha = `Sessões de ${estado.abertura.duracao} min · R$ ${esc(estado.abertura.valor)}`;
+  // Linha "Para …" do hero (v24): só existe quando há público —
+  // sem público nenhum, a linha não é emitida (antes saía "Para .").
+  const publicosHero = [...(estado.abertura.publicos || []), ...(estado.abertura.publicosLivres || [])];
   const ads = (estado.publicacao.adsId && estado.publicacao.adsRotulo)
     ? `\n<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(estado.publicacao.adsId)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(estado.publicacao.adsId)}');/* conversao: ${esc(estado.publicacao.adsRotulo)} */</script>` : '';
 
@@ -306,7 +336,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
       <h1 class="revelar"${ed('abertura.titulo')}>${nl2br(estado.abertura.titulo)}</h1>
       <p class="quem revelar a1"><strong${ed('ficha.nomeCompleto')}>${esc(nome)}</strong> · ${profissao} · CRP ${esc(f.crp)}</p>
       <p class="publicos revelar a2"${ed('abertura.abordagem')}>${esc(estado.abertura.abordagem)}</p>
-      <p class="para revelar a2">Para <strong${ed('abertura.publicos')}>${esc([...(estado.abertura.publicos || []), ...(estado.abertura.publicosLivres || [])].join(', '))}</strong>.</p>
+      ${publicosHero.length ? `<p class="para revelar a2">Para <strong${ed('abertura.publicos')}>${esc(publicosHero.join(', '))}</strong>.</p>` : ''}
       <div class="preco-linha revelar a3">
         <span class="preco-valor">R$ ${esc(estado.abertura.valor)} <small>/ sessão</small></span>
         <span class="preco-dur">Sessões de ${estado.abertura.duracao} minutos</span>
@@ -322,7 +352,7 @@ ${meio}
     <div class="final revelar">
       <h2 class="revelar"${ed('convite.titulo')}>${esc(estado.convite.titulo)}</h2>
       <p class="intro" style="margin-left:auto;margin-right:auto"${ed('convite.texto')}>${nl2br(estado.convite.texto)}</p>
-      <p class="preco-final">${precoLinha}</p>
+      ${estado.convite.mostrarPreco !== false ? `<p class="preco-final">${precoLinha}</p>` : ''}
       <a class="btn" href="${linkWhats(estado)}" target="_blank" rel="noopener"${ed('convite.botaoFinal')}>${esc(estado.convite.botaoFinal)}</a>
     </div>
   </section>
@@ -333,7 +363,7 @@ ${meio}
     <p class="f-nome"><strong>${esc(nome)}</strong></p>
     <p>${profissao} · CRP ${esc(f.crp)}</p>
     <p>Psicoterapia ${f.modalidade === 'online' ? 'on-line' : f.modalidade === 'presencial' ? 'presencial' : 'on-line e presencial'}</p>
-    ${f.endereco ? `<p>Atendimento presencial: ${esc(f.endereco)}</p>` : ''}
+    ${f.endereco ? `<p>Atendimento presencial: ${nl2br(f.endereco)}</p>` : ''}
     ${f.modalidade !== 'presencial' ? `<p${ed('publicacao.linhaOnline')}>${esc(estado.publicacao.linhaOnline || 'On-line para todo o Brasil')}</p>` : ''}
     ${f.email ? `<p>${esc(f.email)}</p>` : ''}
     ${estado.publicacao.credito ? `<p class="credito">${creditoHTML(estado)}</p>` : ''}

@@ -15,7 +15,7 @@
 //     a prova dele é o cenário de QA (qa-studio, cenario-v23).
 import { readFileSync } from 'node:fs';
 import { canonico, igualCanonico, converterParaModelo, TOKENS_IDENTIDADE } from '../js/conversor.js';
-import { aplicarCorrecoesDeAbertura, CORRECOES_ABERTURA } from '../js/correcoes.js';
+import { aplicarCorrecoesDeAbertura, CORRECOES_ABERTURA, corrigirRegistroRaizaV24 } from '../js/correcoes.js';
 import { SEMENTE_RAIZA_V17 } from '../js/semente-raiza-v17.js';
 import { ordemCampanha, secoesDaPagina, SECOES_CAMPANHA_MEIO } from '../js/estado-jonas.js';
 import { gerarPaginaJonasHTML } from '../js/gerador-jonas.js';
@@ -60,7 +60,10 @@ console.log('\n— Item A2: a correção de abertura sobre registros —');
   memoria.set('raiza-cardoso', { rascunho: clone(SEMENTE_RAIZA_V17), publicado: clone(SEMENTE_RAIZA_V17), historico: [], histIdx: -1 });
   const feitas = aplicarCorrecoesDeAbertura(lerReg, gravarReg);
   const reg = memoria.get('raiza-cardoso');
-  ok(feitas.length === 1 && feitas[0].partes.length === 2, 'registro intacto: as duas metades são corrigidas');
+  // ATUALIZADO NA V24: a cadeia tem DUAS correções — a da v23
+  // (modelo) e a da v24 (conteúdo idêntico ao ar) aplicam em
+  // sequência na mesma abertura, sobre as duas metades.
+  ok(feitas.length === 2 && feitas.every(f => f.partes.length === 2), 'registro intacto: as duas metades são corrigidas (v23 e v24 em cadeia)');
   ok(reg.rascunho.modelo === 1 && reg.publicado.modelo === 1, 'rascunho e publicado no modelo 1');
   ok(reg.rascunho.atualizadoEm > SEMENTE_RAIZA_V17.atualizadoEm, 'a metade corrigida ganha carimbo novo (vence a sincronização entre aparelhos)');
   const deNovo = aplicarCorrecoesDeAbertura(lerReg, gravarReg);
@@ -71,18 +74,22 @@ console.log('\n— Item A2: a correção de abertura sobre registros —');
   memoria.set('raiza-cardoso', { rascunho: editado, publicado: clone(SEMENTE_RAIZA_V17), historico: [], histIdx: -1 });
   const feitas2 = aplicarCorrecoesDeAbertura(lerReg, gravarReg);
   const reg2 = memoria.get('raiza-cardoso');
-  ok(feitas2.length === 1 && feitas2[0].partes.join() === 'publicado', 'metade editada: só o publicado (intacto) é corrigido');
+  // ATUALIZADO NA V24: as duas correções da cadeia agem, cada uma
+  // só sobre o publicado intacto.
+  ok(feitas2.length === 2 && feitas2.every(f => f.partes.join() === 'publicado'), 'metade editada: só o publicado (intacto) é corrigido, pelas duas correções');
   ok(reg2.rascunho.modelo === 3 && reg2.rascunho.faq[0].r === 'resposta que o Jonas editou', 'a edição dele NÃO é sobrescrita — o rascunho fica como ele deixou');
 
   memoria.clear();
   ok(aplicarCorrecoesDeAbertura(lerReg, gravarReg).length === 0, 'sem registro no aparelho: nada a corrigir (a semente nova já nasce certa)');
-  ok(CORRECOES_ABERTURA.length === 1 && CORRECOES_ABERTURA[0].id === 'raiza-cardoso-editorial-v23', 'a correção está registrada com id versionado');
+  // ATUALIZADO NA V24: a cadeia ganhou a segunda correção.
+  ok(CORRECOES_ABERTURA.length === 2 && CORRECOES_ABERTURA[0].id === 'raiza-cardoso-editorial-v23' && CORRECOES_ABERTURA[1].id === 'raiza-cardoso-identico-v24', 'as correções estão registradas com ids versionados, em ordem');
 
   ok(raizaDisco.modelo === 1, 'a semente em disco já nasce no modelo 1');
   ok(TOKENS_IDENTIDADE.every(t => raizaDisco.design.livre[t] === SEMENTE_RAIZA_V17.design.livre[t]), 'a semente em disco guarda os tokens dela na camada do site');
-  const { modelo: _m1, ...restoDisco } = raizaDisco;
-  const { modelo: _m2, ...restoSemente } = SEMENTE_RAIZA_V17;
-  ok(igualCanonico(restoDisco, restoSemente), 'a semente em disco difere da antiga SÓ no modelo');
+  // ATUALIZADO NA V24: a semente em disco não difere mais da
+  // antiga "só no modelo" — ela é o resultado EXATO da cadeia
+  // inteira (conversão da v23 + correção de conteúdo da v24).
+  ok(igualCanonico(corrigirRegistroRaizaV24(converterParaModelo(SEMENTE_RAIZA_V17, 1)), raizaDisco), 'a semente em disco é exatamente a cadeia v17 → v23 → v24 aplicada');
 }
 
 console.log('\n— Item B1: ordem da campanha —');
@@ -131,8 +138,8 @@ console.log('\n— Item B2: marcadores da prévia e invariantes do publicado —
 console.log('\n— Casca do programa —');
 {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(/editor-sites-v23/.test(sw), 'cache do service worker na v23');
-  ok(['./js/conversor.js', './js/correcoes.js', './js/semente-raiza-v17.js'].every(m => sw.includes(`'${m}'`)), 'os módulos novos (conversor, correções, semente) estão na casca — sem eles o app instalado quebra offline');
+  ok(/editor-sites-v24/.test(sw), 'cache do service worker na v24 (pino atualizado na rodada)');
+  ok(['./js/conversor.js', './js/correcoes.js', './js/semente-raiza-v17.js', './js/semente-raiza-v23.js'].every(m => sw.includes(`'${m}'`)), 'os módulos novos (conversor, correções, sementes) estão na casca — sem eles o app instalado quebra offline');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   ok(app.includes("from './correcoes.js'") && app.includes('aplicarCorrecoesDeAbertura(carregarRegistro, salvarRegistro)'), 'o app roda as correções de abertura no boot');
   ok(app.includes('naturezaDoEstado') && app.includes("id=\"barra-natureza\"") === false && app.includes("$('#barra-natureza')"), 'o selo de natureza está fiado no app (função + cabeçalho do editor)');
