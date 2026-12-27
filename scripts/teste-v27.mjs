@@ -172,8 +172,10 @@ ok(app.includes('contadorHTML') && app.includes('atualizarContador(el)'), 'o con
 ok(app.includes('dicaValidacaoHTML') && app.includes('dicaAlerta'), 'a dica de validação e o alerta da frase vazia estão fiados');
 ok(app.includes('otimizarEstadoParaPublicacao(e)') && app.includes('otimizarEstadoParaPublicacao(estadoPub)'), 'a otimização está nos dois fluxos de publicação');
 ok(app.includes('extrasDoc') && app.includes('DOCS.valoresDoEstado(e, extrasDoc)'), 'os documentos recebem os extras do registro');
-ok(app.includes('Studio v27'), 'o programa diz v27');
-ok(/editor-sites-v27/.test(sw) && sw.includes("'./js/checklist.js'") && sw.includes("'./js/validacao.js'") && sw.includes("'./js/limites.js'") && sw.includes("'./js/otimizar.js'"), 'o SW está na v27 com os módulos novos na casca');
+// ATUALIZADO NA V28: a versão corrente é a v28 (a v27 foi a
+// rodada em que estes módulos nasceram).
+ok(app.includes('Studio v28'), 'o programa diz a versão corrente (v28)');
+ok(/editor-sites-v28/.test(sw) && sw.includes("'./js/checklist.js'") && sw.includes("'./js/validacao.js'") && sw.includes("'./js/limites.js'") && sw.includes("'./js/otimizar.js'"), 'o SW está na versão corrente com os módulos da v27 na casca');
 ok(ler('../js/gerador.js').includes('padding:.5rem .15rem'), 'o alvo do link do crédito está no gerador (item 11)');
 ok(ler('../js/documentos-semente.js').includes('"texto": "{{valor-total}}"'), 'a semente do Anexo I usa os campos automáticos');
 

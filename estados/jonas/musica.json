@@ -31,7 +31,6 @@
    {
     "ano": "2007",
     "titulo": "Início dos estudos de violino",
-    "textoHTML": "Violino com Carla Cadêlha, no Conservatório Pernambucano de Música (CPM).",
     "foto": {
      "src": "./trabalhos/violino.webp",
      "alt": "",
@@ -41,12 +40,17 @@
      "classeFigura": "",
      "grupo": "musica",
      "preguicosa": true
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Violino com Carla Cadêlha, no Conservatório Pernambucano de Música (CPM)."
+     }
+    ]
    },
    {
     "ano": "2010–2011",
     "titulo": "Orquestra Sinfônica Jovem do CPM",
-    "textoHTML": "Violinista na orquestra jovem do Conservatório, sob regência de José Renato Accioly.",
     "foto": {
      "src": "./trabalhos/orquestra.webp",
      "alt": "",
@@ -56,12 +60,17 @@
      "classeFigura": "",
      "grupo": "musica",
      "preguicosa": true
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Violinista na orquestra jovem do Conservatório, sob regência de José Renato Accioly."
+     }
+    ]
    },
    {
     "ano": "2010–2023",
     "titulo": "Grupo Allegretto",
-    "textoHTML": "Viola da gamba no grupo de música antiga dirigido por Alberto Guerra.",
     "foto": {
      "src": "./trabalhos/gamba.webp",
      "alt": "",
@@ -71,12 +80,17 @@
      "classeFigura": "",
      "grupo": "musica",
      "preguicosa": true
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Viola da gamba no grupo de música antiga dirigido por Alberto Guerra."
+     }
+    ]
    },
    {
     "ano": "2010–2012",
     "titulo": "Ensemble Barroco Sonoro Ofício",
-    "textoHTML": "Música antiga, sob direção do maestro Sérgio Dias.",
     "foto": {
      "src": "./trabalhos/musica.webp",
      "alt": "",
@@ -86,12 +100,17 @@
      "classeFigura": "",
      "grupo": "musica",
      "preguicosa": true
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Música antiga, sob direção do maestro Sérgio Dias."
+     }
+    ]
    },
    {
     "ano": "2011–2012",
     "titulo": "Orquestra de Câmara da UFPE",
-    "textoHTML": "Violinista; em 2012, a série de concertos de Brandemburgo com a orquestra.",
     "foto": {
      "src": "./trabalhos/musica.webp",
      "alt": "",
@@ -101,12 +120,17 @@
      "classeFigura": "",
      "grupo": "musica",
      "preguicosa": true
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Violinista; em 2012, a série de concertos de Brandemburgo com a orquestra."
+     }
+    ]
    },
    {
     "ano": "Desde 2026",
     "titulo": "Komma",
-    "textoHTML": "Afinador e metrônomo de precisão, construídos por ele — as ferramentas do músico feitas com ouvido de violinista. Em construção. <a href=\"https://www.instagram.com/komma.tuner/\" target=\"_blank\" rel=\"noopener\">@komma.tuner</a>",
     "foto": {
      "src": "./komma-logo.webp",
      "alt": "",
@@ -116,12 +140,23 @@
      "classeFigura": "",
      "grupo": "musica",
      "preguicosa": true
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Afinador e metrônomo de precisão, construídos por ele — as ferramentas do músico feitas com ouvido de violinista. Em construção. "
+     },
+     {
+      "tipo": "link",
+      "rotulo": "@komma.tuner",
+      "href": "https://www.instagram.com/komma.tuner/",
+      "externo": true
+     }
+    ]
    },
    {
     "ano": "Desde 2026",
     "titulo": "Estudos de violino — CPM",
-    "textoHTML": "O retorno ao violino no Conservatório Pernambucano de Música, desde agosto de 2026, com a professora Denise Amorim. <a href=\"https://www.instagram.com/violinonas/\" target=\"_blank\" rel=\"noopener\">@violinonas</a>",
     "foto": {
      "src": "./trabalhos/violino.webp",
      "alt": "",
@@ -131,12 +166,23 @@
      "classeFigura": "",
      "grupo": "musica",
      "preguicosa": true
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "O retorno ao violino no Conservatório Pernambucano de Música, desde agosto de 2026, com a professora Denise Amorim. "
+     },
+     {
+      "tipo": "link",
+      "rotulo": "@violinonas",
+      "href": "https://www.instagram.com/violinonas/",
+      "externo": true
+     }
+    ]
    },
    {
     "ano": "—",
     "titulo": "Composição",
-    "textoHTML": "Composição autoral; obra registrada: “Híbrido” (2024), criação conjunta com Van Drunen.",
     "foto": {
      "src": "./trabalhos/composicao.webp",
      "alt": "",
@@ -146,7 +192,13 @@
      "classeFigura": "",
      "grupo": "musica",
      "preguicosa": true
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Composição autoral; obra registrada: “Híbrido” (2024), criação conjunta com Van Drunen."
+     }
+    ]
    }
   ],
   "apoio": {

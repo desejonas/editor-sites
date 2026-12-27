@@ -31,7 +31,6 @@
    {
     "periodo": "Desde 2024 · On-line",
     "titulo": "Desejo Instinto",
-    "textoHTML": "A newsletter no <a href=\"https://desejoinstinto.substack.com\" target=\"_blank\" rel=\"noopener\">Substack</a>: corpo, silêncio e linguagem.",
     "foto": {
      "src": "./trabalhos/escrita.webp",
      "alt": "",
@@ -41,7 +40,23 @@
      "classeFigura": "",
      "grupo": "escrita",
      "preguicosa": true
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "A newsletter no "
+     },
+     {
+      "tipo": "link",
+      "rotulo": "Substack",
+      "href": "https://desejoinstinto.substack.com",
+      "externo": true
+     },
+     {
+      "tipo": "texto",
+      "texto": ": corpo, silêncio e linguagem."
+     }
+    ]
    }
   ],
   "destino": "https://desejoinstinto.substack.com"

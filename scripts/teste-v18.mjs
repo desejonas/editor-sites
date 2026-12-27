@@ -119,7 +119,10 @@ ok(previaPar.includes(`--p: ${Math.round(p0 * 0.5 * 1000) / 1000}`), 'com parall
 // Grupo Animações no Design das páginas dele
 ok(app.includes("grupo('Animações'") || app.includes('grupoAnimacoesJonas'), 'o Design das páginas dele tem o grupo Animações');
 ok(app.includes('motion/campo.js'), 'o grupo diz onde a animação do túnel mora (motion/campo.js)');
-ok(app.includes('sem porta de configuração'), 'o grupo diz honestamente o que o painel NÃO alcança');
+// ATUALIZADO NA V28: fotos e velocidade do campo viraram estado
+// (a porta de configuração existe); o que o painel NÃO alcança
+// agora é o resto da coreografia — e o grupo segue dizendo.
+ok(app.includes('segue cravado no código do site'), 'o grupo diz honestamente o que o painel NÃO alcança');
 ok(app.includes('data-campo="conteudo.contato.parallax"'), 'o parallax do céu é campo de verdade do estado');
 // Etiqueta também no editor de cliente
 const previaCliente = gerarSiteHTML(JSON.parse(ler('../estados/clientes/raiza-cardoso.json')), { editor: true });

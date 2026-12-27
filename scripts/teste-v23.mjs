@@ -82,7 +82,11 @@ console.log('\n— Item A2: a correção de abertura sobre registros —');
   memoria.clear();
   ok(aplicarCorrecoesDeAbertura(lerReg, gravarReg).length === 0, 'sem registro no aparelho: nada a corrigir (a semente nova já nasce certa)');
   // ATUALIZADO NA V24: a cadeia ganhou a segunda correção.
-  ok(CORRECOES_ABERTURA.length === 2 && CORRECOES_ABERTURA[0].id === 'raiza-cardoso-editorial-v23' && CORRECOES_ABERTURA[1].id === 'raiza-cardoso-identico-v24', 'as correções estão registradas com ids versionados, em ordem');
+  // ATUALIZADO NA V28: a cadeia ganhou as cinco conversões de
+  // editabilidade das páginas do Jonas, depois das da Raiza.
+  ok(CORRECOES_ABERTURA.length === 7 && CORRECOES_ABERTURA[0].id === 'raiza-cardoso-editorial-v23' && CORRECOES_ABERTURA[1].id === 'raiza-cardoso-identico-v24' &&
+    CORRECOES_ABERTURA.slice(2).map(cc => cc.id).join(',') === 'jonas-inicio-editavel-v28,jonas-musica-editavel-v28,jonas-artes-cenicas-editavel-v28,jonas-artes-visuais-editavel-v28,jonas-escrita-editavel-v28',
+    'as correções estão registradas com ids versionados, em ordem');
 
   ok(raizaDisco.modelo === 1, 'a semente em disco já nasce no modelo 1');
   ok(TOKENS_IDENTIDADE.every(t => raizaDisco.design.livre[t] === SEMENTE_RAIZA_V17.design.livre[t]), 'a semente em disco guarda os tokens dela na camada do site');
@@ -138,7 +142,7 @@ console.log('\n— Item B2: marcadores da prévia e invariantes do publicado —
 console.log('\n— Casca do programa —');
 {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(/editor-sites-v27/.test(sw), 'cache do service worker na v27 (pino atualizado na v27)');
+  ok(/editor-sites-v28/.test(sw), 'cache do service worker na v28 (pino atualizado na v28)');
   ok(['./js/conversor.js', './js/correcoes.js', './js/semente-raiza-v17.js', './js/semente-raiza-v23.js'].every(m => sw.includes(`'${m}'`)), 'os módulos novos (conversor, correções, sementes) estão na casca — sem eles o app instalado quebra offline');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   ok(app.includes("from './correcoes.js'") && app.includes('aplicarCorrecoesDeAbertura(carregarRegistro, salvarRegistro)'), 'o app roda as correções de abertura no boot');

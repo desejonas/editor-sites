@@ -10,7 +10,9 @@
 // os pacotes JS são os do próprio site, referenciados no estado).
 // Publicar continua gated: nada aqui publica sozinho.
 import { dividirEmFileiras, fileirasDaJusta } from './estrutura.js';
-import { ordemCampanha } from './estado-jonas.js';
+import { ordemCampanha, ordemInicio } from './estado-jonas.js';
+import { htmlDe, textoRicoHTML } from './texto-rico.js';
+import { estudioHTMLDe, cabecalhoIndiceHTMLDe, citacaoContatoHTMLDe, scriptConfigCampo } from './secoes-inicio.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -186,6 +188,13 @@ function headPadraoHTML(estado, editor, assetsAoVivo) {
   // assets da página NO AR e os passa aqui (opcoes.assetsHTML); a
   // publicação segue com os do estado, intocada.
   const assets = editor && assetsAoVivo ? assetsAoVivo : c.assetsHTML;
+  // O campo de fotos do túnel (v28): a Início entrega a
+  // configuração do estado (fotos + velocidade) ao motion/
+  // campo.js do site, num script ANTES dos pacotes. Sem campo no
+  // estado (página pré-v28), nada é emitido e o campo do site
+  // segue nos padrões dele — os mesmos valores.
+  const cfgCampo = estado.pagina.formato === 'inicio' && estado.conteudo && estado.conteudo.tunel
+    ? scriptConfigCampo(estado.conteudo.tunel.campo) : '';
   return `<head>${editor ? `\n  <base href="${basePrevia(estado)}">${shimURLPrevia()}` : ''}
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -204,7 +213,7 @@ function headPadraoHTML(estado, editor, assetsAoVivo) {
   <link rel="icon" sizes="192x192" href="${p}favicon-wix-192.jpg" type="image/jpeg" />
   <link rel="shortcut icon" sizes="32x32" href="${p}favicon-wix-32.jpg" type="image/jpeg" />
   <link rel="apple-touch-icon" sizes="180x180" href="${p}favicon-wix-180.jpg" type="image/jpeg" />
-  ${scriptsHead(estado)}${c.headExtraHTML ? '\n  ' + c.headExtraHTML : ''}${assets ? '\n  ' + assets : ''}
+  ${scriptsHead(estado)}${c.headExtraHTML ? '\n  ' + c.headExtraHTML : ''}${cfgCampo ? '\n  ' + cfgCampo : ''}${assets ? '\n  ' + assets : ''}
 </head>`;
 }
 
@@ -225,6 +234,11 @@ function figureFoto(f, grupoPadrao, edAttr) {
 
 function blocoFotosHTML(b, i, editor) {
   const ed = editor ? ` data-ed="bloco:${i}"` : '';
+  // Marcador por foto (v28): clicar numa foto da prévia endereça
+  // a foto (bloco:foto) — o painel navega até ela e a barra
+  // flutuante ganha mover/duplicar/remover. Só no modo editor,
+  // como todos os data-ed: o publicado não muda um byte.
+  const edFoto = j => editor ? ` data-ed="foto:${i}:${j}"` : '';
   const fotos = b.fotos || [];
   if (b.tipo === 'grade') {
     // Recorte das células (v21): a Moda tem no ar grade--moda E
@@ -233,16 +247,16 @@ function blocoFotosHTML(b, i, editor) {
     // da proporção, como no ar. Sem o campo, a saída é a de antes.
     const cls = 'grade' + (b.colunas ? ` grade--${b.colunas}` : '') + (b.proporcao ? ` grade--${b.proporcao}` : '') + (b.recorte ? ` grade--${b.recorte}` : '');
     return `<section class="${cls}"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
-    ${fotos.map(f => figureFoto(f, b.grupo)).join('\n    ')}
+    ${fotos.map((f, j) => figureFoto(f, b.grupo, edFoto(j))).join('\n    ')}
   </section>`;
   }
   if (b.tipo === 'galeria') {
     if (!fotos.length) return '';
     const grande = { ...fotos[0], classeFigura: ((fotos[0].classeFigura || '') + ' galeria__grande').trim() };
     return `<section class="galeria"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
-    ${figureFoto(grande, b.grupo)}
+    ${figureFoto(grande, b.grupo, edFoto(0))}
     <div class="galeria__minis">
-      ${fotos.map((f, j) => `<button class="galeria__mini${j === 0 ? ' galeria__mini--ativa' : ''}" type="button"${f.razao != null ? ` style="--r:${f.razao}"` : ''} aria-label="Foto ${j + 1} de ${fotos.length}"><img src="${esc(f.src)}" alt="${esc(f.alt)}"${f.largura ? ` width="${f.largura}"` : ''}${f.altura ? ` height="${f.altura}"` : ''} draggable="false" loading="lazy" decoding="async"${estiloFoco(f, 50)} /></button>`).join('\n      ')}
+      ${fotos.map((f, j) => `<button class="galeria__mini${j === 0 ? ' galeria__mini--ativa' : ''}" type="button"${f.razao != null ? ` style="--r:${f.razao}"` : ''} aria-label="Foto ${j + 1} de ${fotos.length}"${edFoto(j)}><img src="${esc(f.src)}" alt="${esc(f.alt)}"${f.largura ? ` width="${f.largura}"` : ''}${f.altura ? ` height="${f.altura}"` : ''} draggable="false" loading="lazy" decoding="async"${estiloFoco(f, 50)} /></button>`).join('\n      ')}
     </div>
   </section>`;
   }
@@ -252,15 +266,17 @@ function blocoFotosHTML(b, i, editor) {
     // gerador emitia uma fileira única. O estado agora guarda os
     // tamanhos em `fileiras`; sem o campo, uma fileira só (a saída
     // de antes). A divisão nunca perde foto (estrutura.js).
-    const fileiras = dividirEmFileiras(fotos, fileirasDaJusta(b));
+    // (v28: a divisão carrega o índice da foto junto — o marcador
+    // da prévia endereça a foto na lista, não na fileira.)
+    const fileiras = dividirEmFileiras(fotos.map((f, j) => ({ f, j })), fileirasDaJusta(b));
     return `<section class="justa"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
     ${fileiras.map(linha => `<div class="justa__fileira">
-    ${linha.map(f => figureFoto(f, b.grupo)).join('\n    ')}
+    ${linha.map(x => figureFoto(x.f, b.grupo, edFoto(x.j))).join('\n    ')}
     </div>`).join('\n    ')}
   </section>`;
   }
   if (b.tipo === 'carrossel') {
-    const grupo = fotos.map(f => figureFoto(f, b.grupo)).join('\n      ');
+    const grupo = fotos.map((f, j) => figureFoto(f, b.grupo, edFoto(j))).join('\n      ');
     return `<section class="foto__carrossel"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
     <div class="foto__trilha">
       <div class="foto__grupo">
@@ -276,7 +292,7 @@ function blocoFotosHTML(b, i, editor) {
     return `<section class="foto__mergulhe"${b.rotulo ? ` aria-label="${esc(b.rotulo)}"` : ''}${ed}>
     <p class="foto__mergulhe-convite">${esc(b.convite)}</p>
     <h2>${esc(b.titulo)}</h2>
-    ${fotos.map(f => figureFoto(f, b.grupo)).join('\n    ')}
+    ${fotos.map((f, j) => figureFoto(f, b.grupo, edFoto(j))).join('\n    ')}
   </section>`;
   }
   if (b.tipo === 'manifesto') {
@@ -319,17 +335,20 @@ function corpoGaleria(e, editor) {
 
 function corpoLinhaDoTempo(e, editor) {
   const c = e.conteudo;
-  const marcos = c.parametros && c.parametros.ordem === 'decrescente' ? [...c.marcos].reverse() : c.marcos;
+  // O marcador da prévia endereça o marco no ESTADO — com a ordem
+  // decrescente, a posição na página inverte, o índice não.
+  const lista = c.marcos.map((m, i) => ({ m, i }));
+  const marcos = c.parametros && c.parametros.ordem === 'decrescente' ? lista.reverse() : lista;
   return `<h1 class="foto__titulo"${editor ? ' data-ed="secao:conteudo"' : ''}>${esc(c.titulo)}</h1>
   <div class="frente__intro">
     <p${editor ? ' data-ed="secao:conteudo"' : ''}>${esc(c.intro)}</p>
   </div>
   <div class="tempo">
-    ${marcos.map((m, i) => `<article class="tempo__item"${editor ? ' data-ed="secao:marcos"' : ''}>
+    ${marcos.map(({ m, i }) => `<article class="tempo__item"${editor ? ` data-ed="marco:${i}"` : ''}>
       <p class="tempo__ano">${esc(m.ano)}</p>
       <div>
         <h2>${esc(m.titulo)}</h2>
-        <p>${m.textoHTML}</p>
+        <p>${htmlDe(m, 'texto', 'textoHTML')}</p>
       </div>
       ${m.foto ? figureFoto(m.foto, 'musica') : ''}
     </article>`).join('\n    ')}
@@ -344,13 +363,14 @@ function corpoLinhaDoTempo(e, editor) {
 
 function corpoDoisAtos(e, editor) {
   const c = e.conteudo;
+  const textosDe = a => Array.isArray(a.textos) ? a.textos.map(textoRicoHTML) : (a.textosHTML || []);
   return `<h1 class="foto__titulo"${editor ? ' data-ed="secao:conteudo"' : ''}>${esc(c.titulo)}</h1>
-  ${c.atos.map((a, i) => `<article class="ato${i % 2 ? ' ato--invertido' : ''}"${editor ? ' data-ed="secao:atos"' : ''}>
+  ${c.atos.map((a, i) => `<article class="ato${i % 2 ? ' ato--invertido' : ''}"${editor ? ` data-ed="ato:${i}"` : ''}>
     ${a.foto ? figureFoto(a.foto, 'cenicas') : ''}
     <div>
       <p class="ato__rotulo">${esc(a.rotulo)}</p>
       <h2>${esc(a.titulo)}</h2>
-      ${a.textosHTML.map(t => `<p class="ato__texto">${t}</p>`).join('\n      ')}
+      ${textosDe(a).map(t => `<p class="ato__texto">${t}</p>`).join('\n      ')}
     </div>
   </article>`).join('\n  ')}`;
 }
@@ -362,11 +382,11 @@ function corpoTriptico(e, editor) {
     <p>${esc(c.intro)}</p>
   </div>
   <div class="tri">
-    ${c.paineis.map(pn => `<article class="tri__item"${editor ? ' data-ed="secao:paineis"' : ''}>
+    ${c.paineis.map((pn, i) => `<article class="tri__item"${editor ? ` data-ed="painel:${i}"` : ''}>
       ${pn.foto ? figureFoto(pn.foto, 'visuais') : ''}
       <p class="tri__periodo">${esc(pn.periodo)}</p>
       <h2>${esc(pn.titulo)}</h2>
-      <p class="tri__texto">${pn.textoHTML}</p>
+      <p class="tri__texto">${htmlDe(pn, 'texto', 'textoHTML')}</p>
       ${pn.botao ? `<a class="pilula" href="${esc(pn.botao.href)}">${esc(pn.botao.rotulo)}</a>` : ''}
     </article>`).join('\n    ')}
   </div>`;
@@ -378,12 +398,12 @@ function corpoCapitulos(e, editor) {
   <div class="frente__intro">
     <p>${esc(c.intro)}</p>
   </div>
-  ${c.capitulos.map((cp, i) => `<article class="capitulo"${editor ? ' data-ed="secao:capitulos"' : ''}>
+  ${c.capitulos.map((cp, i) => `<article class="capitulo"${editor ? ` data-ed="capitulo:${i}"` : ''}>
     <p class="capitulo__num">${String(i + 1).padStart(2, '0')}</p>
     <div>
       <p class="capitulo__periodo">${esc(cp.periodo)}</p>
       <h2>${esc(cp.titulo)}</h2>
-      <p class="capitulo__texto">${cp.textoHTML}</p>
+      <p class="capitulo__texto">${htmlDe(cp, 'texto', 'textoHTML')}</p>
     </div>
     ${cp.foto ? figureFoto(cp.foto, 'escrita') : ''}
   </article>`).join('\n  ')}`;
@@ -410,9 +430,9 @@ function corpoBotoes(e, editor) {
     <p class="links__sub">${esc(c.sub)}</p>
     <p class="links__cred">${esc(c.cred)}</p>
     <nav class="links__lista" aria-label="Links de Jonas Araújo">
-      ${c.botoes.map(b => {
+      ${c.botoes.map((b, i) => {
         const ext = /^https?:/.test(b.href);
-        return `<a class="pilula${b.destaque ? ' pilula--tinta' : ''} links__botao" href="${esc(b.href)}"${ext ? ' target="_blank" rel="noopener"' : ''}${editor ? ' data-ed="secao:botoes"' : ''}>${b.iconeSVG || ''}<span>${esc(b.rotulo)}</span>${b.via ? `<span class="links__sep" aria-hidden="true">·</span><span class="links__via">${esc(b.via)}</span>` : ''}</a>`;
+        return `<a class="pilula${b.destaque ? ' pilula--tinta' : ''} links__botao" href="${esc(b.href)}"${ext ? ' target="_blank" rel="noopener"' : ''}${editor ? ` data-ed="botao:${i}"` : ''}>${b.iconeSVG || ''}<span>${esc(b.rotulo)}</span>${b.via ? `<span class="links__sep" aria-hidden="true">·</span><span class="links__via">${esc(b.via)}</span>` : ''}</a>`;
       }).join('\n      ')}
     </nav>
     <a class="links__volta" href="${hrefAncora(e, 'topo')}" aria-label="Jonas Araújo — página inicial">${MARCA_SVG}
@@ -423,7 +443,7 @@ function corpoBotoes(e, editor) {
 function corpoInicio(e, globais, editor) {
   const c = e.conteudo, t = c.tunel;
   const ed = s => editor ? ` data-ed="secao:${s}"` : '';
-  const casos = t.casos.map((cs, i) => `<article class="caso"${ed('tunel')}>
+  const casos = t.casos.map((cs, i) => `<article class="caso"${editor ? ` data-ed="caso:${i}"` : ''}>
         <img class="caso__foto" src="${esc(cs.foto)}" alt="${esc(cs.alt)}" hidden />
         <p class="caso__num">${String(i + 1).padStart(2, '0')} / ${String(t.casos.length).padStart(2, '0')}</p>
         <div class="caso__texto">
@@ -456,15 +476,20 @@ function corpoInicio(e, globais, editor) {
   const marcarCru = (html, secao, tag) => editor
     ? String(html || '').replace('<' + tag, '<' + tag + ' data-ed="secao:' + secao + '"')
     : html;
-  const indice = `${marcarCru(c.indice.cabecalhoHTML, 'indice', 'section')}
+  // Cabeçalho do Índice (v28): com os dados (título + filtros no
+  // estado), o esqueleto sai de secoes-inicio.js; sem eles (estado
+  // pré-v28), vale o HTML cru guardado — os dois caminhos emitem
+  // os mesmos bytes.
+  const cabecalhoIndice = Array.isArray(c.indice.filtros) ? cabecalhoIndiceHTMLDe(c.indice) : c.indice.cabecalhoHTML;
+  const indice = `${marcarCru(cabecalhoIndice, 'indice', 'section')}
     <ul class="indice__lista"${ed('indice')}>
-      ${c.indice.itens.map(it => `<li class="linha" data-cat="${esc(it.cat)}" tabindex="0">
+      ${c.indice.itens.map((it, i) => `<li class="linha" data-cat="${esc(it.cat)}" tabindex="0"${editor ? ` data-ed="indice:${i}"` : ''}>
         <span class="linha__ano">${esc(it.ano).replace(/–/g, '–<wbr />')}</span>
         <span class="linha__cliente">${esc(it.nome)}</span>
         <span class="linha__disciplina">${esc(it.frente)}</span>
         <span class="linha__cidade">${esc(it.cidade)}</span>
         ${it.foto ? `<img class="linha__mini" src="${esc(it.foto)}" alt="" loading="lazy" />` : ''}
-        <span class="linha__desc"><span>${it.descricaoHTML}</span></span>
+        <span class="linha__desc"><span>${htmlDe(it, 'descricao', 'descricaoHTML')}</span></span>
       </li>`).join('\n      ')}
     </ul>
     <p class="indice__conta"${ed('indice')}><span data-conta>${c.indice.conta ? c.indice.conta.visiveis : c.indice.itens.length}</span> de ${c.indice.conta ? c.indice.conta.total : c.indice.itens.length} itens</p>
@@ -475,17 +500,20 @@ function corpoInicio(e, globais, editor) {
   // (ou = 1), a saída é IDÊNTICA à de hoje — a migração segue
   // provada; o parâmetro só existe quando ele mexe.
   const par = (typeof c.contato.parallax === 'number' && c.contato.parallax !== 1) ? c.contato.parallax : null;
+  // Citação do Contato (v28): estruturada (linhas de texto rico)
+  // quando o estado a tem; o HTML cru guardado, quando não.
+  const citacaoContato = c.contato.citacao ? citacaoContatoHTMLDe(c.contato.citacao) : c.contato.citacaoHTML;
   const contato = `<section class="contato" id="contato" aria-labelledby="contato-titulo"${ed('contato')}>
     <div class="contato__ceu" aria-hidden="true"${ed('contato')}>
-      ${c.contato.fotosFlutuantes.map(f => `<img class="flutua" src="${esc(f.src)}" alt="" loading="lazy" style="--x: ${f.x}%; --y: ${f.y}%; --w: ${f.w}; --p: ${par === null ? f.p : Math.round(f.p * par * 1000) / 1000}" />`).join('\n      ')}
+      ${c.contato.fotosFlutuantes.map((f, i) => `<img class="flutua" src="${esc(f.src)}" alt="" loading="lazy" style="--x: ${f.x}%; --y: ${f.y}%; --w: ${f.w}; --p: ${par === null ? f.p : Math.round(f.p * par * 1000) / 1000}"${editor ? ` data-ed="flutuante:${i}"` : ''} />`).join('\n      ')}
     </div>
-    ${marcarCru(c.contato.citacaoHTML, 'contato', 'figure')}
+    ${marcarCru(citacaoContato, 'contato', 'figure')}
     ${rodapeGlobalHTML(globais, e, { idContato: true, editor })}
   </section>`;
-  return `<section class="tunel" id="trajetoria" aria-label="Trabalhos de Jonas Araújo"${ed('tunel')}>
+  const tunel = `<section class="tunel" id="trajetoria" aria-label="Trabalhos de Jonas Araújo"${ed('tunel')}>
     <canvas class="tunel__cena" aria-hidden="true"${ed('tunel')}></canvas>
     <div class="tunel__hero">
-      <h1 class="tunel__frase"${ed('tunel')}>${t.fraseHTML}</h1>
+      <h1 class="tunel__frase"${ed('tunel')}>${htmlDe(t, 'frase', 'fraseHTML')}</h1>
       <div class="tunel__marca" aria-hidden="true"${ed('tunel')}>${MARCA_SVG}
 </div>
       <p class="tunel__dica"${ed('tunel')}>${esc(t.dica)}</p>
@@ -498,11 +526,17 @@ function corpoInicio(e, globais, editor) {
       <p class="tunel__fundo-frase"${ed('tunel')}>${esc(t.fundoFrase)}</p>
     </div>
     <div class="tunel__progresso" aria-hidden="true"><i></i></div>
-  </section>
-  ${marcarCru(c.estudioHTML, 'estudio', 'section')}
-  ${metodo}
-  ${indice}
-  ${contato}`;
+  </section>`;
+  // Estúdio (v28): decomposto em campos (secoes-inicio.js) quando
+  // o estado o tem; o HTML cru guardado, quando não — os dois
+  // caminhos emitem os mesmos bytes.
+  const estudio = marcarCru(c.estudio ? estudioHTMLDe(c.estudio) : c.estudioHTML, 'estudio', 'section');
+  // A ordem das seções do meio é DO ESTADO (v28, a receita
+  // ordemCampanha da v23): Abertura e Contato são as pontas
+  // fixas; Estúdio, Método e Índice entram na ordem gravada —
+  // na canônica, a página sai byte a byte como nasceu.
+  const partes = { tunel, estudio, metodo, indice, contato };
+  return ['tunel', ...ordemInicio(e), 'contato'].map(id => partes[id]).join('\n  ');
 }
 
 // ————————————————— Campanha (Psicoterapia) —————————————————
@@ -838,7 +872,19 @@ document.body.appendChild(edTag);
 function edRotuloDe(alvo){
   var campo = alvo.getAttribute('data-ed');
   if (ED_ROTULOS[campo]) return ED_ROTULOS[campo];
-  if (campo.indexOf('bloco:') === 0 && ED_ROTULOS['bloco:']) return ED_ROTULOS['bloco:'].replace('{n}', String(parseInt(campo.slice(6), 10) + 1));
+  // Prefixos de item (v28): 'bloco:2', 'foto:2:5', 'marco:3'… —
+  // qualquer chave do mapa terminada em ':' é um prefixo, e os
+  // números do marcador entram no rótulo já humanos ({n} é o
+  // primeiro, {m} o segundo, os dois contados de 1).
+  var chaves = Object.keys(ED_ROTULOS);
+  for (var k = 0; k < chaves.length; k++) {
+    var chave = chaves[k];
+    if (chave.charAt(chave.length - 1) !== ':' || campo.indexOf(chave) !== 0) continue;
+    var nums = campo.slice(chave.length).split(':');
+    return ED_ROTULOS[chave]
+      .replace('{n}', String(parseInt(nums[0], 10) + 1))
+      .replace('{m}', String(parseInt(nums[1] || '0', 10) + 1));
+  }
   return campo;
 }
 function edMostrarTag(alvo){

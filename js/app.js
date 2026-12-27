@@ -11,7 +11,8 @@ import { destinoPublicacao, montarPublicacaoPagina, verificarProtegidosCampanha 
 import { normalizarOpcoesCliente, cardapioDoModelo, estadoDoPedido, resumoEscolhas, MODOS_PUBLICOS, ROTULOS_FORMA_FOTO, ROTULOS_CANTOS, idModeloDoFormulario } from './pedidos.js';
 import { tipoDeMidia, nomeDeMidia, coletarMidiasDoSite, coletarMidiasDaPaginaJonas, juntarBanco } from './midia.js';
 import { gerarPaginaJonasHTML } from './gerador-jonas.js';
-import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas, ordemCampanha } from './estado-jonas.js';
+import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas, ordemCampanha, ordemInicio } from './estado-jonas.js';
+import { variaveisDoCSS, aplicarVariavelCSS } from './cores-campanha.js';
 import { explicarErro, ehErroCota, erroDeSessao } from './mensagens.js';
 import { aplicarCorrecoesDeAbertura } from './correcoes.js';
 import { temPublicado, dataPublicacao, origemDaBase, registroRedefinido } from './redefinir.js';
@@ -1633,7 +1634,7 @@ function renderPainel() {
 let infoIntermediario = null;   // null = ainda não verificado
 let pingEmAndamento = false;
 function textoIntermediario() {
-  let texto = 'Studio v27 · ' + (lerSessao()
+  let texto = 'Studio v28 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1652,7 +1653,7 @@ function pintarRodapePainel() {
       : infoIntermediario.estado === 'atualizado' ? 'atualizado'
       : infoIntermediario.estado === 'desatualizado' ? 'desatualizado' : 'não confirmado';
     ponto.className = 'ponto-intermediario ' + (estado === 'atualizado' ? 'ok' : estado === 'desatualizado' ? 'alerta' : 'neutro');
-    ponto.title = 'Studio v27 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
+    ponto.title = 'Studio v28 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
     ponto.setAttribute('aria-label', 'Estado do intermediário: ' + estado);
   }
   const cfg = document.getElementById('cfg-intermediario');
@@ -1789,9 +1790,12 @@ function renderTrilho() {
     // que já vem na ORDEM DO ESTADO — e ganham a alça de arrastar,
     // como nos sites de cliente. As pontas (Página, Abertura,
     // Convite, Protegidos, Globais) não têm alça: não se movem.
-    const meioCampanha = estado().pagina.formato === 'campanha' ? ordemCampanha(estado()) : [];
+    // Início (v28): a mesma receita, com a ordem dela.
+    const formatoTrilho = estado().pagina.formato;
+    const meioOrdenavel = formatoTrilho === 'campanha' ? ordemCampanha(estado())
+      : formatoTrilho === 'inicio' ? ordemInicio(estado()) : [];
     trilho.innerHTML = folhaCab + '<h4>Seções da página</h4>' + secoesDaPagina(estado())
-      .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${meioCampanha.includes(s.id) ? '<span class="trilho-alca" data-alca-trilho title="Arrastar para mudar a posição da seção na página">⠿</span>' : ''}${s.nome}</button>`).join('');
+      .map(s => `<button data-secao="${s.id}" class="${secaoAtual === s.id ? 'ativo' : ''}">${meioOrdenavel.includes(s.id) ? '<span class="trilho-alca" data-alca-trilho title="Arrastar para mudar a posição da seção na página">⠿</span>' : ''}${s.nome}</button>`).join('');
     trilho.querySelectorAll('button[data-secao]').forEach(b => b.onclick = () => {
       if (Date.now() - ultimoArrastoTrilho < 300) return; // foi arrasto, não clique
       secaoAtual = b.dataset.secao; abaAtual = 'conteudo';
@@ -1799,7 +1803,8 @@ function renderTrilho() {
       renderTrilho(); renderPainelLateral();
       $('#trilho-secoes').classList.remove('aberto');
     });
-    if (meioCampanha.length) ligarArrastoTrilhoCampanha();
+    if (formatoTrilho === 'campanha' && meioOrdenavel.length) ligarArrastoTrilhoCampanha();
+    if (formatoTrilho === 'inicio' && meioOrdenavel.length) ligarArrastoTrilhoInicio();
     return;
   }
   const temEspaco = estado().ficha.modalidade !== 'online';
@@ -1905,6 +1910,24 @@ function ligarArrastoTrilhoCampanha() {
     toast('Seção movida para a posição ' + (para + 1) + ' da página.');
   });
 }
+// Arrasto no trilho da INÍCIO (v28): a mesma máquina da campanha,
+// escrevendo em conteudo.ordemSecoes — a ordem que o gerador da
+// Início emite e que secoesDaPagina lê.
+function ligarArrastoTrilhoInicio() {
+  const itens = [];
+  document.querySelectorAll('#trilho-secoes button[data-secao]').forEach(b => {
+    const alca = b.querySelector('[data-alca-trilho]');
+    if (alca) itens.push({ el: b, alca, de: ordemInicio(estado()).indexOf(b.dataset.secao) });
+  });
+  ligarArrastoTrilho(itens, (de, alvoEl) => {
+    const ordem = ordemInicio(estado());
+    const para = ordem.indexOf(alvoEl.dataset.secao);
+    if (para < 0 || para === de) return;
+    mudou('conteudo.ordemSecoes', moverNaLista([...ordem], de, para));
+    renderTrilho(); renderPainelLateral();
+    toast('Seção movida para a posição ' + (para + 1) + ' da página.');
+  });
+}
 function ligarArrastoTrilhoLivre() {
   const itens = [];
   document.querySelectorAll('#trilho-secoes button[data-secao^="livre:"]').forEach(b => {
@@ -1959,6 +1982,17 @@ function rotulosPreviaJonas(e) {
   for (const s of secoesDaPagina(e)) mapa['secao:' + s.id] = s.nome + ' · Conteúdo';
   mapa['secao:globais'] = 'Elementos globais · painel: Elementos globais';
   mapa['bloco:'] = 'Bloco {n} da galeria · Conteúdo';
+  // Itens endereçáveis (v28): o clique na prévia navega ao item —
+  // a etiqueta diz o item e o grupo do painel onde ele se edita.
+  mapa['foto:'] = 'Foto {m} do bloco {n} · Conteúdo → Galeria';
+  mapa['caso:'] = 'Caso {n} do túnel · Conteúdo → Abertura';
+  mapa['indice:'] = 'Item {n} do Índice · Conteúdo → Índice';
+  mapa['marco:'] = 'Marco {n} · Conteúdo → Linha do tempo';
+  mapa['capitulo:'] = 'Capítulo {n} · Conteúdo → Capítulos';
+  mapa['painel:'] = 'Painel {n} · Conteúdo → Os três painéis';
+  mapa['ato:'] = 'Ato {n} · Conteúdo → Os dois atos';
+  mapa['botao:'] = 'Botão {n} · Conteúdo → Botões';
+  mapa['flutuante:'] = 'Foto {n} do céu do Contato · Conteúdo → Contato';
   if (e.pagina.formato === 'botoes') {
     mapa['foto:capa'] = 'Foto de capa · Conteúdo → Perfil';
     mapa['foto:retrato'] = 'Foto de retrato · Conteúdo → Perfil';
@@ -2162,6 +2196,18 @@ function campo(caminho, rotulo, tipo = 'text', opcoes = {}) {
   if (tipo === 'select') return `<label class="campo"><span>${rotulo}</span><select data-campo="${caminho}" id="${id}">${opcoes.valores.map(([val, rot]) => `<option value="${val}" ${String(v) === String(val) ? 'selected' : ''}>${rot}</option>`).join('')}</select></label>`;
   if (tipo === 'numero') return `<label class="campo"><span>${rotulo}</span><input type="number" data-campo="${caminho}" id="${id}" value="${v ?? ''}"></label>`;
   return `<label class="campo"><span>${rotulo}</span><input type="text" data-campo="${caminho}" id="${id}" value="${String(v ?? '').replace(/"/g, '&quot;')}">${contadorHTML(caminho, v)}${alerta}${opcoes.dica ? `<small class="dica">${opcoes.dica}</small>` : ''}</label>`;
+}
+// Seletor de classe do CSS do site (v28): os parâmetros que eram
+// TEXTO LIVRE com nome de classe (colunas/proporção/recorte da
+// grade, posição da citação) viram escolha entre as classes que
+// o CSS do site realmente tem — digitar errado não é mais um
+// caminho. Valor atual fora da lista (veio de fora do Studio)
+// entra como opção extra, para a abertura nunca o esconder.
+function campoClasseCSS(caminho, rotulo, opcoes) {
+  const v = lerCaminho(estado(), caminho);
+  const lista = [...opcoes];
+  if (v && !lista.some(([val]) => String(val) === String(v))) lista.push([v, v + ' (como está hoje)']);
+  return `<label class="campo"><span>${rotulo}</span><select data-campo="${caminho}">${lista.map(([val, rot]) => `<option value="${escHTML(val)}" ${String(v ?? '') === String(val) ? 'selected' : ''}>${rot}</option>`).join('')}</select></label>`;
 }
 function fotoCampo(slot, rotulo) {
   const foto = estado().fotos[slot];
@@ -4097,6 +4143,92 @@ function selecaoBlocoLivreEnd(endStr) {
   };
 }
 function selecaoBlocoLivre(i, j) { return selecaoBlocoLivreEnd(i + ':' + j); }
+
+// ————————————————— v28: seleção das páginas do Jonas —————————————————
+// Até a v27, a ponte da prévia dele só emitia clique e a barra
+// flutuante nascia com mover/duplicar/remover nulos — gesto
+// nenhum em 17 páginas. Com a conversão, os itens das listas
+// dele são endereçáveis (caso:N, marco:N, bloco:N, foto:B:F…)
+// e ganham a mesma seleção dos outros regimes: migalhas, mover
+// na lista-mãe e — nas listas abertas — duplicar e remover. As
+// seções ordenáveis (meio da campanha e da Início) ganham o
+// mover na ordem da página. Atos e painéis são de contagem fixa
+// por desenho ("os dois atos", "os três painéis"): mover sim,
+// duplicar/remover não.
+function specItemJonas(campoMsg) {
+  const m = /^([a-z]+):(\d+)(?::(\d+))?$/.exec(String(campoMsg || ''));
+  if (!m) return null;
+  const prefixo = m[1], i = Number(m[2]), b = m[3];
+  switch (prefixo) {
+    case 'caso': return { caminho: 'conteudo.tunel.casos', i, idSecao: 'tunel', nomeSecao: 'Abertura — Túnel e frentes', nomeItem: 'Caso', trio: true, ancora: 'caso:' + i };
+    case 'indice': return { caminho: 'conteudo.indice.itens', i, idSecao: 'indice', nomeSecao: 'Índice de trabalhos', nomeItem: 'Item', trio: true, ancora: 'indice:' + i };
+    case 'marco': return { caminho: 'conteudo.marcos', i, idSecao: 'marcos', nomeSecao: 'Linha do tempo', nomeItem: 'Marco', trio: true, ancora: 'marco:' + i };
+    case 'capitulo': return { caminho: 'conteudo.capitulos', i, idSecao: 'capitulos', nomeSecao: 'Capítulos', nomeItem: 'Capítulo', trio: true, ancora: 'capitulo:' + i };
+    case 'painel': return { caminho: 'conteudo.paineis', i, idSecao: 'paineis', nomeSecao: 'Os três painéis', nomeItem: 'Painel', trio: false, ancora: 'painel:' + i };
+    case 'ato': return { caminho: 'conteudo.atos', i, idSecao: 'atos', nomeSecao: 'Os dois atos', nomeItem: 'Ato', trio: false, ancora: 'ato:' + i };
+    case 'botao': return { caminho: 'conteudo.botoes', i, idSecao: 'botoes', nomeSecao: 'Botões', nomeItem: 'Botão', trio: true, ancora: 'botao:' + i };
+    case 'flutuante': return { caminho: 'conteudo.contato.fotosFlutuantes', i, idSecao: 'contato', nomeSecao: 'Contato e rodapé', nomeItem: 'Foto flutuante', trio: true, ancora: 'flutuante:' + i };
+    case 'bloco': return { caminho: 'conteudo.blocos', i, idSecao: 'conteudo', nomeSecao: 'Galeria', nomeItem: 'Bloco', trio: true, ancora: 'bloco:' + i };
+    case 'foto':
+      // 'foto:B:F' é foto de galeria; 'foto:hero', 'foto:sobre' e
+      // 'foto:espaco:N' são da campanha e têm caminho próprio.
+      if (b === undefined) return null;
+      return { caminho: `conteudo.blocos.${i}.fotos`, i: Number(b), idSecao: 'conteudo', nomeSecao: 'Bloco ' + (i + 1) + ' da galeria', nomeItem: 'Foto', trio: true, ancora: 'bloco:' + i };
+    default: return null;
+  }
+}
+function selecaoItemJonas(spec) {
+  const total = (lerCaminho(estado(), spec.caminho) || []).length;
+  return {
+    migalhas: [spec.nomeSecao, spec.nomeItem + ' ' + (spec.i + 1)],
+    rotulo: spec.nomeItem + ' ' + (spec.i + 1) + ' de ' + total,
+    irNivel: n => { if (n === 0) { secaoAtual = spec.idSecao; abaAtual = 'conteudo'; renderTrilho(); renderPainelLateral(); } },
+    mover: dir => { if (trocarEmLista(spec.caminho, spec.i, dir)) { renderPainelLateral(); definirSelecaoPrevia(selecaoItemJonas({ ...spec, i: spec.i + dir })); } },
+    duplicar: spec.trio ? () => { const arr = [...(lerCaminho(estado(), spec.caminho) || [])]; arr.splice(spec.i + 1, 0, clone(arr[spec.i])); mudou(spec.caminho, arr); renderPainelLateral(); definirSelecaoPrevia(selecaoItemJonas({ ...spec, i: spec.i + 1 })); toast(spec.nomeItem + ' duplicado.'); } : null,
+    remover: spec.trio ? () => { const arr = [...(lerCaminho(estado(), spec.caminho) || [])]; arr.splice(spec.i, 1); mudou(spec.caminho, arr); renderPainelLateral(); definirSelecaoPrevia(arr.length ? selecaoItemJonas({ ...spec, i: Math.min(spec.i, arr.length - 1) }) : null); toast(spec.nomeItem + ' removido. Desfazer: ⌘Z.'); } : null
+  };
+}
+function selecaoSecaoJonas(idSecao) {
+  const e = estado();
+  const formato = e.pagina.formato;
+  const ordem = formato === 'campanha' ? ordemCampanha(e) : formato === 'inicio' ? ordemInicio(e) : [];
+  const caminhoOrdem = formato === 'campanha' ? 'conteudo.ordem' : 'conteudo.ordemSecoes';
+  const idx = ordem.indexOf(idSecao);
+  const nome = (secoesDaPagina(e).find(s => s.id === idSecao) || {}).nome || idSecao;
+  return {
+    migalhas: [nome], rotulo: nome,
+    irNivel: () => { secaoAtual = idSecao; abaAtual = 'conteudo'; renderTrilho(); renderPainelLateral(); },
+    mover: idx >= 0 ? dir => { const o = [...ordem]; const j = idx + dir; if (j < 0 || j >= o.length) return; [o[idx], o[j]] = [o[j], o[idx]]; mudou(caminhoOrdem, o); renderTrilho(); renderPainelLateral(); definirSelecaoPrevia(selecaoSecaoJonas(idSecao)); } : null,
+    duplicar: null, remover: null
+  };
+}
+// A seleção que nasce de um clique na prévia dele: item
+// endereçável → a seleção do item; seção ordenável → a da
+// seção; o resto → a seleção nomeada de antes (sem ações).
+function selecaoDaPreviaJonas(campoMsg, migalhas) {
+  const spec = specItemJonas(campoMsg);
+  if (spec) return selecaoItemJonas(spec);
+  if (String(campoMsg || '').startsWith('secao:')) {
+    const id = String(campoMsg).slice(6);
+    const e = estado();
+    const ordenavel = (e.pagina.formato === 'campanha' && ordemCampanha(e).includes(id)) ||
+      (e.pagina.formato === 'inicio' && ordemInicio(e).includes(id));
+    if (ordenavel) return selecaoSecaoJonas(id);
+  }
+  return { migalhas: migalhas || [], rotulo: (migalhas || []).slice(-1)[0] || '', irNivel: null, mover: null, duplicar: null, remover: null };
+}
+function tratarCliqueItemJonas(campoMsg) {
+  const spec = specItemJonas(campoMsg);
+  if (!spec) return false;
+  secaoAtual = spec.idSecao; abaAtual = 'conteudo';
+  document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+  renderTrilho(); renderPainelLateral();
+  rolarPainelAte(document.querySelector(`[data-painel-item="${spec.ancora}"]`));
+  definirSelecaoPrevia(selecaoItemJonas(spec));
+  if (innerWidth <= 900) $('#painel').classList.add('aberto');
+  $('#painel-trilha').textContent = 'Selecionado na prévia: ' + spec.nomeItem + ' ' + (spec.i + 1);
+  return true;
+}
 // Fiação da barra flutuante (uma vez, na abertura do programa).
 (function ligarBarraSelecao() {
   const barra = $('#barra-selecao'); if (!barra) return;
@@ -4233,7 +4365,7 @@ window.addEventListener('message', ev => {
     // vazia, que as três pontes postam igual: campo '' e
     // migalhas vazias.
     if (!d.campo && !(d.migalhas && d.migalhas.length)) definirSelecaoPrevia(null);
-    else if (ehJonas(estado()) && !ehLivre(estado())) definirSelecaoPrevia({ migalhas: d.migalhas || [], rotulo: (d.migalhas || []).slice(-1)[0] || '', irNivel: null, mover: null, duplicar: null, remover: null });
+    else if (ehJonas(estado()) && !ehLivre(estado())) definirSelecaoPrevia(selecaoDaPreviaJonas(d.campo, d.migalhas));
     return;
   }
   // Páginas do zero (v19): cliques e gestos têm tratamento próprio.
@@ -4270,6 +4402,9 @@ window.addEventListener('message', ev => {
       }
       return;
     }
+    // Itens endereçáveis (v28): o clique navega ao item no painel
+    // e a barra flutuante ganha as ações dele (selecaoItemJonas).
+    if (ev.data.tipo === 'ed-clique' && tratarCliqueItemJonas(String(ev.data.campo || ''))) return;
     if (ev.data.tipo === 'ed-clique' && String(ev.data.campo || '').startsWith('secao:')) {
       const idSecao = String(ev.data.campo).slice(6);
       if (secoesDaPagina(estado()).some(s => s.id === idSecao)) {
@@ -4661,20 +4796,45 @@ $('#btn-config').addEventListener('click', () => {
 // sites de cliente (caminho no estado); listas usam os botões
 // data-jop/data-jadd com fábricas de item novo em J_NOVOS.
 const J_NOVOS = {
-  'marco': () => ({ ano: '', titulo: '', textoHTML: '', foto: { src: '', alt: '' } }),
+  'marco': () => ({ ano: '', titulo: '', texto: [], foto: { src: '', alt: '' } }),
   'marcador': () => ({ periodo: '', texto: '' }),
-  'ato': () => ({ rotulo: '', titulo: '', textosHTML: [''], foto: { src: '', alt: '' } }),
-  'painel': () => ({ periodo: '', titulo: '', textoHTML: '', botao: { rotulo: '', href: '' }, foto: { src: '', alt: '' } }),
-  'capitulo': () => ({ periodo: '', titulo: '', textoHTML: '', foto: { src: '', alt: '' } }),
+  'ato': () => ({ rotulo: '', titulo: '', textos: [[]], foto: { src: '', alt: '' } }),
+  'painel': () => ({ periodo: '', titulo: '', texto: [], botao: { rotulo: '', href: '' }, foto: { src: '', alt: '' } }),
+  'capitulo': () => ({ periodo: '', titulo: '', texto: [], foto: { src: '', alt: '' } }),
   'botao-link': () => ({ rotulo: '', via: '', href: '', destaque: false, iconeSVG: '' }),
   'faq-item': () => ({ p: '', r: '', r2: '' }),
   'pacote': () => ({ qtd: '', total: '', porSessao: '' }),
   'plano': () => ({ nome: '', valor: '', detalhe: '' }),
   'passo': () => ({ num: '', titulo: '', texto: '' }),
   'cartao': () => ({ frase: '', titulo: '', texto: '' }),
+  // v28: fábricas dos cartões que ganharam o "+ Adicionar" e dos
+  // tipos de bloco da galeria — cada uma com a forma EXATA que o
+  // gerador lê (a do 'cartao' servia a Para quem é, mas Pilares
+  // pede num e Ajuda não tem frase: forma errada na fábrica era
+  // o motivo do semAdicionar).
+  'pilar': () => ({ num: '', titulo: '', texto: '' }),
+  'cartao-simples': () => ({ titulo: '', texto: '' }),
+  'quadro-metodo': () => ({ foto: '', alt: '', href: '' }),
+  'etapa-metodo': () => ({ nome: '', frase: '' }),
+  'bloco-galeria': () => ({ tipo: 'galeria', rotulo: '', grupo: '', fotos: [] }),
+  'bloco-justa': () => ({ tipo: 'justa', rotulo: '', grupo: '', fotos: [] }),
+  'bloco-carrossel': () => ({ tipo: 'carrossel', rotulo: '', grupo: '', fotos: [] }),
+  'bloco-mergulhe': () => ({ tipo: 'mergulhe', rotulo: '', grupo: '', convite: '', titulo: '', fotos: [] }),
+  'bloco-manifesto': () => ({ tipo: 'manifesto', titulo: '', texto: '' }),
+  'bloco-fecho': () => ({ tipo: 'fecho', titulo: '', texto: '' }),
+  'bloco-hero': () => ({ tipo: 'hero', rotulo: '', grupo: '', fotos: [] }),
+  'bloco-citacaoFoto': () => ({ tipo: 'citacaoFoto', frase: '', autoria: '', classe: 'foto__citacao foto__citacao--centro' }),
+  'bloco-html': () => ({ tipo: 'html', html: '' }),
+  'frente-equipe': () => '',
+  'nota-margem': () => '',
+  'filtro-indice': () => ({ valor: '', rotulo: '', ativo: false }),
+  'paragrafo-rico': () => [{ tipo: 'texto', texto: '' }],
+  'linha-citacao': () => [{ tipo: 'texto', texto: '' }],
+  'texto-rico': () => [],
+  'foto-campo': () => '',
   'foto-campanha': () => ({ src: '', alt: '' }),
   'caso': () => ({ num: '', meta: ['', '', ''], cliente: '', resumo: '', foto: '', alt: '', botao: '' }),
-  'indice-item': () => ({ cat: 'artes-visuais', ano: '', nome: '', frente: '', cidade: '', foto: '', descricaoHTML: '' }),
+  'indice-item': () => ({ cat: 'artes-visuais', ano: '', nome: '', frente: '', cidade: '', foto: '', descricao: [] }),
   'foto-flutuante': () => ({ src: '', alt: '', x: 10, y: 10, w: 14, p: 0.9 }),
   'bloco-grade': () => ({ tipo: 'grade', rotulo: '', fotos: [] }),
   'menu-ancora': () => ({ rotulo: '', ancora: '' }),
@@ -4693,8 +4853,51 @@ function opEmLista(caminho, op, i, alvo) {
   else { mudou(caminho, arr); renderPainelLateral(); }
 }
 function editorLista(caminho, itens, camposHTML, opcoes = {}) {
-  return (itens || []).map((item, i) => `<div class="faq-item-ed"><div class="topo"><strong>${opcoes.rotulo ? opcoes.rotulo(item, i) : 'Item ' + (i + 1)}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="${caminho}" data-i="${i}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${caminho}" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${caminho}" data-i="${i}">Remover</button></span></div>${camposHTML(item, i, `${caminho}.${i}`)}</div>`).join('') +
+  // ancora (v28): o cartão ganha data-painel-item="prefixo:i" —
+  // é para ele que o clique na prévia rola o painel.
+  return (itens || []).map((item, i) => `<div class="faq-item-ed"${opcoes.ancora ? ` data-painel-item="${opcoes.ancora}:${i}"` : ''}><div class="topo"><strong>${opcoes.rotulo ? opcoes.rotulo(item, i) : 'Item ' + (i + 1)}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="${caminho}" data-i="${i}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${caminho}" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${caminho}" data-i="${i}">Remover</button></span></div>${camposHTML(item, i, `${caminho}.${i}`)}</div>`).join('') +
     (opcoes.semAdicionar ? '' : `<button class="btn-neutro" data-jadd="${opcoes.fabrica}" data-caminho="${caminho}">+ Adicionar</button>`);
+}
+
+// ————————————————— Texto rico (v28) —————————————————
+// O editor de SEGMENTOS: cada trecho do texto é um cartão com o
+// seu tipo (texto, link, quebra, destaque, âncora, itálico) e os
+// seus campos; subir/descer/remover por trecho e botões de
+// acrescentar trecho por tipo. É o componente que substitui os
+// campos de "HTML cru" das páginas dele — a forma editável do
+// que js/texto-rico.js analisa e emite. Trecho 'cru' (marcação
+// que o analisador não decompõe) segue editável como HTML, como
+// era antes: nada perde a superfície que tinha.
+const ROTULOS_SEGMENTO = { texto: 'Texto', link: 'Link', quebra: 'Quebra de linha', destaque: 'Destaque', ancora: 'Palavra com nota', italico: 'Itálico', cru: 'Trecho preservado' };
+const FABRICA_SEGMENTO = {
+  texto: () => ({ tipo: 'texto', texto: '' }),
+  link: () => ({ tipo: 'link', rotulo: '', href: '', externo: false }),
+  quebra: () => ({ tipo: 'quebra' }),
+  destaque: () => ({ tipo: 'destaque', texto: '' }),
+  ancora: () => ({ tipo: 'ancora', n: 0, texto: '' }),
+  italico: () => ({ tipo: 'italico', texto: '' })
+};
+function editorTextoRico(caminho, segmentos, opcoes = {}) {
+  const tipos = opcoes.tipos || ['texto', 'link', 'quebra'];
+  const linhas = (segmentos || []).map((s, i) => {
+    let camposSeg = '';
+    if (s.tipo === 'texto') camposSeg = `<label class="campo"><span>Texto</span><textarea data-rico-campo="texto" data-rico-base="${caminho}" data-rico-i="${i}">${escHTML(s.texto)}</textarea></label>`;
+    else if (s.tipo === 'link') camposSeg =
+      `<label class="campo"><span>Rótulo do link</span><input type="text" data-rico-campo="rotulo" data-rico-base="${caminho}" data-rico-i="${i}" value="${escHTML(s.rotulo)}"></label>` +
+      `<label class="campo"><span>Endereço (href)</span><input type="text" data-rico-campo="href" data-rico-base="${caminho}" data-rico-i="${i}" value="${escHTML(s.href)}"></label>` +
+      `<label class="campo"><span>Abrir em nova aba</span><select data-rico-campo="externo" data-rico-base="${caminho}" data-rico-i="${i}"><option value="false" ${!s.externo ? 'selected' : ''}>Não — na mesma aba</option><option value="true" ${s.externo ? 'selected' : ''}>Sim — nova aba</option></select></label>`;
+    else if (s.tipo === 'quebra') camposSeg = `<small class="dica" style="display:block">A frase quebra para a linha de baixo aqui — este trecho não tem texto.</small>`;
+    else if (s.tipo === 'destaque') camposSeg = `<label class="campo"><span>Texto em destaque</span><input type="text" data-rico-campo="texto" data-rico-base="${caminho}" data-rico-i="${i}" value="${escHTML(s.texto)}"></label>`;
+    else if (s.tipo === 'italico') camposSeg = `<label class="campo"><span>Texto em itálico</span><input type="text" data-rico-campo="texto" data-rico-base="${caminho}" data-rico-i="${i}" value="${escHTML(s.texto)}"></label>`;
+    else if (s.tipo === 'ancora') camposSeg =
+      `<label class="campo"><span>Palavra âncora</span><input type="text" data-rico-campo="texto" data-rico-base="${caminho}" data-rico-i="${i}" value="${escHTML(s.texto)}"></label>` +
+      `<label class="campo"><span>Número da nota (a nota N da margem se liga a esta palavra)</span><input type="number" data-rico-campo="n" data-rico-base="${caminho}" data-rico-i="${i}" value="${s.n ?? 0}"></label>`;
+    else if (s.tipo === 'cru') camposSeg = `<label class="campo"><span>Trecho preservado (HTML como está na página)</span><textarea data-rico-campo="html" data-rico-base="${caminho}" data-rico-i="${i}">${escHTML(s.html)}</textarea></label>`;
+    return `<div class="faq-item-ed"><div class="topo"><strong>${ROTULOS_SEGMENTO[s.tipo] || s.tipo} ${i + 1}</strong><span><button class="btn-neutro mini" data-rico-op="subir" data-rico-base="${caminho}" data-rico-i="${i}">↑</button> <button class="btn-neutro mini" data-rico-op="descer" data-rico-base="${caminho}" data-rico-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-rico-op="remover" data-rico-base="${caminho}" data-rico-i="${i}">Remover</button></span></div>${camposSeg}</div>`;
+  }).join('');
+  const botoes = tipos.filter(t => FABRICA_SEGMENTO[t]).map(t =>
+    `<button class="btn-neutro" data-rico-add="${t}" data-rico-base="${caminho}">+ ${ROTULOS_SEGMENTO[t]}</button>`).join(' ');
+  return linhas + `<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem">${botoes}</div>`;
 }
 function editorFotosBloco(bi, bloco, todosBlocos) {
   const cam = `conteudo.blocos.${bi}.fotos`;
@@ -4789,6 +4992,15 @@ function fotoCampanhaHTML(caminho, rotulo) {
     ${campo(caminho + '.alt', 'Texto alternativo')}
   </div>`;
 }
+// Linha de posição de uma seção do meio da Início (v28): a mesma
+// peça da campanha, escrevendo em conteudo.ordemSecoes — a ordem
+// que o gerador da Início emite e a lista de seções lê.
+function posicaoInicioHTML(id) {
+  const ordem = ordemInicio(estado());
+  const i = ordem.indexOf(id);
+  if (i < 0) return '';
+  return `<div class="posicao-secao"><span>Posição na página: <strong>${i + 1} de ${ordem.length}</strong> — a Abertura (túnel) e o Contato são fixos nas pontas.</span><span class="posicao-botoes"><button type="button" class="btn-neutro mini" data-pos-inicio="${id}:subir" ${i === 0 ? 'disabled' : ''}>↑ Subir</button> <button type="button" class="btn-neutro mini" data-pos-inicio="${id}:descer" ${i === ordem.length - 1 ? 'disabled' : ''}>↓ Descer</button></span></div>`;
+}
 // Linha de posição de uma seção do meio da campanha: onde ela está
 // na página e os botões de subir/descer — o caminho sem arrasto da
 // reordenação (o arrasto mora no trilho). Escreve em
@@ -4798,6 +5010,31 @@ function posicaoCampanhaHTML(id) {
   const i = ordem.indexOf(id);
   if (i < 0) return '';
   return `<div class="posicao-secao"><span>Posição na página: <strong>${i + 1} de ${ordem.length}</strong> — a Abertura e o Convite são fixos nas pontas.</span><span class="posicao-botoes"><button type="button" class="btn-neutro mini" data-pos-campanha="${id}:subir" ${i === 0 ? 'disabled' : ''}>↑ Subir</button> <button type="button" class="btn-neutro mini" data-pos-campanha="${id}:descer" ${i === ordem.length - 1 ? 'disabled' : ''}>↓ Descer</button></span></div>`;
+}
+// O campo de fotos do túnel (v28): a lista que a página entrega
+// ao motion/campo.js — uma linha por foto (miniatura, endereço,
+// subir/descer/remover), o lote de endereços e o botão de uma
+// foto por vez. A velocidade é campo irmão (conteudo.tunel.
+// campo.velocidade), editada no mesmo grupo do painel.
+function editorCampoFotos() {
+  const campoObj = (estado().conteudo.tunel && estado().conteudo.tunel.campo) || { fotos: [], velocidade: 1 };
+  const fotos = campoObj.fotos || [];
+  const linhas = fotos.map((src, i) => `<div class="foto-linha">
+    <img src="${escHTML(srcExibicaoCampanha(src))}" alt="">
+    <div class="foto-linha-campos">
+      <input type="text" data-campo="conteudo.tunel.campo.fotos.${i}" value="${escHTML(src)}" aria-label="Endereço da foto ${i + 1} do campo">
+    </div>
+    <span class="foto-linha-ops"><button class="btn-neutro mini" data-jop="subir" data-caminho="conteudo.tunel.campo.fotos" data-i="${i}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="conteudo.tunel.campo.fotos" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="conteudo.tunel.campo.fotos" data-i="${i}">✕</button></span>
+  </div>`).join('');
+  return grupo('O campo de fotos do túnel',
+    `<p style="margin-bottom:.75rem">As fotos que formam o campo da abertura e a velocidade dele. A lista nasce com as fotos de hoje (${fotos.length}); a página gerada a entrega ao <strong>motion/campo.js</strong> do site. No ar, a lista e a velocidade novas valem quando o pacote do site for reconstruído — até lá o campo segue como está, com estes mesmos valores como padrão.</p>` +
+    `<label class="campo"><span>Velocidade do campo (1 = a de hoje; 2 = o dobro; 0,5 = metade)</span><input type="number" step="0.1" min="0.2" max="3" data-campo="conteudo.tunel.campo.velocidade" value="${campoObj.velocidade ?? 1}"><small class="dica">Multiplica a velocidade das fotos: a travessia e o voo de chegada ficam mais curtos na mesma proporção.</small></label>` +
+    linhas +
+    `<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0">
+      <button class="btn-neutro" data-jadd="foto-campo" data-caminho="conteudo.tunel.campo.fotos">+ Adicionar uma foto</button>
+      <button class="btn-neutro" data-jlote-campo>Adicionar o lote abaixo</button>
+    </div>
+    <label class="campo"><span>Adicionar várias fotos (um endereço por linha, como estão no site — ex.: ./fluxo/001.jpg)</span><textarea id="lote-campo" rows="3" placeholder="./trabalhos/exemplo.webp"></textarea></label>`);
 }
 // Trocar foto por CAMINHO (a trocarFoto dos clientes é por slot de
 // estado.fotos; as fotos das páginas dele moram no conteúdo).
@@ -4832,10 +5069,20 @@ function htmlConteudoJonas() {
         campo('cabeca.ogImagem', 'Imagem de compartilhamento (URL)') +
         campo('cabeca.ogUrl', 'Endereço canônico (og:url)') +
         campo('cabeca.temaCor', 'Cor do tema (theme-color)') +
-        (e.pagina.formato === 'redirecionamento' ? `<small class="dica" style="display:block;margin-top:.5rem">Esta página é hoje um redirecionamento para a Psicoterapia — a frente Psicologia foi reunida a ela em 2026-12-21. Os capítulos antigos estão guardados fora do ar; aqui só os metadados se editam.</small>` : '') +
+        (e.pagina.formato === 'redirecionamento' ? `<small class="dica" style="display:block;margin-top:.5rem">Esta página é hoje um redirecionamento para a Psicoterapia — a frente Psicologia foi reunida a ela em 2026-12-21. Os capítulos antigos estão guardados fora do ar; aqui se editam os metadados, e o destino do redirecionamento tem seção própria no trilho.</small>` : '') +
         (e.pagina.formato === 'preservada' ? `<small class="dica" style="display:block;margin-top:.5rem">Página preservada como está no ar (experimento WebGL “Lente”): o corpo é mantido integral e só os metadados acima são editáveis.</small>` : '') +
         `<div style="margin-top:1rem">${checks}</div>`);
     }
+    case 'destino':
+      // Psicologia (v28): os quatro campos do redirecionamento —
+      // antes não apareciam em campo nenhum e a página inteira
+      // era uma caixa-preta de 0%.
+      return grupo('Destino do redirecionamento',
+        campo('conteudo.destino', 'Endereço de destino (para onde a página manda)') +
+        campo('conteudo.canonico', 'Endereço canônico (o endereço que os buscadores guardam)') +
+        campo('conteudo.tituloAba', 'Título da aba desta página (vazio = o título de Página)') +
+        campo('conteudo.textoLink', 'Texto do link (o que lê quem não é redirecionado na hora)') +
+        `<small class="dica" style="display:block;margin-top:.5rem">Quem abre a Psicologia é levado ao endereço de destino na hora; o link com este texto é o que resta na página para leitores e robôs.</small>`);
     case 'globais':
       return grupo('Elementos globais',
         `<p>Menu, cabeçalho, rodapé, transições entre frentes e as categorias da Fotografia vivem num documento só: editou aqui, vale para <strong>todas</strong> as suas páginas ao regenerar.</p>
@@ -4844,7 +5091,9 @@ function htmlConteudoJonas() {
     case 'tunel': {
       const t = c.tunel;
       return grupo('Abertura — frase e textos do túnel',
-        campo('conteudo.tunel.fraseHTML', 'Frase do túnel (aceita <em> para itálico)', 'textarea') +
+        (Array.isArray(t.frase)
+          ? `<p style="margin-bottom:.25rem"><strong>Frase do túnel</strong> — montada de trechos:</p>` + editorTextoRico('conteudo.tunel.frase', t.frase, { tipos: ['texto', 'link', 'quebra', 'italico'] })
+          : campo('conteudo.tunel.fraseHTML', 'Frase do túnel (aceita <em> para itálico)', 'textarea')) +
         campo('conteudo.tunel.fundoFrase', 'Frase do fundo (fim do túnel)') +
         campo('conteudo.tunel.dica', 'Dica de rolagem') +
         campo('conteudo.tunel.local', 'Local (canto da abertura)') +
@@ -4857,24 +5106,67 @@ function htmlConteudoJonas() {
           campo(`${cam}.foto`, 'Foto (endereço)') + campo(`${cam}.alt`, 'Foto (texto alternativo)') +
           `<label class="campo"><span>Botão do caso — texto (os dois vazios = sem botão)</span><input type="text" data-botao-caso="rotulo" data-i="${i}" value="${escHTML(caso.botao ? caso.botao.rotulo || '' : '')}"></label>` +
           `<label class="campo"><span>Botão do caso — endereço do link</span><input type="text" data-botao-caso="href" data-i="${i}" value="${escHTML(caso.botao ? caso.botao.href || '' : '')}"></label>`,
-          { fabrica: 'caso', rotulo: (caso, i) => 'Caso ' + (i + 1) + (caso.cliente ? ' — ' + escHTML(caso.cliente) : '') }));
+          { fabrica: 'caso', ancora: 'caso', rotulo: (caso, i) => 'Caso ' + (i + 1) + (caso.cliente ? ' — ' + escHTML(caso.cliente) : '') })) +
+        (t.campo ? editorCampoFotos() : '');
     }
-    case 'estudio':
+    case 'estudio': {
+      // v28: a seção decomposta em campos — manifesto e bio como
+      // texto rico (com as palavras-âncora das notas), retrato,
+      // frentes da equipe e notas da margem. Registro no formato
+      // antigo (a correção de abertura não o converteu) segue com
+      // o campo de HTML de antes — a mesma superfície, sem perda.
+      if (!c.estudio) {
+        return grupo('Estúdio (sobre)',
+          campo('conteudo.estudioHTML', 'Seção inteira (HTML preservado)', 'textarea', { dica: 'Esta seção guarda links e marcação próprios do site; é editável como HTML para a migração não perder nada. Mexa com o mesmo cuidado de um texto com links.' }));
+      }
+      const est = c.estudio;
       return grupo('Estúdio (sobre)',
-        campo('conteudo.estudioHTML', 'Seção inteira (HTML preservado)', 'textarea', { dica: 'Esta seção guarda links e marcação próprios do site; é editável como HTML para a migração não perder nada. Mexa com o mesmo cuidado de um texto com links.' }));
+        posicaoInicioHTML('estudio') +
+        campo('conteudo.estudio.rotulo', 'Rótulo da seção') +
+        `<p style="margin:.75rem 0 .25rem"><strong>Manifesto</strong> — o texto grande da seção, em trechos. As <strong>palavras com nota</strong> são as que recebem o fio da nota de mesmo número, na margem.</p>` +
+        editorTextoRico('conteudo.estudio.manifesto', est.manifesto, { tipos: ['texto', 'link', 'ancora', 'italico', 'quebra'] }) +
+        `<p style="margin:1rem 0 .25rem"><strong>Retrato</strong></p>` +
+        fotoCampanhaHTML('conteudo.estudio.retrato', 'Retrato') +
+        campo('conteudo.estudio.retrato.largura', 'Largura da foto (px no arquivo)', 'numero') +
+        campo('conteudo.estudio.retrato.altura', 'Altura da foto (px no arquivo)', 'numero')) +
+        grupo('Bio — os parágrafos',
+          (est.paragrafos || []).map((p, i) => `<div class="faq-item-ed" data-painel-item="paragrafo:${i}"><div class="topo"><strong>Parágrafo ${i + 1}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="conteudo.estudio.paragrafos" data-i="${i}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="conteudo.estudio.paragrafos" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="conteudo.estudio.paragrafos" data-i="${i}">Remover</button></span></div>${editorTextoRico(`conteudo.estudio.paragrafos.${i}`, p, { tipos: ['texto', 'link', 'ancora', 'italico', 'quebra'] })}</div>`).join('') +
+          `<button class="btn-neutro" data-jadd="paragrafo-rico" data-caminho="conteudo.estudio.paragrafos">+ Adicionar parágrafo</button>`) +
+        grupo('Equipe e notas da margem',
+          `<p style="margin-bottom:.25rem"><strong>Frentes da equipe</strong> — uma bolinha por frente, na ordem da lista.</p>` +
+          editorLista('conteudo.estudio.equipe', est.equipe, (r, i, cam) => campo(cam, 'Rótulo da frente'),
+            { fabrica: 'frente-equipe', rotulo: (r, i) => 'Frente ' + (i + 1) + (r ? ' — ' + escHTML(r) : '') }) +
+          `<p style="margin:1rem 0 .25rem"><strong>Notas da margem</strong> — a nota é endereçada pelo NÚMERO dela: a nota 3 se liga à palavra-âncora 3 do texto. Mover uma nota muda a palavra a que ela se liga.</p>` +
+          editorLista('conteudo.estudio.notas', est.notas, (t, i, cam) => campo(cam, 'Texto da nota ' + i),
+            { fabrica: 'nota-margem', rotulo: (t, i) => 'Nota ' + i + (t ? ' — ' + escHTML(t) : '') }));
+    }
     case 'metodo':
       return grupo('Como eu trabalho',
+        posicaoInicioHTML('metodo') +
+        `<small class="dica" style="display:block;margin-bottom:.5rem">Na página, quadros e etapas andam em pares (um quadro por etapa, na mesma ordem): ao acrescentar de um lado, acrescente do outro.</small>` +
         campo('conteudo.metodo.titulo', 'Título da seção') +
         editorLista('conteudo.metodo.quadros', c.metodo.quadros, (q, i, cam) =>
           campo(`${cam}.foto`, 'Foto do quadro (endereço)') + campo(`${cam}.alt`, 'Texto alternativo') + campo(`${cam}.href`, 'Link do quadro'),
-          { fabrica: 'cartao', rotulo: (q, i) => 'Quadro ' + (i + 1), semAdicionar: true }) +
+          { fabrica: 'quadro-metodo', rotulo: (q, i) => 'Quadro ' + (i + 1) }) +
         `<p style="margin:.75rem 0 .25rem"><strong>Etapas</strong></p>` +
         editorLista('conteudo.metodo.etapas', c.metodo.etapas, (et, i, cam) =>
           campo(`${cam}.nome`, 'Nome da etapa') + campo(`${cam}.frase`, 'Frase'),
-          { fabrica: 'cartao', rotulo: (et, i) => 'Etapa ' + (i + 1), semAdicionar: true }));
-    case 'indice':
+          { fabrica: 'etapa-metodo', rotulo: (et, i) => 'Etapa ' + (i + 1) }));
+    case 'indice': {
+      // v28: cabeçalho como dados (título + botões de filtro) e
+      // descrições como texto rico. No formato antigo, os campos
+      // de HTML de antes — a mesma superfície, sem perda.
+      const temFiltros = Array.isArray(c.indice.filtros);
       return grupo('Índice de trabalhos',
-        campo('conteudo.indice.cabecalhoHTML', 'Cabeçalho da seção (HTML preservado)', 'textarea', { dica: 'O cabeçalho do Índice (título e filtros) guarda marcação própria do site; é editável como HTML para a migração não perder nada.' }) +
+        posicaoInicioHTML('indice') +
+        (temFiltros
+          ? campo('conteudo.indice.titulo', 'Título da seção') +
+            `<p style="margin:.5rem 0 .25rem"><strong>Botões de filtro</strong> — o valor é a categoria que o botão mostra (o data-cat das linhas); o ativo é o que nasce apertado.</p>` +
+            editorLista('conteudo.indice.filtros', c.indice.filtros, (f, i, cam) =>
+              campo(`${cam}.rotulo`, 'Rótulo do botão') + campo(`${cam}.valor`, 'Categoria (data-filtro)') +
+              `<label class="campo"><span>É o filtro ativo ao abrir</span><select data-campo="${cam}.ativo"><option value="false" ${!f.ativo ? 'selected' : ''}>Não</option><option value="true" ${f.ativo ? 'selected' : ''}>Sim</option></select></label>`,
+              { fabrica: 'filtro-indice', rotulo: (f, i) => 'Filtro ' + (i + 1) + (f.rotulo ? ' — ' + escHTML(f.rotulo) : '') })
+          : campo('conteudo.indice.cabecalhoHTML', 'Cabeçalho da seção (HTML preservado)', 'textarea', { dica: 'O cabeçalho do Índice (título e filtros) guarda marcação própria do site; é editável como HTML para a migração não perder nada.' })) +
         `<small class="dica" style="display:block;margin-bottom:.5rem">${escHTML(c.indice.notaConta || '')}</small>` +
         campo('conteudo.indice.conta.visiveis', 'Contador — visíveis (número exibido)', 'numero') +
         campo('conteudo.indice.conta.total', 'Contador — total (número exibido)', 'numero') +
@@ -4883,18 +5175,30 @@ function htmlConteudoJonas() {
           campo(`${cam}.frente`, 'Frente') + campo(`${cam}.cidade`, 'Cidade') +
           campo(`${cam}.cat`, 'Categoria do filtro (data-cat)') +
           campo(`${cam}.foto`, 'Miniatura (endereço, vazio = sem foto)') +
-          campo(`${cam}.descricaoHTML`, 'Descrição (aceita links em HTML)', 'textarea'),
-          { fabrica: 'indice-item', rotulo: (it, i) => (i + 1) + ' — ' + escHTML(it.nome || 'sem nome') }));
-    case 'contato':
+          (Array.isArray(it.descricao)
+            ? `<p style="margin:.5rem 0 .25rem"><strong>Descrição</strong> — em trechos:</p>` + editorTextoRico(`${cam}.descricao`, it.descricao, { tipos: ['texto', 'link', 'quebra'] })
+            : campo(`${cam}.descricaoHTML`, 'Descrição (aceita links em HTML)', 'textarea')),
+          { fabrica: 'indice-item', ancora: 'indice', rotulo: (it, i) => (i + 1) + ' — ' + escHTML(it.nome || 'sem nome') }));
+    }
+    case 'contato': {
+      // v28: a citação estruturada — linhas de texto rico, com os
+      // trechos em destaque como tipo próprio. No formato antigo,
+      // o campo de HTML de antes.
+      const cit = c.contato.citacao;
       return grupo('Contato e rodapé',
-        campo('conteudo.contato.citacaoHTML', 'Citação do contato (HTML da figura)', 'textarea') +
-        `<p style="margin:.5rem 0 .25rem"><strong>Fotos flutuantes do céu do contato</strong></p>` +
+        (cit
+          ? `<p style="margin-bottom:.25rem"><strong>Citação do contato</strong> — uma linha por cartão, cada uma em trechos (o destaque é o trecho sublinhado da frase):</p>` +
+            (cit.linhas || []).map((l, i) => `<div class="faq-item-ed"><div class="topo"><strong>Linha ${i + 1}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="conteudo.contato.citacao.linhas" data-i="${i}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="conteudo.contato.citacao.linhas" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="conteudo.contato.citacao.linhas" data-i="${i}">Remover</button></span></div>${editorTextoRico(`conteudo.contato.citacao.linhas.${i}`, l, { tipos: ['texto', 'destaque', 'link'] })}</div>`).join('') +
+            `<button class="btn-neutro" data-jadd="linha-citacao" data-caminho="conteudo.contato.citacao.linhas">+ Adicionar linha</button>`
+          : campo('conteudo.contato.citacaoHTML', 'Citação do contato (HTML da figura)', 'textarea')) +
+        `<p style="margin:1rem 0 .25rem"><strong>Fotos flutuantes do céu do contato</strong></p>` +
         editorLista('conteudo.contato.fotosFlutuantes', c.contato.fotosFlutuantes, (f, i, cam) =>
           campo(`${cam}.src`, 'Foto (endereço)') + campo(`${cam}.alt`, 'Texto alternativo') +
           campo(`${cam}.x`, 'Posição horizontal no céu — x (%)', 'numero') + campo(`${cam}.y`, 'Posição vertical no céu — y (%)', 'numero') +
           campo(`${cam}.w`, 'Largura (unidade do céu)', 'numero') + campo(`${cam}.p`, 'Parallax (profundidade, ex.: 0.95)', 'numero'),
-          { fabrica: 'foto-flutuante', rotulo: (f, i) => 'Foto ' + (i + 1) }) +
+          { fabrica: 'foto-flutuante', ancora: 'flutuante', rotulo: (f, i) => 'Foto ' + (i + 1) }) +
         `<small class="dica" style="display:block;margin-top:.5rem">O rodapé desta página é o global — edite em Elementos globais. A profundidade do movimento destas fotos (o parallax do céu) se ajusta em Design → Animações.</small>`);
+    }
     case 'hero': {
       const h = c.hero;
       return grupo('Abertura da campanha',
@@ -4953,7 +5257,7 @@ function htmlConteudoJonas() {
         campo('conteudo.paraQuem.titulo', 'Título da seção') + campo('conteudo.paraQuem.intro', 'Introdução', 'textarea') +
         editorLista('conteudo.paraQuem.cartoes', c.paraQuem.cartoes, (it, i, cam) =>
           campo(`${cam}.frase`, 'Frase de abertura') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-          { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true }) +
+          { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1) }) +
         campo('conteudo.paraQuem.notaFinal', 'Nota final da seção', 'textarea'));
     case 'citacao':
       return grupo('Citação',
@@ -4969,7 +5273,7 @@ function htmlConteudoJonas() {
         campo('conteudo.comoFunciona.titulo', 'Título da seção') +
         editorLista('conteudo.comoFunciona.passos', c.comoFunciona.passos, (p, i, cam) =>
           campo(`${cam}.num`, 'Número') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-          { fabrica: 'passo', rotulo: (p, i) => 'Passo ' + (i + 1), semAdicionar: true }));
+          { fabrica: 'passo', rotulo: (p, i) => 'Passo ' + (i + 1) }));
     case 'psicanalise':
       return grupo('Psicanálise',
         posicaoCampanhaHTML('psicanalise') +
@@ -4980,7 +5284,7 @@ function htmlConteudoJonas() {
         campo('conteudo.pilares.titulo', 'Título da seção') +
         editorLista('conteudo.pilares.itens', c.pilares.itens, (it, i, cam) =>
           campo(`${cam}.num`, 'Numeral') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-          { fabrica: 'cartao', rotulo: (it, i) => 'Pilar ' + (i + 1), semAdicionar: true }));
+          { fabrica: 'pilar', rotulo: (it, i) => 'Pilar ' + (i + 1) }));
     case 'espaco':
       return grupo('O espaço',
         posicaoCampanhaHTML('espaco') +
@@ -5012,7 +5316,7 @@ function htmlConteudoJonas() {
         campo('conteudo.ajuda.titulo', 'Título da seção') +
         editorLista('conteudo.ajuda.cartoes', c.ajuda.cartoes, (it, i, cam) =>
           campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-          { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1), semAdicionar: true }));
+          { fabrica: 'cartao-simples', rotulo: (it, i) => 'Cartão ' + (i + 1) }));
     case 'convite':
       return grupo('Convite e rodapé próprio',
           campo('conteudo.convite.titulo', 'Título do convite') +
@@ -5048,7 +5352,7 @@ function htmlConteudoJonas2() {
           corpo = campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea');
         } else if (b.tipo === 'citacaoFoto') {
           corpo = campo(`${cam}.frase`, 'Frase', 'textarea') + campo(`${cam}.autoria`, 'Autoria') +
-            campo(`${cam}.classe`, 'Classe da citação (posição/estilo no CSS do site)');
+            campoClasseCSS(`${cam}.classe`, 'Posição da citação (classe do CSS do site)', [['foto__citacao foto__citacao--esq', 'À esquerda'], ['foto__citacao foto__citacao--centro', 'Ao centro']]);
         } else if (b.tipo === 'html') {
           corpo = campo(`${cam}.html`, 'Trecho (HTML preservado)', 'textarea');
         } else if (b.tipo === 'mergulhe') {
@@ -5057,9 +5361,9 @@ function htmlConteudoJonas2() {
           corpo = comuns + editorFotosBloco(bi, b, c.blocos);
         } else if (b.tipo === 'grade') {
           corpo = comuns +
-            campo(`${cam}.colunas`, 'Colunas (classe do CSS do site, ex.: 4, 6, 7)') +
-            campo(`${cam}.proporcao`, 'Proporção (classe do CSS do site, ex.: c45, c23 — vazio = livre)') +
-            campo(`${cam}.recorte`, 'Recorte das células (classe do CSS do site — a Moda usa c23)', 'select', { valores: [['', 'Sem recorte'], ['c23', 'c23 — retrato alto'], ['c32', 'c32 — retrato'], ['c45', 'c45 — quase quadrado']] }) +
+            campoClasseCSS(`${cam}.colunas`, 'Colunas da grade (classe do CSS do site)', [['', 'Sem classe de colunas'], ['3', '3 colunas'], ['4', '4 colunas'], ['6', '6 colunas'], ['7', '7 colunas']]) +
+            campoClasseCSS(`${cam}.proporcao`, 'Proporção das células (classe do CSS do site)', [['', 'Livre — sem proporção fixa'], ['c23', 'c23 — retrato alto'], ['c32', 'c32 — retrato'], ['c45', 'c45 — quase quadrado'], ['moda', 'moda — a grade da página Moda']]) +
+            campoClasseCSS(`${cam}.recorte`, 'Recorte das células (classe do CSS do site — a Moda usa c23)', [['', 'Sem recorte'], ['c23', 'c23 — retrato alto'], ['c32', 'c32 — retrato'], ['c45', 'c45 — quase quadrado']]) +
             editorFotosBloco(bi, b, c.blocos);
         } else if (b.tipo === 'justa') {
           corpo = comuns +
@@ -5068,13 +5372,14 @@ function htmlConteudoJonas2() {
         } else {
           corpo = comuns + editorFotosBloco(bi, b, c.blocos);
         }
-        return `<div class="faq-item-ed"><div class="topo"><strong>${bi + 1} · ${ROTULOS_BLOCO[b.tipo] || b.tipo}${b.rotulo ? ' — ' + escHTML(b.rotulo) : ''}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="conteudo.blocos" data-i="${bi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="conteudo.blocos" data-i="${bi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="conteudo.blocos" data-i="${bi}">Remover</button></span></div>${corpo}</div>`;
+        return `<div class="faq-item-ed" data-painel-item="bloco:${bi}"><div class="topo"><strong>${bi + 1} · ${ROTULOS_BLOCO[b.tipo] || b.tipo}${b.rotulo ? ' — ' + escHTML(b.rotulo) : ''}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="conteudo.blocos" data-i="${bi}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="conteudo.blocos" data-i="${bi}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="conteudo.blocos" data-i="${bi}">Remover</button></span></div>${corpo}</div>`;
       }).join('');
       return grupoEstruturaJonas() + grupo('Galeria — blocos e fotos',
         campo('conteudo.titulo', 'Título da página') +
         blocosHTML +
-        `<button class="btn-neutro" data-jadd="bloco-grade" data-caminho="conteudo.blocos">+ Adicionar bloco de grade</button>
-         <small class="dica" style="display:block;margin-top:.5rem">Gestão em lote: cole vários endereços de foto de uma vez em qualquer bloco. Reordenar é pelos botões ↑ ↓ de cada foto e de cada bloco.</small>`);
+        `<label class="campo"><span>Tipo do novo bloco</span><select id="novo-bloco-tipo">${Object.entries(ROTULOS_BLOCO).map(([tipo, rot]) => `<option value="${tipo}" ${tipo === 'grade' ? 'selected' : ''}>${rot}</option>`).join('')}</select></label>
+         <button class="btn-neutro" data-jadd-tipo>+ Adicionar bloco deste tipo</button>
+         <small class="dica" style="display:block;margin-top:.5rem">O bloco novo nasce vazio, no fim da página — fotos e textos se preenchem no cartão dele. Gestão em lote: cole vários endereços de foto de uma vez em qualquer bloco. Reordenar é pelos botões ↑ ↓ de cada foto e de cada bloco, ou clicando na prévia.</small>`);
     }
     case 'marcos':
       return grupo('Linha do tempo',
@@ -5083,9 +5388,11 @@ function htmlConteudoJonas2() {
         campo('conteudo.parametros.ordem', 'Ordem dos marcos', 'select', { valores: [['crescente', 'Cronológica — do mais antigo ao mais recente'], ['decrescente', 'Inversa — do mais recente ao mais antigo']] }) +
         editorLista('conteudo.marcos', c.marcos, (m, i, cam) =>
           campo(`${cam}.ano`, 'Ano/período') + campo(`${cam}.titulo`, 'Título') +
-          campo(`${cam}.textoHTML`, 'Texto (aceita links em HTML)', 'textarea') +
+          (Array.isArray(m.texto)
+            ? `<p style="margin:.5rem 0 .25rem"><strong>Texto</strong> — em trechos:</p>` + editorTextoRico(`${cam}.texto`, m.texto, { tipos: ['texto', 'link', 'quebra', 'italico'] })
+            : campo(`${cam}.textoHTML`, 'Texto (aceita links em HTML)', 'textarea')) +
           campo(`${cam}.foto.src`, 'Foto (endereço)') + campo(`${cam}.foto.alt`, 'Foto (texto alternativo)'),
-          { fabrica: 'marco', rotulo: (m, i) => escHTML(m.ano || 'Marco ' + (i + 1)) }));
+          { fabrica: 'marco', ancora: 'marco', rotulo: (m, i) => escHTML(m.ano || 'Marco ' + (i + 1)) }));
     case 'apoio':
       return grupo('Textos de apoio',
         campo('conteudo.apoio.titulo', 'Título do bloco de apoio') +
@@ -5097,20 +5404,25 @@ function htmlConteudoJonas2() {
         campo('conteudo.titulo', 'Título da página') +
         editorLista('conteudo.atos', c.atos, (a, i, cam) =>
           campo(`${cam}.rotulo`, 'Rótulo (Ato I / Ato II)') + campo(`${cam}.titulo`, 'Título') +
-          (a.textosHTML || []).map((t, ti) => campo(`${cam}.textosHTML.${ti}`, 'Texto ' + (ti + 1) + ' (HTML)', 'textarea')).join('') +
-          `<button class="btn-neutro" data-jadd="paragrafo" data-caminho="${cam}.textosHTML">+ Adicionar texto</button>` +
+          (Array.isArray(a.textos)
+            ? (a.textos || []).map((t, ti) => `<div class="faq-item-ed"><div class="topo"><strong>Texto ${ti + 1}</strong><span><button class="btn-neutro mini" data-jop="subir" data-caminho="${cam}.textos" data-i="${ti}">↑</button> <button class="btn-neutro mini" data-jop="descer" data-caminho="${cam}.textos" data-i="${ti}">↓</button> <button class="btn-neutro mini perigo" data-jop="remover" data-caminho="${cam}.textos" data-i="${ti}">Remover</button></span></div>${editorTextoRico(`${cam}.textos.${ti}`, t, { tipos: ['texto', 'link', 'quebra', 'italico'] })}</div>`).join('') +
+              `<button class="btn-neutro" data-jadd="texto-rico" data-caminho="${cam}.textos">+ Adicionar texto</button>`
+            : (a.textosHTML || []).map((t, ti) => campo(`${cam}.textosHTML.${ti}`, 'Texto ' + (ti + 1) + ' (HTML)', 'textarea')).join('') +
+              `<button class="btn-neutro" data-jadd="paragrafo" data-caminho="${cam}.textosHTML">+ Adicionar texto</button>`) +
           campo(`${cam}.foto.src`, 'Foto principal (endereço)') + campo(`${cam}.foto.alt`, 'Foto principal (texto alternativo)'),
-          { fabrica: 'ato', rotulo: (a, i) => escHTML(a.rotulo || 'Ato ' + (i + 1)), semAdicionar: true }));
+          { fabrica: 'ato', ancora: 'ato', rotulo: (a, i) => escHTML(a.rotulo || 'Ato ' + (i + 1)), semAdicionar: true }));
     case 'paineis':
       return grupo('Os três painéis',
         campo('conteudo.titulo', 'Título da página') +
         campo('conteudo.intro', 'Introdução', 'textarea') +
         editorLista('conteudo.paineis', c.paineis, (p, i, cam) =>
           campo(`${cam}.periodo`, 'Período') + campo(`${cam}.titulo`, 'Título') +
-          campo(`${cam}.textoHTML`, 'Texto (HTML)', 'textarea') +
+          (Array.isArray(p.texto)
+            ? `<p style="margin:.5rem 0 .25rem"><strong>Texto</strong> — em trechos:</p>` + editorTextoRico(`${cam}.texto`, p.texto, { tipos: ['texto', 'link', 'quebra', 'italico'] })
+            : campo(`${cam}.textoHTML`, 'Texto (HTML)', 'textarea')) +
           campo(`${cam}.botao.rotulo`, 'Botão — rótulo') + campo(`${cam}.botao.href`, 'Botão — endereço') +
           campo(`${cam}.foto.src`, 'Foto (endereço)') + campo(`${cam}.foto.alt`, 'Foto (texto alternativo)'),
-          { fabrica: 'painel', rotulo: (p, i) => escHTML(p.titulo || 'Painel ' + (i + 1)), semAdicionar: true }));
+          { fabrica: 'painel', ancora: 'painel', rotulo: (p, i) => escHTML(p.titulo || 'Painel ' + (i + 1)), semAdicionar: true }));
     case 'capitulos':
       return grupo('Capítulos',
         campo('conteudo.titulo', 'Título da página') +
@@ -5118,9 +5430,11 @@ function htmlConteudoJonas2() {
         campo('conteudo.destino', 'Destino (endereço da newsletter)') +
         editorLista('conteudo.capitulos', c.capitulos, (cp, i, cam) =>
           campo(`${cam}.periodo`, 'Período') + campo(`${cam}.titulo`, 'Título') +
-          campo(`${cam}.textoHTML`, 'Texto (HTML)', 'textarea') +
+          (Array.isArray(cp.texto)
+            ? `<p style="margin:.5rem 0 .25rem"><strong>Texto</strong> — em trechos:</p>` + editorTextoRico(`${cam}.texto`, cp.texto, { tipos: ['texto', 'link', 'quebra', 'italico'] })
+            : campo(`${cam}.textoHTML`, 'Texto (HTML)', 'textarea')) +
           campo(`${cam}.foto.src`, 'Foto (endereço)') + campo(`${cam}.foto.alt`, 'Foto (texto alternativo)'),
-          { fabrica: 'capitulo', rotulo: (cp, i) => escHTML(cp.titulo || 'Capítulo ' + (i + 1)) }));
+          { fabrica: 'capitulo', ancora: 'capitulo', rotulo: (cp, i) => escHTML(cp.titulo || 'Capítulo ' + (i + 1)) }));
     case 'perfil':
       return grupo('Perfil',
         fotoCampo('capa', 'Foto de capa') +
@@ -5136,16 +5450,34 @@ function htmlConteudoJonas2() {
           campo(`${cam}.href`, 'Endereço (href)') +
           `<label class="campo"><span>Destaque (botão cheio)</span><select data-campo="${cam}.destaque"><option value="false" ${!b.destaque ? 'selected' : ''}>Não</option><option value="true" ${b.destaque ? 'selected' : ''}>Sim</option></select></label>` +
           campo(`${cam}.iconeSVG`, 'Ícone (SVG)', 'textarea'),
-          { fabrica: 'botao-link', rotulo: (b, i) => escHTML(b.rotulo || 'Botão ' + (i + 1)) }));
+          { fabrica: 'botao-link', ancora: 'botao', rotulo: (b, i) => escHTML(b.rotulo || 'Botão ' + (i + 1)) }));
   }
   return '';
 }
 
+// Cores da campanha (v28): as variáveis do bloco :root do CSS
+// embutido da página viram campos de cor — escolher uma cor
+// reescreve só o valor dela na folha (js/cores-campanha.js); o
+// resto do CSS segue cru em Conteúdo → Convite → Bastidores.
+function grupoCoresCampanha() {
+  const vars = variaveisDoCSS((estado().conteudo || {}).cssInline || '');
+  if (!vars.length) return '';
+  const linhas = vars.map(v => {
+    const hex = /^#[0-9a-f]{6}$/i.test(v.valor);
+    return `<div style="display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.5rem">
+      ${hex ? `<input type="color" data-cor-campo="${v.nome}" value="${v.valor}" aria-label="Cor de ${v.nome}" style="width:52px;height:40px;padding:2px;background:var(--superficie2);border:1px solid var(--linha);border-radius:8px">` : ''}
+      <label class="campo" style="flex:1;min-width:180px;margin:0"><span>${v.nome}</span><input type="text" data-cor-campo="${v.nome}" value="${escHTML(v.valor)}"></label>
+    </div>`;
+  }).join('');
+  return grupo('Cores da página',
+    `<p style="margin-bottom:.75rem">As cores desta página são as variáveis do CSS dela — mudou aqui, a prévia e a publicação mudam juntas. O restante da folha de estilo segue em Conteúdo → Convite e rodapé → Bastidores.</p>` + linhas);
+}
 function htmlDesignJonas() {
   return grupo('Design das suas páginas',
     `<p>O visual das páginas do jonasaraujo.com mora no CSS do próprio site (pacotes em assets/), não nos modelos de cliente. O que é global e editável aqui são os <strong>elementos globais</strong> e as <strong>transições entre frentes</strong>.</p>
      <p style="margin-top:.75rem"><button class="btn-laranja" data-abrir-globais>Editar elementos globais</button></p>
      <small class="dica" style="display:block;margin-top:.5rem">Transições: ${globais.transicoes.ativa ? 'ligadas' : 'desligadas'} · ${globais.transicoes.duracaoMs} ms. O parâmetro fica guardado e emitido nas páginas geradas; o efeito de entrada atual mora no CSS de cada página (divergência conhecida da migração, registrada no Inventário).</small>`)
+    + (estado().pagina.formato === 'campanha' ? grupoCoresCampanha() : '')
     + grupoAnimacoesJonas();
 }
 // Grupo Animações (v18 — caso nomeado do Jonas: "não consigo saber
@@ -5159,7 +5491,7 @@ function grupoAnimacoesJonas() {
   if (formato === 'inicio') {
     const par = estado().conteudo.contato ? estado().conteudo.contato.parallax : null;
     return grupo('Animações', `
-      <p><strong>O túnel da abertura</strong> (o campo de fotos por onde a página abre) é animado pelo código do próprio site — o módulo <strong>motion/campo.js</strong>, compilado no pacote da página. Velocidade, voo de chegada das fotos e ritmo de nascimento estão <strong>cravados nesse código, sem porta de configuração</strong>: nenhum campo deste painel muda a animação do túnel. Mexer nela é mexer no código do site — ato separado, junto da publicação da página.</p>
+      <p><strong>O túnel da abertura</strong> (o campo de fotos por onde a página abre) é animado pelo código do próprio site — o módulo <strong>motion/campo.js</strong>, compilado no pacote da página. Desde a v28, <strong>as fotos do campo e a velocidade dele são do estado</strong>: editam-se em Conteúdo → Abertura — Túnel e frentes, no grupo “O campo de fotos do túnel”, e a página gerada os entrega ao módulo. No ar, eles valem quando o pacote do site for reconstruído com a configuração nova — até lá, o campo segue com as fotos e a velocidade de hoje, que são os padrões da lista. O restante da coreografia (o voo de chegada, o ritmo de nascimento, os tamanhos) segue cravado no código do site: mexer nele é ato separado, junto da publicação da página.</p>
       <label class="campo"><span>Parallax do céu de fotos (Contato) — multiplicador da profundidade</span><input type="number" step="0.05" min="0" max="2" data-campo="conteudo.contato.parallax" value="${par ?? ''}"><small class="dica">Este é parâmetro de verdade: escala a profundidade (o --p) de cada foto flutuante do Contato e a prévia muda na hora. 1 = como está no ar; 0 = fotos paradas; 2 = o dobro do deslocamento. Vazio = como está no ar. A profundidade de cada foto, uma a uma, se edita em Conteúdo → Contato e rodapé.</small></label>
       <p class="dica" style="margin-top:.5rem">Efeito do sistema do visitante: quem abre a página com “reduzir movimento” ligado no aparelho vê a página já formada, sem a abertura animada. É o sistema de quem visita que decide — não é parâmetro da página.</p>`);
   }
@@ -5189,9 +5521,82 @@ function ligarEventosJonas() {
     el.addEventListener('input', () => {
       let v = el.value;
       if (el.type === 'number') v = v === '' ? null : Number(v);
-      if (el.dataset.campo.endsWith('.destaque')) v = v === 'true';
+      if (el.dataset.campo.endsWith('.destaque') || el.dataset.campo.endsWith('.ativo')) v = v === 'true';
       mudou(el.dataset.campo, v);
       atualizarContador(el);
+    });
+  });
+  // Texto rico (v28): os campos de um segmento escrevem no
+  // segmento dele, dentro da lista do caminho-base — uma escrita
+  // só por edição, pelo caminho de sempre (mudou → Desfazer +
+  // salvar + prévia). As operações estruturais (subir, descer,
+  // remover, acrescentar trecho) repintam o painel.
+  corpo.querySelectorAll('[data-rico-campo]').forEach(el => {
+    el.addEventListener('input', () => {
+      const base = el.dataset.ricoBase, i = Number(el.dataset.ricoI), campoSeg = el.dataset.ricoCampo;
+      const arr = clone(lerCaminho(estado(), base) || []);
+      if (!arr[i]) return;
+      let v = el.value;
+      if (campoSeg === 'n') v = v === '' ? 0 : Number(v);
+      if (campoSeg === 'externo') v = v === 'true';
+      arr[i] = { ...arr[i], [campoSeg]: v };
+      mudou(base, arr);
+    });
+  });
+  corpo.querySelectorAll('[data-rico-op]').forEach(b => b.onclick = () => {
+    const base = b.dataset.ricoBase, i = Number(b.dataset.ricoI), op = b.dataset.ricoOp;
+    const arr = clone(lerCaminho(estado(), base) || []);
+    if (op === 'remover') arr.splice(i, 1);
+    if (op === 'subir' && i > 0) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+    if (op === 'descer' && i < arr.length - 1) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+    mudou(base, arr); renderPainelLateral();
+  });
+  corpo.querySelectorAll('[data-rico-add]').forEach(b => b.onclick = () => {
+    const fab = FABRICA_SEGMENTO[b.dataset.ricoAdd]; if (!fab) return;
+    const base = b.dataset.ricoBase;
+    const arr = [...(lerCaminho(estado(), base) || []), fab()];
+    mudou(base, arr); renderPainelLateral();
+  });
+  // Novo bloco da galeria do tipo escolhido (v28).
+  corpo.querySelectorAll('[data-jadd-tipo]').forEach(b => b.onclick = () => {
+    const sel = corpo.querySelector('#novo-bloco-tipo');
+    const fab = sel && J_NOVOS['bloco-' + sel.value];
+    if (!fab) return;
+    const arr = [...(lerCaminho(estado(), 'conteudo.blocos') || []), fab()];
+    mudou('conteudo.blocos', arr); renderPainelLateral();
+    toast('Bloco de ' + (ROTULOS_BLOCO[sel.value] || sel.value) + ' criado no fim da página — preencha no cartão dele.');
+  });
+  // Lote de fotos do campo do túnel (v28): um endereço por linha.
+  corpo.querySelectorAll('[data-jlote-campo]').forEach(b => b.onclick = () => {
+    const ta = corpo.querySelector('#lote-campo');
+    const linhas = (ta && ta.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+    if (!linhas.length) { toast('Cole ao menos um endereço de foto.'); return; }
+    const arr = [...(lerCaminho(estado(), 'conteudo.tunel.campo.fotos') || []), ...linhas];
+    mudou('conteudo.tunel.campo.fotos', arr); renderPainelLateral();
+    toast(linhas.length + ' foto(s) adicionada(s) ao campo.');
+  });
+  // Posição das seções do meio da Início (v28): a mesma peça da
+  // campanha, escrevendo em conteudo.ordemSecoes.
+  corpo.querySelectorAll('[data-pos-inicio]').forEach(b => b.onclick = () => {
+    const [id, dir] = b.dataset.posInicio.split(':');
+    const ordem = ordemInicio(estado());
+    const i = ordem.indexOf(id);
+    const j = dir === 'subir' ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= ordem.length) return;
+    const nova = [...ordem];
+    [nova[i], nova[j]] = [nova[j], nova[i]];
+    mudou('conteudo.ordemSecoes', nova);
+    renderTrilho(); renderPainelLateral();
+    toast('Seção movida para a posição ' + (j + 1) + ' da página.');
+  });
+  // Cores da campanha (v28): os dois campos da mesma variável (a
+  // cor e o texto) se mantêm em sincronia; a escrita é na folha
+  // inteira, com só o valor trocado (js/cores-campanha.js).
+  corpo.querySelectorAll('[data-cor-campo]').forEach(el => {
+    el.addEventListener('input', () => {
+      const nome = el.dataset.corCampo;
+      corpo.querySelectorAll(`[data-cor-campo="${nome}"]`).forEach(x => { if (x !== el) x.value = el.value; });
+      mudou('conteudo.cssInline', aplicarVariavelCSS(estado().conteudo.cssInline || '', nome, el.value));
     });
   });
   // Rótulo da campanha em palavras (hero.rotuloPalavras é uma LISTA

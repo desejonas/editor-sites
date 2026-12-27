@@ -24,6 +24,12 @@
 import { converterParaModelo, igualCanonico } from './conversor.js';
 import { SEMENTE_RAIZA_V17 } from './semente-raiza-v17.js';
 import { SEMENTE_RAIZA_V23 } from './semente-raiza-v23.js';
+import {
+  SEMENTE_JONAS_INICIO_V27, SEMENTE_JONAS_MUSICA_V27,
+  SEMENTE_JONAS_ARTES_CENICAS_V27, SEMENTE_JONAS_ARTES_VISUAIS_V27,
+  SEMENTE_JONAS_ESCRITA_V27
+} from './sementes-v28.js';
+import { converterInicioV28, converterTextosV28 } from './conversao-v28.js';
 
 // Correção v23 nº 1 — Raiza Cardoso: o site dela nasceu do modelo
 // Editorial (1), mas a semeadura da v17 o arquivou como modelo 3
@@ -94,6 +100,50 @@ export const CORRECOES_ABERTURA = [
     sementeAntiga: SEMENTE_RAIZA_V23,
     ignorarCarimbo: true,
     converter: corrigirRegistroRaizaV24
+  },
+  // Correções v28 nº 3–7 — CONVERSÃO DE EDITABILIDADE das
+  // páginas do Jonas: os campos de HTML cru viram dados (texto
+  // rico em segmentos, seções da Início decompostas, ordem das
+  // seções, o campo de fotos do túnel). A renderização não muda
+  // um byte (prova em scripts/teste-v28.mjs); muda a superfície
+  // de edição. ignorarCarimbo como na v24: o conteúdo é o que
+  // casa; metade editada além da semente não é tocada e segue
+  // rendendo pelo leitor tolerante (gerador e painel aceitam os
+  // dois formatos).
+  {
+    id: 'jonas-inicio-editavel-v28',
+    siteId: 'jonas-inicio',
+    sementeAntiga: SEMENTE_JONAS_INICIO_V27,
+    ignorarCarimbo: true,
+    converter: converterInicioV28
+  },
+  {
+    id: 'jonas-musica-editavel-v28',
+    siteId: 'jonas-musica',
+    sementeAntiga: SEMENTE_JONAS_MUSICA_V27,
+    ignorarCarimbo: true,
+    converter: converterTextosV28
+  },
+  {
+    id: 'jonas-artes-cenicas-editavel-v28',
+    siteId: 'jonas-artes-cenicas',
+    sementeAntiga: SEMENTE_JONAS_ARTES_CENICAS_V27,
+    ignorarCarimbo: true,
+    converter: converterTextosV28
+  },
+  {
+    id: 'jonas-artes-visuais-editavel-v28',
+    siteId: 'jonas-artes-visuais',
+    sementeAntiga: SEMENTE_JONAS_ARTES_VISUAIS_V27,
+    ignorarCarimbo: true,
+    converter: converterTextosV28
+  },
+  {
+    id: 'jonas-escrita-editavel-v28',
+    siteId: 'jonas-escrita',
+    sementeAntiga: SEMENTE_JONAS_ESCRITA_V27,
+    ignorarCarimbo: true,
+    converter: converterTextosV28
   }
 ];
 

@@ -26,7 +26,6 @@
  },
  "conteudo": {
   "tunel": {
-   "fraseHTML": "O corpo como matéria<br />de criação e de escuta.",
    "fundoFrase": "Cinco linguagens, uma investigação.",
    "dica": "Role para entrar",
    "local": "Psicólogo e Artista",
@@ -86,9 +85,159 @@
      "botao": null
     }
    ],
-   "nota": "As fotos do campo do hero e a velocidade vivem no pacote JS do site (motion/campo.js), não no HTML — parâmetro do túnel cobre frase, dica, local e os casos; o conjunto de fotos do campo segue no pacote (divergência conhecida)."
+   "nota": "As fotos do campo do hero e a velocidade dele moram no fim desta seção (O campo de fotos): a página gerada entrega a lista e a velocidade ao motion/campo.js do site, que as lê quando a página abre. Editar aqui muda o estado na hora; no ar, o campo novo vale quando o pacote do site for reconstruído com esta configuração — até lá, o campo do ar segue com as fotos e a velocidade de hoje, que são os padrões com que esta lista nasce.",
+   "frase": [
+    {
+     "tipo": "texto",
+     "texto": "O corpo como matéria"
+    },
+    {
+     "tipo": "quebra"
+    },
+    {
+     "tipo": "texto",
+     "texto": "de criação e de escuta."
+    }
+   ],
+   "campo": {
+    "fotos": [
+     "./fluxo/001.jpg",
+     "./fluxo/002.jpg",
+     "./fluxo/003.jpg",
+     "./fluxo/004.jpg",
+     "./fluxo/005.jpg",
+     "./fluxo/006.jpg",
+     "./fluxo/007.jpg",
+     "./fluxo/008.jpg",
+     "./fluxo/009.jpg",
+     "./fluxo/010.jpg",
+     "./fluxo/011.jpg",
+     "./fluxo/012.jpg",
+     "./fluxo/013.jpg",
+     "./fluxo/014.jpg",
+     "./fluxo/015.jpg",
+     "./fluxo/016.jpg",
+     "./fluxo/017.jpg",
+     "./fluxo/018.jpg",
+     "./fluxo/019.jpg",
+     "./fluxo/020.jpg",
+     "./fluxo/021.jpg",
+     "./fluxo/022.jpg",
+     "./fluxo/023.jpg",
+     "./fluxo/024.jpg",
+     "./fluxo/025.jpg",
+     "./fluxo/026.jpg",
+     "./fluxo/027.jpg",
+     "./fluxo/028.jpg",
+     "./fluxo/029.jpg",
+     "./fluxo/030.jpg",
+     "./fluxo/031.jpg",
+     "./fluxo/032.jpg",
+     "./fluxo/033.jpg",
+     "./fluxo/034.jpg",
+     "./fluxo/035.jpg",
+     "./fluxo/036.jpg",
+     "./fluxo/037.jpg",
+     "./fluxo/043.jpg",
+     "./fluxo/044.jpg",
+     "./fluxo/045.jpg",
+     "./fluxo/047.jpg",
+     "./fluxo/048.jpg",
+     "./fluxo/049.jpg",
+     "./fluxo/050.jpg",
+     "./fluxo/051.jpg",
+     "./fluxo/052.jpg",
+     "./fluxo/053.jpg",
+     "./fluxo/055.jpg",
+     "./fluxo/056.jpg",
+     "./fluxo/057.jpg",
+     "./fluxo/058.jpg",
+     "./fluxo/059.jpg",
+     "./fluxo/060.jpg",
+     "./fluxo/061.jpg",
+     "./fluxo/062.jpg",
+     "./fluxo/063.jpg",
+     "./fluxo/064.jpg",
+     "./fluxo/065.jpg",
+     "./fluxo/066.jpg",
+     "./fluxo/067.jpg",
+     "./fluxo/068.jpg",
+     "./fluxo/069.jpg",
+     "./fluxo/070.jpg",
+     "./fluxo/071.jpg",
+     "./fluxo/072.jpg",
+     "./fluxo/073.jpg",
+     "./fluxo/074.jpg",
+     "./fluxo/075.jpg",
+     "./fluxo/076.jpg",
+     "./fluxo/077.jpg",
+     "./fluxo/078.jpg",
+     "./fluxo/079.jpg",
+     "./fluxo/080.jpg",
+     "./fluxo/081.jpg",
+     "./fluxo/082.jpg",
+     "./fluxo/083.jpg",
+     "./fluxo/084.jpg",
+     "./fluxo/085.jpg",
+     "./fluxo/086.jpg",
+     "./fluxo/087.jpg",
+     "./fluxo/088.jpg",
+     "./fluxo/089.jpg",
+     "./fluxo/090.jpg",
+     "./fluxo/091.jpg",
+     "./fluxo/092.jpg",
+     "./fluxo/093.jpg",
+     "./fluxo/094.jpg",
+     "./fluxo/095.jpg",
+     "./fluxo/096.jpg",
+     "./fluxo/097.jpg",
+     "./fluxo/098.jpg",
+     "./fluxo/099.jpg",
+     "./fluxo/100.jpg",
+     "./trabalhos/apsique.webp",
+     "./trabalhos/composicao.webp",
+     "./trabalhos/consultorio.webp",
+     "./trabalhos/dig.webp",
+     "./trabalhos/encontros.webp",
+     "./trabalhos/escrita.webp",
+     "./trabalhos/espaco2.webp",
+     "./trabalhos/espaco3.webp",
+     "./trabalhos/fotografia.webp",
+     "./trabalhos/galeria1.webp",
+     "./trabalhos/galeria3.webp",
+     "./trabalhos/galeria4.webp",
+     "./trabalhos/galeria5.webp",
+     "./trabalhos/gamba.webp",
+     "./trabalhos/heroi.webp",
+     "./trabalhos/metodo-escuta.webp",
+     "./trabalhos/metodo-insta-01.webp",
+     "./trabalhos/metodo-insta-02.webp",
+     "./trabalhos/metodo-insta-03.webp",
+     "./trabalhos/metodo-insta-04.webp",
+     "./trabalhos/metodo-insta-05.webp",
+     "./trabalhos/metodo-insta-06.webp",
+     "./trabalhos/metodo-insta-07.webp",
+     "./trabalhos/metodo-insta-08.webp",
+     "./trabalhos/metodo-insta-09.webp",
+     "./trabalhos/metodo-violino.webp",
+     "./trabalhos/musica.webp",
+     "./trabalhos/ophelia.webp",
+     "./trabalhos/orquestra.webp",
+     "./trabalhos/pastel.webp",
+     "./trabalhos/psicoterapia.webp",
+     "./trabalhos/psique2.webp",
+     "./trabalhos/psique3.webp",
+     "./trabalhos/rio.webp",
+     "./trabalhos/risco.webp",
+     "./trabalhos/sala1.webp",
+     "./trabalhos/sala2.webp",
+     "./trabalhos/sobre.webp",
+     "./trabalhos/tatuagem.webp",
+     "./trabalhos/violino.webp"
+    ],
+    "velocidade": 1
+   }
   },
-  "estudioHTML": "<section class=\"estudio\" id=\"estudio\" aria-labelledby=\"estudio-titulo\">\n  <div class=\"estudio__texto\">\n    <p class=\"rotulo\" id=\"estudio-titulo\">Sobre</p>\n    <!-- O manifesto. As palavras com data-ancora=\"0\", \"1\", \"2\" são as que recebem o fio da nota de mesmo número, na\n         margem. Texto é texto: nenhuma imagem dentro da linha (a pedido do Jonas, 2026-12-21 — as palavras\n         \"fotografia\" e \"música\" voltaram a ser palavras). -->\n    <p class=\"estudio__manifesto\">\n      Sou Jonas Araújo, <span data-ancora=\"0\">artista</span> multidisciplinar e <span data-ancora=\"2\">psicólogo</span>.\n      O que investigo é o corpo, o desejo e a experiência como matéria de criação —\n      na <span data-ancora=\"1\">clínica</span>, na fotografia, na música\n      e na escrita.\n    </p>\n    <!-- A bio completa, no mesmo sistema tipográfico da seção. Cada parágrafo que fecha com uma palavra\n         data-ancora=\"N\" (3 a 9) recebe o fio da nota N da margem — a âncora é sempre a última palavra do\n         parágrafo, para o fio sair do fim da linha, como no manifesto. -->\n    <!-- O retrato dele ao lado da bio: a foto em P&B que era o bloco da bio da página Fotografia\n         (pedido do Jonas, 2026-12-21 — o bloco saiu de lá e a foto veio para cá). A foto fica à\n         esquerda, alinhada à margem da seção, e a bio corre à direita dela; no celular, ela empilha\n         acima do texto. É só a foto: nenhuma palavra da bio muda. -->\n    <div class=\"estudio__bio-bloco\">\n      <figure class=\"estudio__retrato\"><img src=\"./fotografia/bio.jpg\" alt=\"Retrato de Jonas Araújo em preto e branco\" width=\"1000\" height=\"1500\" draggable=\"false\" loading=\"lazy\" decoding=\"async\" /></figure>\n      <div class=\"estudio__bio\">\n      <p>Comecei pela música. Em 2007, passei a estudar violino no Conservatório Pernambucano de Música, o CPM, com a professora <span data-ancora=\"3\">Carla Cadêlha</span>.</p>\n      <p>Do estudo, passei às orquestras: a Orquestra Sinfônica Jovem do CPM, de 2010 a 2011, e a Orquestra de Câmara da UFPE, de 2011 a 2012 — com ela, a série dos Concertos de Brandemburgo, em 2012. E foi o tempo da música antiga: os Encontros de Música Antiga de Recife e Olinda, o Ensemble Barroco Sonoro Ofício e, de 2010 a 2023, o Grupo Allegretto, onde toquei viola da <span data-ancora=\"4\">gamba</span>.</p>\n      <p>O corpo também foi para o palco. Desde 2013, sou ator e dançarino na DIG, companhia de teatro e dança pós-contemporânea dirigida por Pollyanna Monteiro e Paulo Michelotto — <em>Café</em>, uma homenagem a Pina Bausch, e <em>Katastrophé</em>, a partir de Samuel Beckett. No Risco! Experimental, dirigido por Bruna Rafaella Ferrer e Vi Brasil, participo como modelo vivo: desenho, modelagem e performance do corpo.</p>\n      <p>No TCC, cruzei a Gestalt-terapia com a filosofia de Nietzsche para pensar o corpo. A graduação em psicologia, concluída em 2016, foi na <span data-ancora=\"5\">FAFIRE</span>.</p>\n      <p>A prática se projeta desde 2017; o consultório particular, desde 2019 — psicoterapia de orientação psicanalítica, no Recife e on-line. Entre uma coisa e outra, em 2019 e 2020 trabalhei como técnico social em psicologia na política de prevenção à violência e às drogas, acompanhando pessoas em situação de vulnerabilidade social no programa <span data-ancora=\"6\">ATITUDE</span>.</p>\n      <p>Desde 2021, na Galeria Joana d'Arc, no Pina, mantenho um espaço de encontro entre psicologia, arte e cultura; desde agosto de 2026, ele é também uma sociedade com Raiza Cardoso: a <span data-ancora=\"7\">APSIQUÊ</span>.</p>\n      <p>A formação não parou: desde 2023, aprofundo os estudos em psicanálise; a pós-graduação em Semiótica e Análise do Discurso, na FAMEESP, comecei em 2023; e na ESUDA, sou graduando em Design de Interiores. Em agosto de 2026, voltei a estudar violino no CPM, com a professora Denise Amorim.</p>\n      <p>Fora da clínica, o trabalho continua com as mãos e com a imagem: fotografo e tatuo — a tatuagem autoral, em handpoke, desde 2018. Na escrita, mantenho desde 2024 uma newsletter sobre corpo, silêncio e linguagem: o <span data-ancora=\"8\">Desejo Instinto</span>.</p>\n      <p>A música, por fim, virou também ferramenta: desde 2026, desenvolvo um afinador e metrônomo — o <span data-ancora=\"9\">Komma</span>.</p>\n      </div>\n    </div>\n    <!-- uma bolinha por frente de trabalho; as cores vêm de --cor-equipe-1 a 6 (tokens.css) -->\n    <ul class=\"estudio__equipe\" aria-label=\"As frentes de trabalho\">\n      <li aria-label=\"Psicoterapia\"></li>\n      <li aria-label=\"Música\"></li>\n      <li aria-label=\"Escrita\"></li>\n      <li aria-label=\"Teatro e dança\"></li>\n      <li aria-label=\"Artes visuais\"></li>\n    </ul>\n  </div>\n  <!-- as notas da margem: a nota data-nota=\"N\" se liga por um fio à palavra data-ancora=\"N\" do texto -->\n  <aside class=\"estudio__margem\" aria-label=\"Notas\">\n    <p class=\"nota\" data-nota=\"0\">Desde 2007</p>\n    <p class=\"nota\" data-nota=\"1\">Recife e on-line</p>\n    <p class=\"nota\" data-nota=\"2\">CRP 02/22025</p>\n    <p class=\"nota\" data-nota=\"3\">Violino · desde 2007</p>\n    <p class=\"nota\" data-nota=\"4\">Música antiga · 2010–2023</p>\n    <p class=\"nota\" data-nota=\"5\">UNIFAFIRE · 2016</p>\n    <p class=\"nota\" data-nota=\"6\">Psicologia social · 2019–2020</p>\n    <p class=\"nota\" data-nota=\"7\">Espaço desde 2021</p>\n    <p class=\"nota\" data-nota=\"8\">Newsletter · desde 2024</p>\n    <p class=\"nota\" data-nota=\"9\">Afinador e metrônomo</p>\n  </aside>\n  <svg class=\"estudio__fios\" aria-hidden=\"true\"></svg>\n</section>",
   "metodo": {
    "titulo": "Como eu trabalho",
    "quadros": [
@@ -154,7 +303,6 @@
    ]
   },
   "indice": {
-   "cabecalhoHTML": "<section class=\"indice\" id=\"indice\" aria-labelledby=\"indice-titulo\">\n  <header class=\"indice__topo\">\n    <h2 class=\"indice__titulo\" id=\"indice-titulo\">Todos os trabalhos</h2>\n    <!-- Os filtros: data-filtro=\"todos\" mostra tudo; os outros mostram as linhas com o mesmo data-cat -->\n    <div class=\"indice__filtros\" role=\"group\" aria-label=\"Filtrar por frente\">\n      <button class=\"pilula pilula--tinta\" data-filtro=\"todos\" aria-pressed=\"true\">Todos</button>\n      <button class=\"pilula\" data-filtro=\"psicoterapia\" aria-pressed=\"false\">Psicoterapia</button>\n      <button class=\"pilula\" data-filtro=\"musica\" aria-pressed=\"false\">Música</button>\n      <button class=\"pilula\" data-filtro=\"escrita\" aria-pressed=\"false\">Escrita</button>\n      <button class=\"pilula\" data-filtro=\"cenicas\" aria-pressed=\"false\">Artes cênicas</button>\n      <button class=\"pilula\" data-filtro=\"visuais\" aria-pressed=\"false\">Artes visuais</button>\n      <button class=\"pilula\" data-filtro=\"formacao\" aria-pressed=\"false\">Formação</button>\n    </div>\n  </header>\n  <!-- Uma linha por item da trajetória (trabalhos e currículo), em ordem cronológica crescente: período (no formato\n       rico — \"desde AAAA\" para o que segue, \"AAAA–AAAA\" para o encerrado, \"AAAA\" para o marco pontual), nome, frente,\n       cidade, o filtro em data-cat, a foto e a descrição. Os itens sem ano confirmado ficam no fim, com \"—\".\n       A descrição nasce recolhida e se revela embaixo da linha: no hover com o mouse, e no toque pelo primeiro\n       toque na linha (a classe .aberta, via indice.js). A foto aparece pequena na linha no celular e grande,\n       seguindo o cursor, no computador — nos dois casos, um círculo cortado no meio da foto. -->\n  ",
    "itens": [
     {
      "cat": "formacao",
@@ -163,7 +311,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/violino.webp",
-     "descricaoHTML": "Violino com Carla Cadêlha, no Conservatório Pernambucano de Música."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Violino com Carla Cadêlha, no Conservatório Pernambucano de Música."
+      }
+     ]
     },
     {
      "cat": "musica",
@@ -172,7 +325,12 @@
      "frente": "Música",
      "cidade": "Recife",
      "foto": "./trabalhos/orquestra.webp",
-     "descricaoHTML": "Violinista, sob regência de José Renato Accioly."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Violinista, sob regência de José Renato Accioly."
+      }
+     ]
     },
     {
      "cat": "musica",
@@ -181,7 +339,12 @@
      "frente": "Música",
      "cidade": "Recife",
      "foto": "./trabalhos/gamba.webp",
-     "descricaoHTML": "Viola da gamba no grupo de música antiga dirigido por Alberto Guerra."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Viola da gamba no grupo de música antiga dirigido por Alberto Guerra."
+      }
+     ]
     },
     {
      "cat": "musica",
@@ -190,7 +353,12 @@
      "frente": "Música",
      "cidade": "Recife",
      "foto": "./trabalhos/musica.webp",
-     "descricaoHTML": "Música antiga, sob direção do maestro Sérgio Dias."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Música antiga, sob direção do maestro Sérgio Dias."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -199,7 +367,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/violino.webp",
-     "descricaoHTML": "Cursado e não concluído."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Cursado e não concluído."
+      }
+     ]
     },
     {
      "cat": "musica",
@@ -208,7 +381,12 @@
      "frente": "Música",
      "cidade": "Recife",
      "foto": "./trabalhos/musica.webp",
-     "descricaoHTML": "Violinista; em 2012, a série de concertos de Brandemburgo."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Violinista; em 2012, a série de concertos de Brandemburgo."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -217,7 +395,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/sobre.webp",
-     "descricaoHTML": "A formação de base da prática clínica."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "A formação de base da prática clínica."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -226,7 +409,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/heroi.webp",
-     "descricaoHTML": "Congressos de iniciação científica, Encontros Nietzsche, CineClube FAFIRE, entre outros."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Congressos de iniciação científica, Encontros Nietzsche, CineClube FAFIRE, entre outros."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -235,7 +423,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/escrita.webp",
-     "descricaoHTML": "Formação complementar na UNICAP."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Formação complementar na UNICAP."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -244,7 +437,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/consultorio.webp",
-     "descricaoHTML": "Monitor prático e teórico no Hospital Psiquiátrico Ulysses Pernambucano (HUP)."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Monitor prático e teórico no Hospital Psiquiátrico Ulysses Pernambucano (HUP)."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -253,7 +451,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/sala1.webp",
-     "descricaoHTML": "CEPARVS, CERVAC e Clínica Paula Frassinetti: clínica, violência sexual e doméstica, deficiência."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "CEPARVS, CERVAC e Clínica Paula Frassinetti: clínica, violência sexual e doméstica, deficiência."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -262,7 +465,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/escrita.webp",
-     "descricaoHTML": "\"Corpo: relações entre a Gestalt-terapia e a filosofia nietzschiana\", orientação de José Hermes de Azevedo Júnior."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "\"Corpo: relações entre a Gestalt-terapia e a filosofia nietzschiana\", orientação de José Hermes de Azevedo Júnior."
+      }
+     ]
     },
     {
      "cat": "cenicas",
@@ -271,7 +479,12 @@
      "frente": "Artes cênicas",
      "cidade": "Recife",
      "foto": "./trabalhos/ophelia.webp",
-     "descricaoHTML": "Ator e dançarino na companhia; Café e Katastrophé, direção de Pollyanna Monteiro e Paulo Michelotto."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Ator e dançarino na companhia; Café e Katastrophé, direção de Pollyanna Monteiro e Paulo Michelotto."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -280,7 +493,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/psicoterapia.webp",
-     "descricaoHTML": "O ano em que a prática começa a se projetar; a clínica vem em 2019."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "O ano em que a prática começa a se projetar; a clínica vem em 2019."
+      }
+     ]
     },
     {
      "cat": "visuais",
@@ -289,7 +507,22 @@
      "frente": "Artes visuais",
      "cidade": "Recife",
      "foto": "./trabalhos/tatuagem.webp",
-     "descricaoHTML": "Handpoke e desenho autoral, na <a href=\"https://www.instagram.com/tatuapele/\" target=\"_blank\" rel=\"noopener\">@tatuapele</a>."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Handpoke e desenho autoral, na "
+      },
+      {
+       "tipo": "link",
+       "rotulo": "@tatuapele",
+       "href": "https://www.instagram.com/tatuapele/",
+       "externo": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -298,7 +531,12 @@
      "frente": "Formação",
      "cidade": "Pernambuco",
      "foto": "./trabalhos/heroi.webp",
-     "descricaoHTML": "O registro profissional de psicólogo."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "O registro profissional de psicólogo."
+      }
+     ]
     },
     {
      "cat": "psicoterapia",
@@ -307,7 +545,12 @@
      "frente": "Psicoterapia",
      "cidade": "Recife e on-line",
      "foto": "./trabalhos/psicoterapia.webp",
-     "descricaoHTML": "Psicoterapia de orientação psicanalítica, em Recife e on-line."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Psicoterapia de orientação psicanalítica, em Recife e on-line."
+      }
+     ]
     },
     {
      "cat": "psicoterapia",
@@ -316,7 +559,12 @@
      "frente": "Psicologia social",
      "cidade": "Pernambuco",
      "foto": "./trabalhos/consultorio.webp",
-     "descricaoHTML": "Técnico social em psicologia (SPVD), no Centro de Prevenção às Dependências."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Técnico social em psicologia (SPVD), no Centro de Prevenção às Dependências."
+      }
+     ]
     },
     {
      "cat": "psicoterapia",
@@ -325,7 +573,18 @@
      "frente": "Psicoterapia",
      "cidade": "Recife",
      "foto": "./trabalhos/apsique.webp",
-     "descricaoHTML": "O espaço de psicologia, arte e cultura na Galeria Joana d'Arc; desde agosto de 2026, em sociedade com Raiza Cardoso. <a href=\"https://www.instagram.com/apsique.cultura/\" target=\"_blank\" rel=\"noopener\">@apsique.cultura</a>"
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "O espaço de psicologia, arte e cultura na Galeria Joana d'Arc; desde agosto de 2026, em sociedade com Raiza Cardoso. "
+      },
+      {
+       "tipo": "link",
+       "rotulo": "@apsique.cultura",
+       "href": "https://www.instagram.com/apsique.cultura/",
+       "externo": true
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -334,7 +593,12 @@
      "frente": "Formação",
      "cidade": "—",
      "foto": "./trabalhos/sobre.webp",
-     "descricaoHTML": "Semiótica e Análise do Discurso; atualmente trancada."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Semiótica e Análise do Discurso; atualmente trancada."
+      }
+     ]
     },
     {
      "cat": "escrita",
@@ -343,7 +607,22 @@
      "frente": "Escrita",
      "cidade": "On-line",
      "foto": "./trabalhos/escrita.webp",
-     "descricaoHTML": "A newsletter no <a href=\"https://desejoinstinto.substack.com\" target=\"_blank\" rel=\"noopener\">Substack</a>: corpo, silêncio e linguagem."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "A newsletter no "
+      },
+      {
+       "tipo": "link",
+       "rotulo": "Substack",
+       "href": "https://desejoinstinto.substack.com",
+       "externo": true
+      },
+      {
+       "tipo": "texto",
+       "texto": ": corpo, silêncio e linguagem."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -352,7 +631,12 @@
      "frente": "Formação",
      "cidade": "—",
      "foto": "./trabalhos/violino.webp",
-     "descricaoHTML": "Participação no evento."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Participação no evento."
+      }
+     ]
     },
     {
      "cat": "musica",
@@ -361,7 +645,18 @@
      "frente": "Música",
      "cidade": "Recife",
      "foto": "./komma-logo.webp",
-     "descricaoHTML": "Afinador e metrônomo de precisão, construídos por ele — as ferramentas do músico feitas com ouvido de violinista. Em construção. <a href=\"https://www.instagram.com/komma.tuner/\" target=\"_blank\" rel=\"noopener\">@komma.tuner</a>"
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Afinador e metrônomo de precisão, construídos por ele — as ferramentas do músico feitas com ouvido de violinista. Em construção. "
+      },
+      {
+       "tipo": "link",
+       "rotulo": "@komma.tuner",
+       "href": "https://www.instagram.com/komma.tuner/",
+       "externo": true
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -370,7 +665,18 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/violino.webp",
-     "descricaoHTML": "Retorno ao violino no Conservatório Pernambucano de Música, desde agosto de 2026, com a professora Denise Amorim. <a href=\"https://www.instagram.com/violinonas/\" target=\"_blank\" rel=\"noopener\">@violinonas</a>"
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Retorno ao violino no Conservatório Pernambucano de Música, desde agosto de 2026, com a professora Denise Amorim. "
+      },
+      {
+       "tipo": "link",
+       "rotulo": "@violinonas",
+       "href": "https://www.instagram.com/violinonas/",
+       "externo": true
+      }
+     ]
     },
     {
      "cat": "visuais",
@@ -379,7 +685,22 @@
      "frente": "Artes visuais",
      "cidade": "Recife",
      "foto": "./trabalhos/pastel.webp",
-     "descricaoHTML": "Desenho e pastel oleoso, na <a href=\"https://www.instagram.com/prasinalizar/\" target=\"_blank\" rel=\"noopener\">@prasinalizar</a>."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Desenho e pastel oleoso, na "
+      },
+      {
+       "tipo": "link",
+       "rotulo": "@prasinalizar",
+       "href": "https://www.instagram.com/prasinalizar/",
+       "externo": true
+      },
+      {
+       "tipo": "texto",
+       "texto": "."
+      }
+     ]
     },
     {
      "cat": "visuais",
@@ -388,7 +709,28 @@
      "frente": "Artes visuais",
      "cidade": "Recife",
      "foto": "./trabalhos/fotografia.webp",
-     "descricaoHTML": "Ensaios autorais e books, pessoais e corporativos. <a href=\"./fotografia\">Portfólio completo de fotografia</a> <a href=\"https://www.instagram.com/salvarimagem/\" target=\"_blank\" rel=\"noopener\">@salvarimagem</a>"
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Ensaios autorais e books, pessoais e corporativos. "
+      },
+      {
+       "tipo": "link",
+       "rotulo": "Portfólio completo de fotografia",
+       "href": "./fotografia",
+       "externo": false
+      },
+      {
+       "tipo": "texto",
+       "texto": " "
+      },
+      {
+       "tipo": "link",
+       "rotulo": "@salvarimagem",
+       "href": "https://www.instagram.com/salvarimagem/",
+       "externo": true
+      }
+     ]
     },
     {
      "cat": "psicoterapia",
@@ -397,7 +739,18 @@
      "frente": "Psicoterapia",
      "cidade": "Recife",
      "foto": "./trabalhos/encontros.webp",
-     "descricaoHTML": "Rodas de conversa sobre não monogamia, na APSIQUÊ (Galeria Joana d'Arc). <a href=\"https://www.instagram.com/apsique/\" target=\"_blank\" rel=\"noopener\">@apsique</a>"
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Rodas de conversa sobre não monogamia, na APSIQUÊ (Galeria Joana d'Arc). "
+      },
+      {
+       "tipo": "link",
+       "rotulo": "@apsique",
+       "href": "https://www.instagram.com/apsique/",
+       "externo": true
+      }
+     ]
     },
     {
      "cat": "cenicas",
@@ -406,7 +759,12 @@
      "frente": "Artes cênicas",
      "cidade": "Recife",
      "foto": "./trabalhos/risco.webp",
-     "descricaoHTML": "Modelo vivo no grupo de estudo e experimentação do corpo; direção de Bruna Rafaella Ferrer e Vi Brasil."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Modelo vivo no grupo de estudo e experimentação do corpo; direção de Bruna Rafaella Ferrer e Vi Brasil."
+      }
+     ]
     },
     {
      "cat": "musica",
@@ -415,7 +773,12 @@
      "frente": "Música",
      "cidade": "—",
      "foto": "./trabalhos/composicao.webp",
-     "descricaoHTML": "Composição autoral; obra registrada: \"Híbrido\" (2024), criação conjunta com Van Drunen."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Composição autoral; obra registrada: \"Híbrido\" (2024), criação conjunta com Van Drunen."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -424,7 +787,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/orquestra.webp",
-     "descricaoHTML": "Edições VII a X — violino barroco, dança barroca e viola da gamba, com Raquel Aranha, Xavier Julien-Laferrière e Mário Orlando."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Edições VII a X — violino barroco, dança barroca e viola da gamba, com Raquel Aranha, Xavier Julien-Laferrière e Mário Orlando."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -433,7 +801,12 @@
      "frente": "Formação",
      "cidade": "Recife",
      "foto": "./trabalhos/gamba.webp",
-     "descricaoHTML": "III Mostra: oficina de viola da gamba com Cecília Aprigliano; IV Mostra: classe de violino barroco com Raquel Aranha."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "III Mostra: oficina de viola da gamba com Cecília Aprigliano; IV Mostra: classe de violino barroco com Raquel Aranha."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -442,7 +815,12 @@
      "frente": "Formação",
      "cidade": "—",
      "foto": "./trabalhos/sobre.webp",
-     "descricaoHTML": "Graduando em Design de Interiores na Faculdade de Ciências Humanas ESUDA."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Graduando em Design de Interiores na Faculdade de Ciências Humanas ESUDA."
+      }
+     ]
     },
     {
      "cat": "formacao",
@@ -451,118 +829,393 @@
      "frente": "Formação",
      "cidade": "—",
      "foto": "./trabalhos/escrita.webp",
-     "descricaoHTML": "Curso complementar de filosofia, 8h, na Razão Inadequada."
+     "descricao": [
+      {
+       "tipo": "texto",
+       "texto": "Curso complementar de filosofia, 8h, na Razão Inadequada."
+      }
+     ]
     }
    ],
    "conta": {
     "visiveis": 34,
     "total": 34
    },
-   "notaConta": "O contador estático do HTML diz 34, mas a lista tem 33 itens — o indice.js do site recalcula os visíveis ao vivo. Divergência herdada do ar, preservada na migração."
+   "notaConta": "O contador estático do HTML diz 34, mas a lista tem 33 itens — o indice.js do site recalcula os visíveis ao vivo. Divergência herdada do ar, preservada na migração.",
+   "titulo": "Todos os trabalhos",
+   "filtros": [
+    {
+     "valor": "todos",
+     "rotulo": "Todos",
+     "ativo": true
+    },
+    {
+     "valor": "psicoterapia",
+     "rotulo": "Psicoterapia",
+     "ativo": false
+    },
+    {
+     "valor": "musica",
+     "rotulo": "Música",
+     "ativo": false
+    },
+    {
+     "valor": "escrita",
+     "rotulo": "Escrita",
+     "ativo": false
+    },
+    {
+     "valor": "cenicas",
+     "rotulo": "Artes cênicas",
+     "ativo": false
+    },
+    {
+     "valor": "visuais",
+     "rotulo": "Artes visuais",
+     "ativo": false
+    },
+    {
+     "valor": "formacao",
+     "rotulo": "Formação",
+     "ativo": false
+    }
+   ]
   },
   "contato": {
    "fotosFlutuantes": [
     {
      "src": "./trabalhos/galeria5.webp",
-     "x": 9.0,
-     "y": 16.0,
-     "w": 14.0,
+     "x": 9,
+     "y": 16,
+     "w": 14,
      "p": 0.95
     },
     {
      "src": "./trabalhos/rio.webp",
-     "x": 88.0,
-     "y": 26.0,
-     "w": 13.0,
-     "p": 1.0
+     "x": 88,
+     "y": 26,
+     "w": 13,
+     "p": 1
     },
     {
      "src": "./trabalhos/heroi.webp",
-     "x": 71.0,
-     "y": 4.0,
-     "w": 8.0,
+     "x": 71,
+     "y": 4,
+     "w": 8,
      "p": 0.7
     },
     {
      "src": "./trabalhos/sala1.webp",
-     "x": 69.0,
-     "y": 58.0,
+     "x": 69,
+     "y": 58,
      "w": 7.5,
      "p": 0.6
     },
     {
      "src": "./trabalhos/galeria1.webp",
-     "x": 78.0,
-     "y": 42.0,
+     "x": 78,
+     "y": 42,
      "w": 6.5,
      "p": 0.5
     },
     {
      "src": "./trabalhos/sobre.webp",
-     "x": 23.0,
-     "y": 6.0,
-     "w": 6.0,
+     "x": 23,
+     "y": 6,
+     "w": 6,
      "p": 0.4
     },
     {
      "src": "./trabalhos/galeria3.webp",
-     "x": 25.0,
-     "y": 52.0,
+     "x": 25,
+     "y": 52,
      "w": 5.5,
      "p": 0.4
     },
     {
      "src": "./trabalhos/espaco2.webp",
-     "x": 39.0,
-     "y": 8.0,
+     "x": 39,
+     "y": 8,
      "w": 4.5,
      "p": 0.3
     },
     {
      "src": "./trabalhos/galeria4.webp",
-     "x": 58.0,
-     "y": 12.0,
+     "x": 58,
+     "y": 12,
      "w": 4.5,
      "p": 0.3
     },
     {
      "src": "./trabalhos/consultorio.webp",
-     "x": 13.0,
-     "y": 64.0,
-     "w": 5.0,
+     "x": 13,
+     "y": 64,
+     "w": 5,
      "p": 0.35
     },
     {
      "src": "./trabalhos/musica.webp",
-     "x": 97.0,
-     "y": 6.0,
-     "w": 6.0,
+     "x": 97,
+     "y": 6,
+     "w": 6,
      "p": 0.5
     },
     {
      "src": "./trabalhos/escrita.webp",
-     "x": 36.0,
-     "y": 66.0,
+     "x": 36,
+     "y": 66,
      "w": 3.5,
      "p": 0.25
     },
     {
      "src": "./trabalhos/fotografia.webp",
-     "x": 60.0,
-     "y": 70.0,
-     "w": 4.0,
+     "x": 60,
+     "y": 70,
+     "w": 4,
      "p": 0.3
     },
     {
      "src": "./trabalhos/psique3.webp",
-     "x": 3.0,
-     "y": 48.0,
-     "w": 6.0,
+     "x": 3,
+     "y": 48,
+     "w": 6,
      "p": 0.55
     }
    ],
-   "citacaoHTML": "<figure class=\"citacao\">\n    <blockquote><span class=\"citacao__linha\">Entre corpo, silêncio e linguagem, há uma força que nos move.</span> <span class=\"citacao__linha\">Chamamos de <span class=\"citacao__destaque\">desejo</span>. Chamamos de <span class=\"citacao__destaque\">instinto</span>.</span></blockquote>\n  </figure>"
-  }
+   "citacao": {
+    "linhas": [
+     [
+      {
+       "tipo": "texto",
+       "texto": "Entre corpo, silêncio e linguagem, há uma força que nos move."
+      }
+     ],
+     [
+      {
+       "tipo": "texto",
+       "texto": "Chamamos de "
+      },
+      {
+       "tipo": "destaque",
+       "texto": "desejo"
+      },
+      {
+       "tipo": "texto",
+       "texto": ". Chamamos de "
+      },
+      {
+       "tipo": "destaque",
+       "texto": "instinto"
+      },
+      {
+       "tipo": "texto",
+       "texto": "."
+      }
+     ]
+    ]
+   }
+  },
+  "estudio": {
+   "rotulo": "Sobre",
+   "manifesto": [
+    {
+     "tipo": "texto",
+     "texto": "\n      Sou Jonas Araújo, "
+    },
+    {
+     "tipo": "ancora",
+     "n": 0,
+     "texto": "artista"
+    },
+    {
+     "tipo": "texto",
+     "texto": " multidisciplinar e "
+    },
+    {
+     "tipo": "ancora",
+     "n": 2,
+     "texto": "psicólogo"
+    },
+    {
+     "tipo": "texto",
+     "texto": ".\n      O que investigo é o corpo, o desejo e a experiência como matéria de criação —\n      na "
+    },
+    {
+     "tipo": "ancora",
+     "n": 1,
+     "texto": "clínica"
+    },
+    {
+     "tipo": "texto",
+     "texto": ", na fotografia, na música\n      e na escrita.\n    "
+    }
+   ],
+   "retrato": {
+    "src": "./fotografia/bio.jpg",
+    "alt": "Retrato de Jonas Araújo em preto e branco",
+    "largura": "1000",
+    "altura": "1500"
+   },
+   "paragrafos": [
+    [
+     {
+      "tipo": "texto",
+      "texto": "Comecei pela música. Em 2007, passei a estudar violino no Conservatório Pernambucano de Música, o CPM, com a professora "
+     },
+     {
+      "tipo": "ancora",
+      "n": 3,
+      "texto": "Carla Cadêlha"
+     },
+     {
+      "tipo": "texto",
+      "texto": "."
+     }
+    ],
+    [
+     {
+      "tipo": "texto",
+      "texto": "Do estudo, passei às orquestras: a Orquestra Sinfônica Jovem do CPM, de 2010 a 2011, e a Orquestra de Câmara da UFPE, de 2011 a 2012 — com ela, a série dos Concertos de Brandemburgo, em 2012. E foi o tempo da música antiga: os Encontros de Música Antiga de Recife e Olinda, o Ensemble Barroco Sonoro Ofício e, de 2010 a 2023, o Grupo Allegretto, onde toquei viola da "
+     },
+     {
+      "tipo": "ancora",
+      "n": 4,
+      "texto": "gamba"
+     },
+     {
+      "tipo": "texto",
+      "texto": "."
+     }
+    ],
+    [
+     {
+      "tipo": "texto",
+      "texto": "O corpo também foi para o palco. Desde 2013, sou ator e dançarino na DIG, companhia de teatro e dança pós-contemporânea dirigida por Pollyanna Monteiro e Paulo Michelotto — "
+     },
+     {
+      "tipo": "italico",
+      "texto": "Café"
+     },
+     {
+      "tipo": "texto",
+      "texto": ", uma homenagem a Pina Bausch, e "
+     },
+     {
+      "tipo": "italico",
+      "texto": "Katastrophé"
+     },
+     {
+      "tipo": "texto",
+      "texto": ", a partir de Samuel Beckett. No Risco! Experimental, dirigido por Bruna Rafaella Ferrer e Vi Brasil, participo como modelo vivo: desenho, modelagem e performance do corpo."
+     }
+    ],
+    [
+     {
+      "tipo": "texto",
+      "texto": "No TCC, cruzei a Gestalt-terapia com a filosofia de Nietzsche para pensar o corpo. A graduação em psicologia, concluída em 2016, foi na "
+     },
+     {
+      "tipo": "ancora",
+      "n": 5,
+      "texto": "FAFIRE"
+     },
+     {
+      "tipo": "texto",
+      "texto": "."
+     }
+    ],
+    [
+     {
+      "tipo": "texto",
+      "texto": "A prática se projeta desde 2017; o consultório particular, desde 2019 — psicoterapia de orientação psicanalítica, no Recife e on-line. Entre uma coisa e outra, em 2019 e 2020 trabalhei como técnico social em psicologia na política de prevenção à violência e às drogas, acompanhando pessoas em situação de vulnerabilidade social no programa "
+     },
+     {
+      "tipo": "ancora",
+      "n": 6,
+      "texto": "ATITUDE"
+     },
+     {
+      "tipo": "texto",
+      "texto": "."
+     }
+    ],
+    [
+     {
+      "tipo": "texto",
+      "texto": "Desde 2021, na Galeria Joana d'Arc, no Pina, mantenho um espaço de encontro entre psicologia, arte e cultura; desde agosto de 2026, ele é também uma sociedade com Raiza Cardoso: a "
+     },
+     {
+      "tipo": "ancora",
+      "n": 7,
+      "texto": "APSIQUÊ"
+     },
+     {
+      "tipo": "texto",
+      "texto": "."
+     }
+    ],
+    [
+     {
+      "tipo": "texto",
+      "texto": "A formação não parou: desde 2023, aprofundo os estudos em psicanálise; a pós-graduação em Semiótica e Análise do Discurso, na FAMEESP, comecei em 2023; e na ESUDA, sou graduando em Design de Interiores. Em agosto de 2026, voltei a estudar violino no CPM, com a professora Denise Amorim."
+     }
+    ],
+    [
+     {
+      "tipo": "texto",
+      "texto": "Fora da clínica, o trabalho continua com as mãos e com a imagem: fotografo e tatuo — a tatuagem autoral, em handpoke, desde 2018. Na escrita, mantenho desde 2024 uma newsletter sobre corpo, silêncio e linguagem: o "
+     },
+     {
+      "tipo": "ancora",
+      "n": 8,
+      "texto": "Desejo Instinto"
+     },
+     {
+      "tipo": "texto",
+      "texto": "."
+     }
+    ],
+    [
+     {
+      "tipo": "texto",
+      "texto": "A música, por fim, virou também ferramenta: desde 2026, desenvolvo um afinador e metrônomo — o "
+     },
+     {
+      "tipo": "ancora",
+      "n": 9,
+      "texto": "Komma"
+     },
+     {
+      "tipo": "texto",
+      "texto": "."
+     }
+    ]
+   ],
+   "equipe": [
+    "Psicoterapia",
+    "Música",
+    "Escrita",
+    "Teatro e dança",
+    "Artes visuais"
+   ],
+   "notas": [
+    "Desde 2007",
+    "Recife e on-line",
+    "CRP 02/22025",
+    "Violino · desde 2007",
+    "Música antiga · 2010–2023",
+    "UNIFAFIRE · 2016",
+    "Psicologia social · 2019–2020",
+    "Espaço desde 2021",
+    "Newsletter · desde 2024",
+    "Afinador e metrônomo"
+   ]
+  },
+  "ordemSecoes": [
+   "estudio",
+   "metodo",
+   "indice"
+  ]
  },
  "saude": {
   "dominioConectado": true,

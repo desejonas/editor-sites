@@ -183,6 +183,28 @@ export function ordemCampanha(estado) {
   return ordem;
 }
 
+// Seções do MEIO da Início (v28): entre a Abertura (o túnel) e o
+// Contato — as duas pontas fixas, como na campanha —, a ordem é
+// DO ESTADO (conteudo.ordemSecoes): o gerador emite nesta ordem
+// e a lista de seções do painel nasce dela. A ordem canônica é
+// a da página como ela nasceu; estado sem o campo (pré-v28) vale
+// a canônica.
+export const SECOES_INICIO_MEIO = [
+  { id: 'estudio', nome: 'Estúdio (sobre)' },
+  { id: 'metodo', nome: 'Como eu trabalho' },
+  { id: 'indice', nome: 'Índice de trabalhos' }
+];
+export function ordemInicio(estado) {
+  const canon = SECOES_INICIO_MEIO.map(s => s.id);
+  const doEstado = (estado && estado.conteudo && Array.isArray(estado.conteudo.ordemSecoes))
+    ? estado.conteudo.ordemSecoes.filter(id => canon.includes(id)) : [];
+  const ordem = [...doEstado];
+  canon.forEach((id, i) => {
+    if (!ordem.includes(id)) ordem.splice(Math.min(i, ordem.length), 0, id);
+  });
+  return ordem;
+}
+
 // Seções do editor por formato — os ids batem com os data-ed que o
 // gerador-jonas emite na prévia (clique na prévia leva ao painel).
 const SECOES_COMUNS = [
@@ -224,7 +246,12 @@ const SECOES_POR_FORMATO = {
     { id: 'perfil', nome: 'Perfil (foto e nome)' },
     { id: 'botoes', nome: 'Botões' }
   ],
-  'redirecionamento': [],
+  // Psicologia (v28): os quatro campos do redirecionamento
+  // ganham seção própria — antes não apareciam em campo nenhum
+  // do painel e a página era uma caixa-preta inteira.
+  'redirecionamento': [
+    { id: 'destino', nome: 'Destino do redirecionamento' }
+  ],
   'preservada': []
 };
 
@@ -235,6 +262,16 @@ export function secoesDaPagina(estado) {
     const fixas = SECOES_POR_FORMATO['campanha'];
     const meio = ordemCampanha(estado).map(id => SECOES_CAMPANHA_MEIO.find(s => s.id === id));
     const lista = [...SECOES_COMUNS, fixas[0], ...meio, ...fixas.slice(1)];
+    if (estado.pagina.usaGlobais) lista.push({ id: 'globais', nome: 'Elementos globais' });
+    return lista;
+  }
+  // Início (v28): a mesma receita da campanha — as seções do
+  // meio (Estúdio, Método, Índice) entram na ordem do estado,
+  // entre a Abertura (túnel) e o Contato.
+  if (estado.pagina.formato === 'inicio') {
+    const fixas = SECOES_POR_FORMATO['inicio'];
+    const meio = ordemInicio(estado).map(id => SECOES_INICIO_MEIO.find(s => s.id === id));
+    const lista = [...SECOES_COMUNS, fixas[0], ...meio, fixas[fixas.length - 1]];
     if (estado.pagina.usaGlobais) lista.push({ id: 'globais', nome: 'Elementos globais' });
     return lista;
   }

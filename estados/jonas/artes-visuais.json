@@ -41,11 +41,22 @@
     },
     "periodo": "Recife",
     "titulo": "Fotografia autoral",
-    "textoHTML": "Ensaios autorais e books, pessoais e corporativos. <a href=\"https://www.instagram.com/salvarimagem/\" target=\"_blank\" rel=\"noopener\">@salvarimagem</a>",
     "botao": {
      "href": "./fotografia",
      "rotulo": "Portfólio completo de fotografia"
-    }
+    },
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Ensaios autorais e books, pessoais e corporativos. "
+     },
+     {
+      "tipo": "link",
+      "rotulo": "@salvarimagem",
+      "href": "https://www.instagram.com/salvarimagem/",
+      "externo": true
+     }
+    ]
    },
    {
     "foto": {
@@ -60,8 +71,23 @@
     },
     "periodo": "Desde 2018 · Recife",
     "titulo": "Tatuagem autoral",
-    "textoHTML": "Handpoke e desenho autoral, na <a href=\"https://www.instagram.com/tatuapele/\" target=\"_blank\" rel=\"noopener\">@tatuapele</a>.",
-    "botao": null
+    "botao": null,
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Handpoke e desenho autoral, na "
+     },
+     {
+      "tipo": "link",
+      "rotulo": "@tatuapele",
+      "href": "https://www.instagram.com/tatuapele/",
+      "externo": true
+     },
+     {
+      "tipo": "texto",
+      "texto": "."
+     }
+    ]
    },
    {
     "foto": {
@@ -76,8 +102,23 @@
     },
     "periodo": "Desde 2026 · Recife",
     "titulo": "Artes visuais — @prasinalizar",
-    "textoHTML": "Desenho e pastel oleoso, na <a href=\"https://www.instagram.com/prasinalizar/\" target=\"_blank\" rel=\"noopener\">@prasinalizar</a>.",
-    "botao": null
+    "botao": null,
+    "texto": [
+     {
+      "tipo": "texto",
+      "texto": "Desenho e pastel oleoso, na "
+     },
+     {
+      "tipo": "link",
+      "rotulo": "@prasinalizar",
+      "href": "https://www.instagram.com/prasinalizar/",
+      "externo": true
+     },
+     {
+      "tipo": "texto",
+      "texto": "."
+     }
+    ]
    }
   ]
  },
