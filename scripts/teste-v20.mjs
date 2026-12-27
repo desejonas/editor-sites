@@ -43,8 +43,8 @@ const html = ler('../index.html');
 const sw = ler('../sw.js');
 
 console.log('— Versão —');
-ok(/editor-sites-v27/.test(sw), 'cache do service worker na v27 (pino atualizado na v27)');
-ok(app.includes('Studio v27'), 'o programa diz v26 (Configurações)');
+ok(/editor-sites-v29/.test(sw), 'cache do service worker na v29 (pino atualizado na v29)');
+ok(app.includes('Studio v29'), 'o programa diz a versão corrente (Configurações)');
 ok(sw.includes("'./js/pedidos.js'"), 'a casca do SW inclui o módulo de pedidos');
 
 console.log('— Peça 3a: o intermediário v6 (fonte) —');

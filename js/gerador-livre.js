@@ -24,6 +24,11 @@ function paragrafos(s) {
 const ROTULOS_BLOCO = { titulo: 'Título', texto: 'Texto', imagem: 'Imagem', botao: 'Botão', citacao: 'Citação', espacador: 'Espaçador', conteiner: 'Contêiner' };
 
 export function gerarPaginaLivreHTML(estado, opcoes = {}) {
+  // Site livre CONGELADO (v29, desvinculação): a fonte da verdade
+  // é o HTML guardado no estado — a prévia o mostra como ele é e a
+  // publicação o envia como ele é. Gerar qualquer outra coisa
+  // seria regenerar por cima do congelamento.
+  if (typeof estado.htmlCongelado === 'string' && estado.htmlCongelado) return estado.htmlCongelado;
   const editor = !!opcoes.editor;
   const ehJonas = estado.tipo === 'jonas';
   // Modelo-base de cores/tipografia: cliente usa a cascata de sempre

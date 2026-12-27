@@ -1,7 +1,8 @@
 // Studio — aplicação (Fase 1).
 // Sem IA no uso: tudo aqui é código determinístico sobre o arquivo de
 // estado. A prévia é o HTML gerado pelo mesmo gerador da publicação.
-import { MODELOS, modeloPorId, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GALERIA_MODELO } from './presets.js';
+import { MODELOS, modeloPorId, registrarModelosPersonalizados, modelosPersonalizados, todosOsModelos, CLIMAS, PUBLICOS, ALTURAS_FOTO, PARADAS_BOTAO, GALERIA_MODELO } from './presets.js';
+import { converterLivreParaModelo, converterCongeladoParaModelo, desvincularDoModelo, modeloAPartirDoSite, registroComRascunhoNovo, temHtmlCongelado } from './conversor.js';
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao, DOCUMENTOS_SERVICO, documentosDoEstado, midiaBancoDoEstado, estadoLivreNovo, estadoLivreJonas, blocoLivreNovo, TIPOS_BLOCO_LIVRE, PARADAS_TAMANHO_LIVRE, moverNaLista } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
 import { gerarPaginaLivreHTML } from './gerador-livre.js';
@@ -233,6 +234,13 @@ const grupoEfetivoDoSite = (reg, e) => grupoDoSite(gruposDoc, e && e.id, ehJonas
 
 const CHAVE_AJUSTES_MODELOS = 'editor-sites:ajustes-modelos';
 let ajustesModelos = carregarAjustesModelos();
+// Modelos personalizados (v29): moram no MESMO documento dos
+// ajustes (ajustesModelos.personalizados) e são registrados no
+// módulo de presets a cada carga/sincronização — é o registro que
+// modeloPorId e os geradores consultam. Documento antigo, sem a
+// lista, vale como lista vazia (degradação silenciosa, régua da
+// casa): a biblioteca fica com os 8 de fábrica.
+registrarModelosPersonalizados(ajustesModelos.personalizados);
 let timerSyncModelos = null;
 function carregarAjustesModelos() {
   try {
@@ -256,6 +264,7 @@ function sincronizarAjustesModelos() {
     if (j && j.documento && j.documento.modelos &&
         (!ajustesModelos.atualizadoEm || (j.documento.atualizadoEm || '') > ajustesModelos.atualizadoEm)) {
       ajustesModelos = j.documento;
+      registrarModelosPersonalizados(ajustesModelos.personalizados);
       try { localStorage.setItem(CHAVE_AJUSTES_MODELOS, JSON.stringify(ajustesModelos)); } catch (e) { /* idem */ }
       if (atual) { renderPainelLateral(); renderPreview(true); }
     }
@@ -842,8 +851,8 @@ function abrirDemoModelo(idModelo, comAjustes) {
     const est = estadoNovo(idModelo);
     est.id = id;
     est.demonstracao = 'modelo';
-    est.ficha.nomeCompleto = M.demo;
-    est.ficha.nomeProfissional = M.demo;
+    est.ficha.nomeCompleto = M.demo || M.nome;
+    est.ficha.nomeProfissional = M.demo || M.nome;
     est.ficha.profissao = 'Psicóloga';
     salvarRegistro(id, { rascunho: est, publicado: null, historico: [], histIdx: -1 });
   }
@@ -853,19 +862,30 @@ function abrirDemoModelo(idModelo, comAjustes) {
 function pintarModelos() {
   const cont = $('#lista-modelos'); if (!cont) return;
   cont.innerHTML = '';
-  for (const M of MODELOS) {
+  for (const M of todosOsModelos()) {
     // Cartão na anatomia v26: a primária abre a demonstração; os
     // Ajustes e a restauração moram no menu ⋯ (a restauração
-    // segue com a mesma confirmação de sempre, v22).
+    // segue com a mesma confirmação de sempre, v22). Os
+    // personalizados (v29) entram na mesma lista: sem persona
+    // nem página de demonstração no site do serviço (a vitrine é
+    // frente separada) — a demonstração deles é local, e o menu
+    // troca a restauração (não há "original" de fábrica) pela
+    // exclusão guardada.
     const card = montarCartao({
-      nome: `Modelo ${M.id} · ${M.nome}`,
-      meta: `Demonstração com ${escHTML(M.demo)} (persona fictícia)<br><span class="amostra-cores" aria-hidden="true"><span style="background:${M.papel}"></span><span style="background:${M.tinta}"></span><span style="background:${M.destaque}"></span></span>`,
+      nome: M.personalizado ? `Modelo personalizado · ${M.nome}` : `Modelo ${M.id} · ${M.nome}`,
+      meta: `${M.personalizado
+        ? 'Criado por você, a partir de um site — mora na biblioteca deste Studio'
+        : `Demonstração com ${escHTML(M.demo)} (persona fictícia)`}<br><span class="amostra-cores" aria-hidden="true"><span style="background:${M.papel}"></span><span style="background:${M.tinta}"></span><span style="background:${M.destaque}"></span></span>`,
       estado: '',
       primaria: { rotulo: 'Abrir demonstração', acao: () => abrirDemoModelo(M.id, false) },
-      icones: [
+      icones: M.personalizado ? [] : [
         { rotulo: 'Abrir a demonstração no navegador', svg: ICO.navegador, href: `https://sites.jonasaraujo.com/${DEMO_SLUG_MODELO[M.id]}` }
       ],
-      menu: [
+      menu: M.personalizado ? [
+        { rotulo: 'Abrir demonstração', acao: () => abrirDemoModelo(M.id, false) },
+        { rotulo: 'Ajustes do modelo', acao: () => abrirDemoModelo(M.id, true) },
+        { rotulo: 'Excluir modelo personalizado…', perigo: true, acao: () => abrirExcluirModeloPersonalizado(M) }
+      ] : [
         { rotulo: 'Abrir demonstração', acao: () => abrirDemoModelo(M.id, false) },
         { rotulo: 'Ajustes do modelo', acao: () => abrirDemoModelo(M.id, true) },
         { rotulo: 'Restaurar modelo original', acao: () => confirmarRestaurarModelo(M, 'painel') }
@@ -1057,23 +1077,301 @@ function abrirPedido(id) {
   if (ifr) ifr.srcdoc = gerarSiteHTML(conv.estado, { ajustesModelos: ajustesModelos.modelos });
 }
 
+// Como nomear um modelo nas frases ao Jonas: os de fábrica pelo
+// número ("3 · Claro e acolhedor"); os personalizados (v29), que
+// não têm número, pelo nome marcado como personalizado.
+function rotuloModelo(id) {
+  const M = modeloPorId(id);
+  return M.personalizado ? `“${M.nome}” (personalizado)` : `${M.id} · ${M.nome}`;
+}
+
 // Natureza do site (v23): de onde vem a forma dele — um modelo
 // (e qual) ou fora de modelo. O selo aparece no cartão do Painel
 // e no cabeçalho do editor. Páginas dele (e as do serviço) são
 // fora de modelo por desenho: cada uma tem o formato próprio —
 // a campanha NÃO entra em modelo nenhum (decisão dele, 2026-12-26).
 // Site de cliente de estrutura livre também é fora de modelo: a
-// base só empresta as cores de partida. O menu genérico
-// "Transformar em modelo / Desvincular" NÃO está nesta rodada —
-// o conversor que ele usaria nasceu no Item A (js/conversor.js).
+// base só empresta as cores de partida. Desde a v29 o menu
+// genérico existe (Transformar em modelo / Desvincular do
+// modelo, js/conversor.js) e o selo reflete a conversão de
+// verdade: congelado diz que está congelado e de onde veio;
+// modelo personalizado diz que é personalizado.
 function naturezaDoEstado(e) {
   if (ehJonas(e)) return 'Fora de modelo';
   if (e.formato === 'livre') {
+    if (temHtmlCongelado(e)) {
+      const de = e.congeladoDe && e.congeladoDe.modelo != null ? ` — veio do modelo ${rotuloModelo(e.congeladoDe.modelo)}` : '';
+      return `Fora de modelo — página congelada${de}`;
+    }
     const M = modeloPorId(e.modelo);
     return `Fora de modelo — estrutura livre (base: ${M.nome})`;
   }
   const M = modeloPorId(e.modelo);
-  return `Modelo ${M.id} — ${M.nome}`;
+  return M.personalizado ? `Modelo personalizado — ${M.nome}` : `Modelo ${M.id} — ${M.nome}`;
+}
+
+// Id de modelo vindo de um controle: os de fábrica são números;
+// os personalizados (v29) são texto ('p1', 'p2', …). Converter
+// com Number() cego transformaria um personalizado em NaN.
+const idDeValorModelo = v => /^\d+$/.test(String(v)) ? Number(v) : v;
+
+// ————————————————— v29: o menu genérico de conversão —————————————————
+// "Transformar em modelo" e "Desvincular do modelo" — o desenho
+// da natureza (2026-12-26) com as salvaguardas dele: a conversão
+// NUNCA é por cima (nasce um rascunho novo; o rascunho anterior
+// entra na pilha de Desfazer; o PUBLICADO não se toca), o que não
+// tem correspondência é nomeado no relatório, e a desvinculação
+// não muda um byte do que está no ar. A maquinaria pura mora em
+// js/conversor.js; aqui moram as telas e a aplicação. Entradas:
+// o menu ⋯ do cartão do site e o botão na faixa de natureza do
+// editor — os dois chamam estas mesmas funções (uma ação, uma via).
+
+// Aplica a troca de rascunho de uma conversão/desvinculação.
+// No editor aberto, vale o caminho da sessão (commit + repintar
+// tudo, como a Redefinição da v25); do Painel, a troca grava o
+// registro com a pilha no mesmo estado final e repinta o Painel.
+function aplicarTrocaDeNatureza(id, novoEstado) {
+  const noEditor = atual && atual.id === id;
+  let reg = noEditor ? atual.reg : carregarRegistro(id);
+  if (!reg) return false;
+  reg = registroComRascunhoNovo(reg, novoEstado, new Date().toISOString());
+  if (!reg) return false;
+  if (noEditor) {
+    atual.reg = reg;
+    commit();
+    // Congelado: a seção corrente fica a do painel do congelado
+    // ('livre-pagina', no regime congelado, é a seção dos dados
+    // da página/ficha — quem a escolhe é o botão do painel).
+    if (ehLivre(reg.rascunho)) secaoAtual = 'livre:0';
+    else secaoAtual = 'ficha';
+    abaAtual = 'conteudo';
+    document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+    depoisDeTrocarEstado('Natureza trocada');
+  } else {
+    reg.historico.push(JSON.stringify(reg.rascunho));
+    reg.histIdx = reg.historico.length - 1;
+    salvarRegistro(id, reg);
+    renderPainel();
+  }
+  return true;
+}
+
+// A identidade RESOLVIDA de um site — o que "criar um modelo a
+// partir deste site" captura: a cascata inteira resolvida (preset
+// → ajustes do modelo → design → Seus ajustes), como o gerador a
+// lê. Para página livre de cliente, a base é o modelo-base dela.
+function resolvidoDoSite(e) {
+  const M = modeloEfetivo(e.modelo);
+  const livre = (e.design && e.design.livre) || {};
+  const par = livre.parTipografico ? modeloPorId(livre.parTipografico) : M;
+  return {
+    papel: livre.papel || M.papel, tinta: livre.tinta || M.tinta,
+    suave: livre.suave || M.suave, linha: livre.linha || M.linha,
+    cartao: livre.cartao || M.cartao,
+    destaque: livre.destaque || (e.design && e.design.destaque) || M.destaque,
+    fonteTitulo: par.fonteTitulo, fonteTexto: par.fonteTexto, fontesUrl: par.fontesUrl,
+    cantos: livre.cantos || M.cantos,
+    fotoHero: livre.formaFoto || M.fotoHero
+  };
+}
+
+function listaRelatorioHTML(rel) {
+  const itens = (titulo, lista, vazio) => `
+    <p style="margin:.8rem 0 .3rem"><strong>${titulo}</strong></p>
+    ${lista.length
+      ? `<ul style="margin:.2rem 0 .2rem 1.1rem;padding:0">${lista.map(t => `<li style="margin:.25rem 0">${escHTML(t)}</li>`).join('')}</ul>`
+      : `<p class="sub">${vazio}</p>`}`;
+  return itens('O que entrou no modelo', rel.entrou, 'Nada entrou — a árvore estava vazia.')
+    + itens('O que não tem correspondência nos modelos', rel.fora, 'Nada ficou de fora: tudo o que a página tinha tem casa no modelo.');
+}
+
+// O relatório de conversão, mostrado DEPOIS da troca (o mesmo
+// relatório, resumido, já aparece antes do clique final, na tela
+// de escolha do modelo — nada aqui é surpresa).
+function mostrarRelatorioConversao(id, relatorio) {
+  abrirModal('Relatório da conversão', `
+    <p>O rascunho de <strong>${escHTML(nomeExibicao(carregarRegistro(id)?.rascunho || {}))}</strong> agora é de modelo. O site publicado <strong>não mudou</strong> — ele só muda quando você publicar este rascunho.</p>
+    ${listaRelatorioHTML(relatorio)}
+    <p class="sub" style="margin-top:.8rem">O rascunho anterior ficou no Desfazer (⌘Z) desta sessão — e o relatório resumido fica guardado no próprio rascunho convertido.</p>`,
+    [{ rotulo: 'Abrir no editor', primario: true, acao: () => abrirEditor(id) }, { rotulo: 'Ficar no Painel' }]);
+}
+
+// "Transformar em modelo": escolher vendo — a lista de modelos,
+// a prévia do CONTEÚDO DESTE SITE gerado no modelo escolhido e o
+// relatório daquele modelo, tudo antes do clique final.
+function abrirConversaoNatureza(id, modeloInicial) {
+  const reg = carregarRegistro(id); if (!reg) return;
+  const e = reg.rascunho;
+  if (ehJonas(e) || !ehLivre(e)) return;
+  const congelado = temHtmlCongelado(e);
+  const nome = nomeExibicao(e);
+  let escolhido = modeloInicial != null ? modeloInicial
+    : (congelado && e.congeladoDe && e.congeladoDe.modelo != null ? e.congeladoDe.modelo : e.modelo);
+  let conversaoAtual = null;
+  const linhaModelo = m => `
+    <button type="button" class="novo-modelo-linha${String(m.id) === String(escolhido) ? ' sel' : ''}" data-conv-modelo="${m.id}" role="radio" aria-checked="${String(m.id) === String(escolhido)}">
+      <span class="nm-num" aria-hidden="true">${m.personalizado ? '✦' : m.id}</span>
+      <span class="nm-texto"><strong>${escHTML(m.nome)}</strong><small>${escHTML(fontesCurtasDoModelo(m))}</small></span>
+      <span class="nm-cores" aria-hidden="true"><span style="background:${m.papel}"></span><span style="background:${m.tinta}"></span><span style="background:${m.destaque}"></span></span>
+      <span class="nm-marca" aria-hidden="true">✓</span>
+    </button>`;
+  abrirModal('Transformar em modelo — ' + nome, `
+    <p>Hoje este site é <strong>${escHTML(naturezaDoEstado(e).toLowerCase())}</strong>: ${congelado
+      ? 'a página publicada é a fonte da verdade, congelada como está. Transformar em modelo devolve a edição por campos e seções — o conteúdo guardado no congelamento volta inteiro.'
+      : 'a forma dele é uma árvore de blocos montada por você. Transformar em modelo leva o conteúdo para a espinha dos modelos (abertura, para quem é, citação, como funciona, o espaço, sobre, perguntas e convite), onde a edição é por campos e seções.'}</p>
+    <p style="margin-top:.5rem"><strong>Como a troca acontece:</strong> nasce um <strong>rascunho novo</strong> neste site, no modelo escolhido. O site <strong>publicado não muda</strong> — só muda quando você publicar o rascunho convertido. O rascunho atual fica no Desfazer. E o que não tiver correspondência no modelo é <strong>nomeado no relatório</strong> — nada some em silêncio.</p>
+    <span class="campo-rotulo">Escolha o modelo — a prévia e o relatório são deste site, neste modelo</span>
+    <div class="novo-modelos" id="conv-modelos" role="radiogroup" aria-label="Modelo de destino">
+      ${todosOsModelos().map(linhaModelo).join('')}
+    </div>
+    <p style="margin:.2rem 0 .4rem"><strong>Prévia do site montado</strong> — é assim que o rascunho convertido nasce; você ajusta o que quiser no editor antes de publicar.</p>
+    <iframe id="conv-previa" title="Prévia do site convertido" style="width:100%;height:380px;border:1px solid var(--linha);border-radius:12px;background:#fff"></iframe>
+    <div id="conv-relatorio"></div>`,
+    [{ rotulo: 'Cancelar' },
+     { rotulo: 'Criar um modelo novo a partir deste site…', manterAberto: true, acao: () => abrirCriarModeloDoSite(id, novoId => abrirConversaoNatureza(id, novoId)) },
+     { rotulo: 'Converter para este modelo', primario: true, manterAberto: true, acao: () => {
+        if (!conversaoAtual) return;
+        const rel = conversaoAtual.relatorio;
+        if (aplicarTrocaDeNatureza(id, conversaoAtual.estado)) {
+          toast('Site convertido para o modelo ' + rotuloModelo(escolhido) + ' — rascunho novo; o publicado não mudou.');
+          mostrarRelatorioConversao(id, rel);
+        }
+     } }]);
+  const pintarEscolha = () => {
+    conversaoAtual = congelado
+      ? converterCongeladoParaModelo(e, escolhido)
+      : converterLivreParaModelo(e, escolhido);
+    const ifr = document.getElementById('conv-previa');
+    if (ifr) ifr.srcdoc = gerarSiteHTML(conversaoAtual.estado, { ajustesModelos: ajustesModelos.modelos });
+    const rel = document.getElementById('conv-relatorio');
+    if (rel) rel.innerHTML = `<p style="margin-top:.8rem"><strong>Relatório desta conversão</strong> — ${conversaoAtual.relatorio.entrou.length} ${conversaoAtual.relatorio.entrou.length === 1 ? 'item entrou' : 'itens entraram'}, ${conversaoAtual.relatorio.fora.length} sem correspondência:</p>` + listaRelatorioHTML(conversaoAtual.relatorio);
+    document.querySelectorAll('[data-conv-modelo]').forEach(b => {
+      const sel = b.dataset.convModelo === String(escolhido);
+      b.classList.toggle('sel', sel);
+      b.setAttribute('aria-checked', sel ? 'true' : 'false');
+    });
+  };
+  document.querySelectorAll('[data-conv-modelo]').forEach(b => b.addEventListener('click', () => {
+    escolhido = idDeValorModelo(b.dataset.convModelo);
+    pintarEscolha();
+  }));
+  pintarEscolha();
+}
+
+// "Criar um modelo novo a partir deste site": a identidade
+// resolvida do site (cores, fontes e forma) vira um modelo da
+// biblioteca, com o nome que o Jonas der. O modelo mora no
+// documento de ajustes (sincroniza como eles) — não é código.
+// Ao criar a partir da tela de conversão, o fluxo volta para ela
+// com o modelo novo já escolhido (aoCriar recebe o id).
+function abrirCriarModeloDoSite(id, aoCriar) {
+  const reg = id ? carregarRegistro(id) : null;
+  const e = reg ? reg.rascunho : estado();
+  if (!e || ehJonas(e)) return;
+  const r = resolvidoDoSite(e);
+  const fontes = [r.fonteTitulo, r.fonteTexto].map(f => String(f || '').split(',')[0].replace(/["']/g, '').trim()).filter(Boolean).join(' · ');
+  abrirModal('Criar um modelo novo a partir deste site', `
+    <p>As cores, as fontes e a forma <strong>deste site, como ele está resolvido agora</strong>, viram um modelo reutilizável na biblioteca — para escolher no nascimento de sites novos e nas conversões. A estrutura dos sites de cliente é a espinha comum a todos os modelos; o que um modelo guarda é a identidade visual.</p>
+    <div style="display:flex;gap:.5rem;align-items:center;margin:.8rem 0">
+      <span class="amostra-cores" aria-hidden="true"><span style="background:${r.papel}"></span><span style="background:${r.tinta}"></span><span style="background:${r.destaque}"></span><span style="background:${r.cartao}"></span></span>
+      <small class="dica">${escHTML(fontes)} · cantos ${r.cantos === 'reto' ? 'retos' : 'curvados'} · foto principal em ${escHTML(r.fotoHero)}</small>
+    </div>
+    <label class="campo"><span>Nome do modelo</span><input type="text" id="novo-modelo-nome" placeholder="Ex.: Terracota da Raiza"></label>
+    <small class="dica">O modelo novo NÃO entra sozinho no cardápio que a cliente vê no briefing — a vitrine do site do serviço é uma frente separada. Ele vale dentro do Studio.</small>`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Criar modelo', primario: true, manterAberto: true, acao: () => {
+        const nome = document.getElementById('novo-modelo-nome')?.value.trim();
+        if (!nome) { toast('Dê um nome ao modelo.'); return; }
+        const existentes = modelosPersonalizados().map(m => Number(String(m.id).replace(/\D/g, '')) || 0);
+        const novoId = 'p' + (Math.max(0, ...existentes) + 1);
+        const novoModelo = modeloAPartirDoSite(r, nome, novoId);
+        ajustesModelos.personalizados = [...(ajustesModelos.personalizados || []), novoModelo];
+        registrarModelosPersonalizados(ajustesModelos.personalizados);
+        salvarAjustesModelos();
+        toast('Modelo “' + nome + '” criado e guardado na biblioteca.');
+        if (aoCriar) aoCriar(novoId);
+        else { fecharModal(); renderPainel(); }
+      }
+    }]);
+}
+
+// Excluir um modelo personalizado: só quando nenhum site o usa
+// (nem como base de um livre) — excluir um modelo em uso deixaria
+// o site apontando para o vazio, e modeloPorId cairia no primeiro
+// da fábrica em silêncio. Em uso, a tela diz quem usa.
+function abrirExcluirModeloPersonalizado(M) {
+  const emUso = [];
+  for (const idSite of carregarIndice() || []) {
+    const r = carregarRegistro(idSite); if (!r) continue;
+    if (String(r.rascunho.modelo) === String(M.id)) emUso.push(nomeQualquer(r.rascunho));
+  }
+  if (emUso.length) {
+    abrirModal('Excluir o modelo “' + M.nome + '”', `<p>Este modelo está em uso por: <strong>${emUso.map(escHTML).join(', ')}</strong>. Troque o modelo desses sites antes de excluir — excluir um modelo em uso deixaria os sites sem a base deles.</p>`);
+    return;
+  }
+  abrirModal('Excluir o modelo “' + M.nome + '”', `
+    <p>O modelo personalizado <strong>${escHTML(M.nome)}</strong> sai da biblioteca. Nenhum site o usa. Os 8 modelos de fábrica não se excluem.</p>`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Excluir modelo', primario: true, acao: () => {
+        ajustesModelos.personalizados = (ajustesModelos.personalizados || []).filter(m => String(m.id) !== String(M.id));
+        registrarModelosPersonalizados(ajustesModelos.personalizados);
+        salvarAjustesModelos();
+        renderPainel();
+        toast('Modelo “' + M.nome + '” excluído da biblioteca.');
+      }
+    }]);
+}
+
+// "Desvincular do modelo": congela a página como ela está. A
+// confirmação diz a consequência ANTES do clique final — o que se
+// ganha (a página vira a fonte da verdade, intocável por
+// regeneração), o que se perde (a edição por campos, até
+// converter de volta) e o que não muda (o ar, byte a byte).
+function abrirDesvincular(id) {
+  const reg = (atual && atual.id === id) ? atual.reg : carregarRegistro(id);
+  if (!reg) return;
+  const e = reg.rascunho;
+  if (ehJonas(e) || ehLivre(e)) return;
+  const nome = nomeExibicao(e);
+  abrirModal('Desvincular do modelo — ' + nome, `
+    <p>Este site sai do modelo <strong>${escHTML(rotuloModelo(e.modelo))}</strong> e a página, <strong>exatamente como está agora</strong>, vira a fonte da verdade — congelada.</p>
+    <p style="margin-top:.5rem"><strong>O site no ar não muda um byte</strong>: o congelamento guarda a página como o gerador a produz deste rascunho, e publicar um site congelado envia essa página como ela é — nada é regenerado.</p>
+    <p style="margin-top:.5rem"><strong>O que muda para você:</strong> a edição por campos e seções acaba neste site — a página congelada se mostra fiel na prévia, mas não se edita por dentro (editar o HTML congelado é uma fase posterior, se você quiser). Os campos do modelo ficam <strong>guardados</strong> no rascunho: se um dia você transformar em modelo de novo, o conteúdo volta inteiro, sem mapear nada.</p>
+    <p style="margin-top:.5rem">A troca é um rascunho novo: o rascunho atual fica no Desfazer (⌘Z) e o publicado segue intocado.</p>`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Desvincular e congelar', primario: true, manterAberto: true, acao: () => {
+        const html = gerarSiteHTML(e, { ajustesModelos: ajustesModelos.modelos });
+        const novo = desvincularDoModelo(e, html, new Date().toISOString());
+        if (aplicarTrocaDeNatureza(id, novo)) {
+          fecharModal();
+          toast('Site desvinculado — a página está congelada como estava. O site no ar não mudou.');
+        }
+      }
+    }]);
+}
+
+// O painel de um site CONGELADO: não há árvore para editar — há a
+// verdade (a página congelada na prévia) e o caminho de volta.
+function htmlCongeladoPainel() {
+  const e = estado();
+  const de = e.congeladoDe && e.congeladoDe.modelo != null ? rotuloModelo(e.congeladoDe.modelo) : null;
+  return grupo('Página congelada', `
+    <p class="sub" style="margin-bottom:.6rem">Este site foi desvinculado${de ? ` do modelo ${escHTML(de)}` : ''} e a página está <strong>congelada</strong>: o que a prévia mostra é a página como ela é, e o Publicar envia exatamente ela — nada é regenerado.</p>
+    <p class="sub" style="margin-bottom:.6rem">Editar por dentro do HTML congelado é uma fase posterior. Para voltar a editar por campos e seções, transforme o site em modelo — o conteúdo guardado no congelamento volta inteiro.</p>
+    <button type="button" class="btn-laranja" data-natureza-converter>Transformar em modelo…</button>
+    <p style="margin-top:.9rem"><button type="button" class="btn-neutro" data-natureza-pagina>Dados da página e da ficha</button></p>
+    <small class="dica">Nome, domínio e endereço de publicação continuam editáveis nos dados da página — eles são do site, não da forma.</small>`, true);
+}
+function ligarEventosCongelado() {
+  const corpo = $('#painel-corpo');
+  corpo.querySelectorAll('.grupo > .cab').forEach(cab => cab.onclick = () => {
+    const c = cab.nextElementSibling; c.style.display = c.style.display === 'none' ? '' : 'none';
+    cab.setAttribute('aria-expanded', c.style.display === 'none' ? 'false' : 'true');
+  });
+  const conv = corpo.querySelector('[data-natureza-converter]');
+  if (conv) conv.onclick = () => abrirConversaoNatureza(atual.id);
+  const pag = corpo.querySelector('[data-natureza-pagina]');
+  if (pag) pag.onclick = () => { secaoAtual = 'livre-pagina'; renderTrilho(); renderPainelLateral(); };
 }
 
 // O rascunho difere da última publicação? (a comparação que os
@@ -1514,6 +1812,12 @@ function renderPainel() {
       menu: [
         { rotulo: 'Abrir no editor', acao: () => abrirEditor(id) },
         { rotulo: 'Mover para…', acao: () => abrirMoverPara(id, 'clientes') },
+        // Natureza (v29): o menu genérico de conversão — a mesma
+        // ação do botão na faixa de natureza do editor.
+        ...(ehLivre(e)
+          ? [{ rotulo: 'Transformar em modelo…', acao: () => abrirConversaoNatureza(id) }]
+          : [{ rotulo: 'Desvincular do modelo…', acao: () => abrirDesvincular(id) },
+             { rotulo: 'Criar um modelo novo a partir deste site…', acao: () => abrirCriarModeloDoSite(id) }]),
         { rotulo: 'Arquivar', acao: () => arquivarRegistro(id) },
         { rotulo: 'Mover para a lixeira', perigo: true, acao: () => moverParaLixeira(id) }
       ]
@@ -1571,7 +1875,7 @@ function renderPainel() {
   pintarPedidos();
   sincronizarPedidos();
   sincronizarOpcoesCliente();
-  contasBlocosPainel = { clientes: totalClientes, pedidos: (pedidosDoc.pedidos || []).length, paginas: totalPaginas, modelos: MODELOS.length, arquivados: cartoesArquivados.length, lixeira: cartoesLixeira.length };
+  contasBlocosPainel = { clientes: totalClientes, pedidos: (pedidosDoc.pedidos || []).length, paginas: totalPaginas, modelos: todosOsModelos().length, arquivados: cartoesArquivados.length, lixeira: cartoesLixeira.length };
   pintarBlocosPainel();
   // Títulos das seções vindos dos dados (v26): renomear a seção
   // muda o documento de grupos, não o código.
@@ -1634,7 +1938,7 @@ function renderPainel() {
 let infoIntermediario = null;   // null = ainda não verificado
 let pingEmAndamento = false;
 function textoIntermediario() {
-  let texto = 'Studio v28 · ' + (lerSessao()
+  let texto = 'Studio v29 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1653,7 +1957,7 @@ function pintarRodapePainel() {
       : infoIntermediario.estado === 'atualizado' ? 'atualizado'
       : infoIntermediario.estado === 'desatualizado' ? 'desatualizado' : 'não confirmado';
     ponto.className = 'ponto-intermediario ' + (estado === 'atualizado' ? 'ok' : estado === 'desatualizado' ? 'alerta' : 'neutro');
-    ponto.title = 'Studio v28 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
+    ponto.title = 'Studio v29 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
     ponto.setAttribute('aria-label', 'Estado do intermediário: ' + estado);
   }
   const cfg = document.getElementById('cfg-intermediario');
@@ -1742,6 +2046,18 @@ function renderBarra() {
   // sujo; o selo dentro da barra a quebrava em duas linhas).
   const natureza = $('#barra-natureza');
   if (natureza) natureza.textContent = naturezaDoEstado(e);
+  // A ação da natureza (v29): mora na faixa que a anuncia — o
+  // mesmo menu genérico do ⋯ do cartão (uma ação, uma via).
+  // Páginas dele não têm o botão: são fora de modelo por desenho.
+  const btnNat = $('#btn-natureza');
+  if (btnNat) {
+    if (ehJonas(e)) btnNat.hidden = true;
+    else {
+      btnNat.hidden = false;
+      btnNat.textContent = ehLivre(e) ? 'Transformar em modelo…' : 'Desvincular do modelo…';
+      btnNat.onclick = () => { if (ehLivre(estado())) abrirConversaoNatureza(atual.id); else abrirDesvincular(atual.id); };
+    }
+  }
   if (ehJonas(e)) {
     $('#barra-nome').textContent = nomePaginaJonas(e);
     $('#barra-endereco').textContent = e.pagina.url || '';
@@ -1768,6 +2084,18 @@ function renderTrilho() {
   // Fechar visível — a folha inferior sem affordance de fechar era
   // o "não consigo voltar" do Jonas (v17).
   const folhaCab = '<div class="folha-cab"><span class="folha-alca" aria-hidden="true"></span><button type="button" class="folha-fechar" data-fechar-folha aria-label="Fechar lista de seções">Fechar ✕</button></div>';
+  if (ehLivre(estado()) && temHtmlCongelado(estado())) {
+    // Congelado (v29): não há árvore — uma entrada só, a página.
+    trilho.innerHTML = folhaCab + '<h4>Página</h4>' +
+      `<button data-secao="livre-pagina" class="${secaoAtual === 'livre-pagina' ? 'ativo' : ''}">Página congelada</button>`;
+    trilho.querySelectorAll('button[data-secao]').forEach(b => b.onclick = () => {
+      secaoAtual = b.dataset.secao; abaAtual = 'conteudo';
+      document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+      renderTrilho(); renderPainelLateral();
+      $('#trilho-secoes').classList.remove('aberto');
+    });
+    return;
+  }
   if (ehLivre(estado())) {
     // Trilho da árvore (v19): uma entrada por seção + a Página.
     // As seções reordenam ARRASTANDO pela alça (⠿) — o mesmo gesto
@@ -2335,11 +2663,11 @@ function htmlLivrePagina() {
       ${campo('pagina.caminho', 'Endereço (arquivo no site, ex.: nova-pagina.html)')}
       ${campo('pagina.tituloAba', 'Título da aba (vazio = Nome | Jonas Araújo)')}
       ${campo('pagina.credito', 'Crédito do rodapé (vazio = sem crédito)')}
-      <label class="campo"><span>Modelo-base (cores e tipografia)</span><select data-campo="pagina.modeloBase">${MODELOS.map(m => `<option value="${m.id}" ${Number(e.pagina.modeloBase || 3) === m.id ? 'selected' : ''}>${m.id} · ${m.nome}</option>`).join('')}</select></label>
+      <label class="campo"><span>Modelo-base (cores e tipografia)</span><select data-campo="pagina.modeloBase">${todosOsModelos().map(m => `<option value="${m.id}" ${String(e.pagina.modeloBase || 3) === String(m.id) ? 'selected' : ''}>${m.personalizado ? escHTML(m.nome) + ' (personalizado)' : m.id + ' · ' + escHTML(m.nome)}</option>`).join('')}</select></label>
       <small class="dica">Página sua em estrutura livre: nasce rascunho no Studio. O botão Publicar, no topo, publica esta página no seu site — com a confirmação forte e a cópia de segurança do que está no ar.</small>`, true);
   }
   return grupo('Página e ficha', `
-    <label class="campo"><span>Modelo-base (cores e tipografia)</span><select data-campo="modelo">${MODELOS.map(m => `<option value="${m.id}" ${Number(e.modelo || 3) === m.id ? 'selected' : ''}>${m.id} · ${m.nome}</option>`).join('')}</select></label>
+    <label class="campo"><span>Modelo-base (cores e tipografia)</span><select data-campo="modelo">${todosOsModelos().map(m => `<option value="${m.id}" ${String(e.modelo || 3) === String(m.id) ? 'selected' : ''}>${m.personalizado ? escHTML(m.nome) + ' (personalizado)' : m.id + ' · ' + escHTML(m.nome)}</option>`).join('')}</select></label>
     ${campo('ficha.nomeCompleto', 'Nome completo')}
     ${campo('ficha.nomeProfissional', 'Nome profissional (cabeçalho e rodapé)')}
     ${campo('ficha.crp', 'CRP')}
@@ -2366,7 +2694,7 @@ function ligarEventosLivre() {
   corpo.querySelectorAll('[data-campo]').forEach(el => {
     el.addEventListener('input', () => {
       let v = el.value;
-      if (el.dataset.campo === 'pagina.modeloBase' || el.dataset.campo === 'modelo') v = Number(v);
+      if (el.dataset.campo === 'pagina.modeloBase' || el.dataset.campo === 'modelo') v = idDeValorModelo(v);
       mudou(el.dataset.campo, v);
       atualizarContador(el); atualizarDicaValidacao(el);
     });
@@ -2475,6 +2803,15 @@ function renderPainelLateral() {
   const corpo = $('#painel-corpo');
   document.querySelectorAll('.painel-abas button').forEach(x => x.setAttribute('aria-selected', x.dataset.aba === abaAtual ? 'true' : 'false'));
   const trilhoNomes = { conteudo: 'Conteúdo', design: 'Design', ajustes: 'Seus ajustes' };
+  if (ehLivre(estado()) && temHtmlCongelado(estado())) {
+    // Painel do congelado (v29): Conteúdo = a página congelada e
+    // o caminho de volta; os dados da página/ficha seguem na
+    // seção Página (são do site, não da forma).
+    $('#painel-trilha').textContent = abaAtual === 'conteudo' ? 'Página congelada' : trilhoNomes[abaAtual];
+    if (abaAtual === 'conteudo' && secaoAtual !== 'livre-pagina') { corpo.innerHTML = htmlCongeladoPainel(); ligarEventosCongelado(); }
+    else { corpo.innerHTML = htmlLivrePagina(); ligarEventosLivre(); }
+    return;
+  }
   if (ehLivre(estado())) {
     // Painel da árvore (v19): Conteúdo = seção e blocos; Design =
     // dados da Página; Seus ajustes = a nota de onde os parâmetros
@@ -3021,11 +3358,12 @@ function htmlDesign() {
   const e = estado(), d = e.design, M = modeloEfetivo(e.modelo);
   const seg = (caminho, valores, atual) => `<div class="segmentado">${valores.map((v, i) => `<button data-seg="${caminho}" data-v="${i}" class="${atual === i ? 'ativo' : ''}">${v}</button>`).join('')}</div>`;
   return (
-    grupo('Modelo', `<div class="amostras">${MODELOS.map(m => `<button class="amostra" data-modelo="${m.id}" title="${m.nome}" style="background:linear-gradient(135deg, ${m.papel} 50%, ${m.destaque} 50%)" ></button>`).join('')}</div>
-      <small class="dica">Modelo atual: <strong>${M.id} · ${M.nome}</strong>. Trocar de modelo troca só o preset (cores, tipografia, forma) — o conteúdo fica.</small>
+    grupo('Modelo', `<div class="amostras">${todosOsModelos().map(m => `<button class="amostra" data-modelo="${m.id}" title="${m.nome}" style="background:linear-gradient(135deg, ${m.papel} 50%, ${m.destaque} 50%)" ></button>`).join('')}</div>
+      <small class="dica">Modelo atual: <strong>${M.personalizado ? escHTML(M.nome) + ' (personalizado)' : M.id + ' · ' + escHTML(M.nome)}</strong>. Trocar de modelo troca só o preset (cores, tipografia, forma) — o conteúdo fica.</small>
       <button type="button" class="btn-neutro" data-ajustes-modelo style="margin-top:.5rem">Ajustes deste modelo…</button>
+      <button type="button" class="btn-neutro" data-criar-modelo-deste style="margin-top:.5rem">Criar um modelo novo a partir deste site…</button>
       <small class="dica">A identidade do modelo (tamanho do botão, cantos, forma da foto, cores). Mudar aqui muda o MODELO: vale para todos os sites com ele — os novos já nascem assim; os antigos, ao serem republicados.</small>`) +
-    grupo('Cores', `<span style="font-size:.8rem;color:var(--suave)">Cor de destaque</span><div class="amostras" style="margin:.4rem 0 .6rem">${MODELOS.map(m => `<button class="amostra" data-destaque="${m.destaque}" title="${m.nome}" style="background:${m.destaque}"></button>`).join('')}</div>
+    grupo('Cores', `<span style="font-size:.8rem;color:var(--suave)">Cor de destaque</span><div class="amostras" style="margin:.4rem 0 .6rem">${todosOsModelos().map(m => `<button class="amostra" data-destaque="${m.destaque}" title="${m.nome}" style="background:${m.destaque}"></button>`).join('')}</div>
       <small class="dica">Destaque atual: ${(d.destaque || M.destaque)}. As demais cores são do modelo — livres só nos Seus ajustes.</small>`, true) +
     grupo('Tipografia e respiros',
       `<div class="linha"><span class="rotulo">Escala de fonte</span>${seg('design.escalaFonte', ['Menor', 'Padrão', 'Maior', 'Máxima'], d.escalaFonte)}</div>` +
@@ -3054,7 +3392,7 @@ function htmlAjustes() {
     corLivre('suave', 'Suave', M.suave) + corLivre('linha', 'Linha', M.linha) +
     corLivre('destaque', 'Destaque', M.destaque) + corLivre('cartao', 'Cartão', M.cartao)) +
     grupo('Tipografia e forma',
-      campo('design.livre.parTipografico', 'Par tipográfico', 'select', { valores: [['', 'Do modelo']] .concat(MODELOS.map(m => [String(m.id), `${m.id} · ${m.nome}`])) }) +
+      campo('design.livre.parTipografico', 'Par tipográfico', 'select', { valores: [['', 'Do modelo']] .concat(todosOsModelos().map(m => [String(m.id), m.personalizado ? `${m.nome} (personalizado)` : `${m.id} · ${m.nome}`])) }) +
       campo('design.livre.cantos', 'Cantos', 'select', { valores: [['', 'Do modelo'], ['curvado', 'Curvado'], ['reto', 'Reto']] }) +
       campo('design.livre.formaFoto', 'Forma da foto principal', 'select', { valores: [['', 'Do modelo'], ['arco', 'Arco'], ['circular', 'Circular'], ['reta', 'Reta'], ['arredondada', 'Arredondada']] }) +
       campo('design.livre.botaoFator', 'Tamanho do botão (opção especial)', 'select', { valores: [['', 'Do modelo'], ...PARADAS_BOTAO.map(([v, r]) => [String(v), r])], dica: 'Só deste site: passa por cima do tamanho definido nos Ajustes do modelo.' }) +
@@ -3078,7 +3416,7 @@ function ligarEventosPainel() {
       if (el.dataset.campo === 'design.citacaoTamanho' || el.dataset.campo === 'design.precoFator') v = Number(v);
       if ((el.dataset.campo === 'aparelho.mobile.escalaFonte' || el.dataset.campo === 'aparelho.mobile.respiros')) v = v === '' ? null : Number(v);
       if (el.dataset.campo === 'aparelho.mobile.alturaFoto') v = v === '' ? null : v;
-      if (el.dataset.campo === 'design.livre.parTipografico') v = v === '' ? null : Number(v);
+      if (el.dataset.campo === 'design.livre.parTipografico') v = v === '' ? null : idDeValorModelo(v);
       if (el.dataset.campo === 'design.livre.botaoFator') v = v === '' ? null : Number(v);
       if ((el.dataset.campo === 'design.livre.cantos' || el.dataset.campo === 'design.livre.formaFoto') && v === '') v = null;
       mudou(el.dataset.campo, v);
@@ -3112,7 +3450,9 @@ function ligarEventosPainel() {
   const btnAjm = corpo.querySelector('[data-ajustes-modelo]');
   if (btnAjm) btnAjm.onclick = () => abrirAjustesModelo();
   corpo.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { mudou(b.dataset.seg, Number(b.dataset.v)); renderPainelLateral(); });
-  corpo.querySelectorAll('[data-modelo]').forEach(b => b.onclick = () => { mudou('modelo', Number(b.dataset.modelo)); renderPainelLateral(); toast('Modelo trocado: ' + modeloPorId(b.dataset.modelo).nome + ' (só o preset — o conteúdo ficou).'); });
+  corpo.querySelectorAll('[data-modelo]').forEach(b => b.onclick = () => { mudou('modelo', idDeValorModelo(b.dataset.modelo)); renderPainelLateral(); toast('Modelo trocado: ' + modeloPorId(b.dataset.modelo).nome + ' (só o preset — o conteúdo ficou).'); });
+  const btnCriarModelo = corpo.querySelector('[data-criar-modelo-deste]');
+  if (btnCriarModelo) btnCriarModelo.onclick = () => abrirCriarModeloDoSite(atual.id);
   corpo.querySelectorAll('[data-destaque]').forEach(b => b.onclick = () => { mudou('design.destaque', b.dataset.destaque); });
   corpo.querySelectorAll('[data-livre]').forEach(el => el.addEventListener('input', () => mudou('design.livre.' + el.dataset.livre, el.value, false)));
   corpo.querySelectorAll('[data-livre-reset]').forEach(b => b.onclick = () => { mudou('design.livre.' + b.dataset.livreReset, ''); renderPainelLateral(); });
@@ -3973,8 +4313,16 @@ async function executarPublicacao() {
     // Otimização ao publicar (v27): o publicado leva as versões de
     // web das fotos; o rascunho e o retrato local guardam os
     // ORIGINAIS (atual.reg.publicado segue clone(e), sem otimizar).
-    const { estado: estadoPub, relatorio: relFotos } = await otimizarEstadoParaPublicacao(e);
-    const html = ehLivre(estadoPub) ? gerarPaginaLivreHTML(estadoPub, { ajustesModelos: ajustesModelos.modelos }) : gerarSiteHTML(estadoPub, { ajustesModelos: ajustesModelos.modelos });
+    // Site CONGELADO (v29): não há otimização nem geração — o que
+    // se publica é o HTML guardado, byte a byte (otimizar as fotos
+    // dos campos dormentes não tocaria o HTML congelado, e fingir
+    // o relatório seria mentir sobre o que foi enviado).
+    const congelado = temHtmlCongelado(e);
+    const { estado: estadoPub, relatorio: relFotos } = congelado
+      ? { estado: e, relatorio: { fotos: 0, deBytes: 0, paraBytes: 0 } }
+      : await otimizarEstadoParaPublicacao(e);
+    const html = congelado ? e.htmlCongelado
+      : ehLivre(estadoPub) ? gerarPaginaLivreHTML(estadoPub, { ajustesModelos: ajustesModelos.modelos }) : gerarSiteHTML(estadoPub, { ajustesModelos: ajustesModelos.modelos });
     await publicarSite(estadoPub, html);
     atual.reg.publicado = clone(e);
     atual.reg.publicadoEm = new Date().toISOString();
@@ -3997,7 +4345,9 @@ $('#btn-refazer').addEventListener('click', refazer);
 $('#btn-publicar').addEventListener('click', abrirPublicarQualquer);
 $('#btn-redefinir')?.addEventListener('click', abrirRedefinicao);
 $('#btn-visualizacao').addEventListener('click', () => {
-  const html = gerarSiteHTML(estado(), { ajustesModelos: ajustesModelos.modelos });
+  // Congelado (v29): a visualização é o HTML guardado — gerar do
+  // modelo mostraria outra página, não a congelada.
+  const html = temHtmlCongelado(estado()) ? estado().htmlCongelado : gerarSiteHTML(estado(), { ajustesModelos: ajustesModelos.modelos });
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   window.open(url, '_blank');
 });
@@ -4538,7 +4888,7 @@ function montarSeletorNascimento(inicial = 'modelo') {
   <div class="novo-modos" role="radiogroup" aria-label="Como o site nasce">
     <button type="button" class="novo-modo${selM ? ' sel' : ''}" data-novo-modo="modelo" role="radio" aria-checked="${selM}">
       <strong>Com um modelo</strong>
-      <small>O site nasce com a espinha de um dos 8 modelos — conteúdo vazio, pronto para preencher.</small>
+      <small>O site nasce com a espinha de um dos modelos da biblioteca — conteúdo vazio, pronto para preencher.</small>
     </button>
     <button type="button" class="novo-modo${selL ? ' sel' : ''}" data-novo-modo="livre" role="radio" aria-checked="${selL}">
       <strong>Do zero</strong>
@@ -4546,9 +4896,9 @@ function montarSeletorNascimento(inicial = 'modelo') {
     </button>
   </div>
   <div class="novo-modelos" id="novo-modelos" role="radiogroup" aria-label="Modelo do site">
-    ${MODELOS.map(m => `
+    ${todosOsModelos().map(m => `
     <button type="button" class="novo-modelo-linha${m.id === 1 ? ' sel' : ''}" data-novo-modelo="${m.id}" role="radio" aria-checked="${m.id === 1 ? 'true' : 'false'}">
-      <span class="nm-num" aria-hidden="true">${m.id}</span>
+      <span class="nm-num" aria-hidden="true">${m.personalizado ? '✦' : m.id}</span>
       <span class="nm-texto"><strong>${escHTML(m.nome)}</strong><small>${escHTML(fontesCurtasDoModelo(m))}</small></span>
       <span class="nm-cores" aria-hidden="true"><span style="background:${m.papel}"></span><span style="background:${m.tinta}"></span><span style="background:${m.destaque}"></span></span>
       <span class="nm-marca" aria-hidden="true">✓</span>
@@ -4580,10 +4930,12 @@ function ligarSeletorNascimento() {
   pintar();
 }
 // A escolha atual: { modo: 'modelo', modelo: <id> } ou { modo: 'livre' }.
+// O id pode ser texto (modelo personalizado, v29) — nada de
+// Number() cego aqui.
 function lerSeletorNascimento() {
   const modo = document.querySelector('[data-novo-modo].sel')?.dataset.novoModo || 'modelo';
   if (modo === 'livre') return { modo: 'livre' };
-  const id = Number(document.querySelector('[data-novo-modelo].sel')?.dataset.novoModelo || 1);
+  const id = idDeValorModelo(document.querySelector('[data-novo-modelo].sel')?.dataset.novoModelo || 1);
   return { modo: 'modelo', modelo: id };
 }
 // "+ Novo site" INVERTIDO (v26): o fluxo abre já no modo LIVRE —

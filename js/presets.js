@@ -95,8 +95,47 @@ export const MODELOS = [
   }
 ];
 
+// ——— Modelos personalizados (v29) ———
+// Modelos criados pelo Jonas a partir de um site ("Criar um modelo
+// novo a partir deste site", menu de natureza): NÃO são código —
+// são DADOS, guardados no documento de ajustes de modelo
+// (ajustesModelos.personalizados), que mora neste aparelho e
+// sincroniza pelo intermediário no mesmo documento dos ajustes.
+// Este módulo só guarda o REGISTRO em memória: quem chama
+// registrarModelosPersonalizados() é o app.js, ao carregar e ao
+// sincronizar o documento. Sem registro, a biblioteca é os 8 de
+// fábrica — os geradores e os testes de CLI seguem gerando o
+// preset puro, como sempre.
+// Um personalizado tem a MESMA forma de um preset (papel, tinta,
+// suave, linha, destaque, cartao, fonteTitulo, fonteTexto,
+// fontesUrl, cantos, fotoHero) + id textual ('p1', 'p2', …),
+// `personalizado: true` e `demo: ''` (não há persona nem página
+// de demonstração no site do serviço — o cardápio do briefing
+// também NÃO o inclui: modelos vivos no site é frente futura).
+let MODELOS_PERSONALIZADOS = [];
+
+export function registrarModelosPersonalizados(lista) {
+  MODELOS_PERSONALIZADOS = (Array.isArray(lista) ? lista : [])
+    .filter(m => m && m.id != null && m.nome)
+    .map(m => ({ ...m, personalizado: true }));
+}
+
+export function modelosPersonalizados() {
+  return MODELOS_PERSONALIZADOS;
+}
+
+export function todosOsModelos() {
+  return [...MODELOS, ...MODELOS_PERSONALIZADOS];
+}
+
 export function modeloPorId(id) {
-  return MODELOS.find(m => m.id === Number(id)) || MODELOS[0];
+  if (typeof id === 'string' && !/^\d+$/.test(id)) {
+    const p = MODELOS_PERSONALIZADOS.find(m => String(m.id) === id);
+    if (p) return p;
+  }
+  return MODELOS.find(m => m.id === Number(id))
+    || MODELOS_PERSONALIZADOS.find(m => String(m.id) === String(id))
+    || MODELOS[0];
 }
 
 // Formas da foto do hero → border-radius (a forma é do modelo; Seus ajustes pode trocar)

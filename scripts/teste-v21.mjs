@@ -228,8 +228,8 @@ console.log('\n— Fiação no programa (fontes) —');
   ok(!app.includes("rotulo: 'Publicar esta página', primario: true, desabilitado: true"), 'o desenho desabilitado da v14 saiu');
   ok(app.includes('data-jmoverfoto') && app.includes('data-jfileiras'), 'o painel da galeria tem mover foto e fileiras');
   ok(app.includes('data-livre-cont') && app.includes('data-livre-mover'), 'o painel livre tem parâmetros do contêiner e o Mover para');
-  ok(/editor-sites-v27/.test(sw) && sw.includes("'./js/estrutura.js'") && sw.includes("'./js/publicar-jonas.js'"), 'o SW está na v27 com os módulos da v21 na casca (pino atualizado na v27)');
-  ok(app.includes('Studio v27'), 'o programa diz v26 (Configurações)');
+  ok(/editor-sites-v29/.test(sw) && sw.includes("'./js/estrutura.js'") && sw.includes("'./js/publicar-jonas.js'"), 'o SW está na v28 com os módulos da v21 na casca (pino atualizado na v28)');
+  ok(app.includes('Studio v29'), 'o programa diz a versão corrente (Configurações)');
 }
 
 console.log(falhas === 0 ? '\n✓ v21: tudo certo' : `\n✗ v21: ${falhas} asserção(ões) falharam`);
