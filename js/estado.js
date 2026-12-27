@@ -208,7 +208,11 @@ export const DOCUMENTOS_SERVICO = [
 ];
 
 export function documentoNovo() {
-  return { situacao: 'para-enviar', enviadoEm: '', assinadoEm: '', arquivo: null };
+  // historicoEnvios (v30): os envios feitos PELO SISTEMA (botão
+  // "Enviar por e-mail"), gravados no ato — [{ em, para, assunto }].
+  // A marcação manual ("Marcar como enviado") NÃO entra aqui: o
+  // histórico é só o que o sistema sabe porque foi ele quem enviou.
+  return { situacao: 'para-enviar', enviadoEm: '', assinadoEm: '', arquivo: null, historicoEnvios: [] };
 }
 
 export function documentosNovos() {

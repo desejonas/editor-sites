@@ -65,6 +65,26 @@
  *                     é chamado pelo script do briefing (não pelo
  *                     Studio): aceita a chave compartilhada da
  *                     propriedade PEDIDOS_CHAVE, quando definida.
+ *   tipo 'enviar-documento' (v30 do Studio, versão 7 deste
+ *                     intermediário) → o envio DE VERDADE de um
+ *                     documento a uma cliente: o Studio manda o HTML
+ *                     do documento (o mesmo que ele mostra em "Ver
+ *                     documento"); aqui ele vira PDF (blob de HTML
+ *                     convertido com getAs('application/pdf')) e é
+ *                     enviado da conta Google do Jonas via GmailApp,
+ *                     com o PDF anexado. Devolve a data/hora do
+ *                     envio — quem grava o envio no registro do
+ *                     documento é o Studio.
+ *                     ESCOPOS NOVOS que a implantação da v7 pede no
+ *                     consentimento do Google: enviar e-mails em
+ *                     nome dele (GmailApp —
+ *                     https://www.googleapis.com/auth/gmail.send) e,
+ *                     pela conversão HTML→PDF (que o Apps Script faz
+ *                     passando pelo Drive), o acesso ao Drive
+ *                     (https://www.googleapis.com/auth/drive). A
+ *                     tela de consentimento lista os dois de uma
+ *                     vez; sem aceitar, o tipo novo não roda — todo
+ *                     o resto do intermediário segue como está.
  *
  * LOGIN DO STUDIO (usuário único: o Jonas, em qualquer aparelho):
  *   tipo 'login'             → confere a senha (hash SHA-256 com sal,
@@ -107,8 +127,8 @@ var ORG = 'clientes-jonasaraujo';
 // Versão DESTE intermediário e os recursos que ele traz — é o que o
 // tipo 'versao' responde ao Studio. Subir a versão a cada leva nova
 // de tipos; o Studio compara com a esperada por ele.
-var VERSAO_INTERMEDIARIO = 6;
-var RECURSOS_INTERMEDIARIO = ['ajustes-modelos', 'globais', 'publicar-pagina', 'modelos-documentos', 'apagar-repo', 'rascunhos', 'pedidos', 'opcoes-cliente'];
+var VERSAO_INTERMEDIARIO = 7;
+var RECURSOS_INTERMEDIARIO = ['ajustes-modelos', 'globais', 'publicar-pagina', 'modelos-documentos', 'apagar-repo', 'rascunhos', 'pedidos', 'opcoes-cliente', 'enviar-documento'];
 
 function props() { return PropertiesService.getScriptProperties(); }
 
@@ -153,6 +173,7 @@ function doPost(e) {
     if (d.tipo === 'gravar-pedidos') return saida(gravarPedidos(d));
     if (d.tipo === 'ler-opcoes-cliente') return saida(lerOpcoesCliente());
     if (d.tipo === 'gravar-opcoes-cliente') return saida(gravarOpcoesCliente(d));
+    if (d.tipo === 'enviar-documento') return saida(enviarDocumento(d));
     if (d.tipo === 'versao') return saida({ ok: true, versao: VERSAO_INTERMEDIARIO, recursos: RECURSOS_INTERMEDIARIO });
     if (d.tipo === 'adaptar') return saida(adaptar(d));
     return saida({ ok: false, erro: 'Tipo desconhecido: ' + d.tipo });
@@ -642,6 +663,48 @@ function lerOpcoesCliente() {
 function gravarOpcoesCliente(d) {
   if (!d.documento) throw new Error('Falta o documento de opções da cliente.');
   return gravarDocumentoStudio(ARQ_OPCOES_CLIENTE, d.documento, 'Studio: opções da cliente atualizadas');
+}
+
+// ————————————————— Envio de documento por e-mail (v30) —————————————————
+// O Studio manda o HTML do documento (gerado por ele, do modelo-
+// mestre com os dados da cliente); aqui ele vira PDF e sai da conta
+// Google do Jonas para a cliente, com o PDF anexado. O envio é um
+// ato DELE, pelo botão dentro do Studio — este tipo nunca é chamado
+// por rotina nem por outro sistema. A gravação do envio (situação,
+// data, histórico) mora no Studio, com a data que este tipo devolve.
+// Limite conhecido da conversão: o conversor do Apps Script NÃO
+// baixa recursos externos — as fontes do documento (Google Fonts)
+// não entram no PDF, que sai com a fonte padrão do conversor; o
+// CSS embutido no próprio HTML (a folha do documento é inline)
+// vale inteiro, então texto, estrutura e cores são os do documento.
+function enviarDocumento(d) {
+  var para = String(d.destinatario || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(para)) {
+    throw new Error('O e-mail da cliente está vazio ou não parece um e-mail válido — confira o endereço e tente de novo.');
+  }
+  var assunto = String(d.assunto || '').trim();
+  if (!assunto) throw new Error('Falta o assunto do e-mail.');
+  var corpo = String(d.corpo || '');
+  var html = String(d.htmlDocumento || '');
+  if (!html) throw new Error('Falta o documento para anexar — gere o documento de novo e tente enviar.');
+  var nomeAnexo = String(d.nomeAnexo || 'Documento.pdf').replace(/[\\/:*?"<>|]/g, '-');
+  if (!/\.pdf$/i.test(nomeAnexo)) nomeAnexo += '.pdf';
+  var pdf;
+  try {
+    pdf = Utilities.newBlob(html, 'text/html', 'documento.html').getAs('application/pdf');
+    pdf.setName(nomeAnexo);
+  } catch (e) {
+    throw new Error('Não consegui gerar o PDF do documento a partir do HTML. Tente de novo; se repetir, envie pelo “Ver documento” (salvar em PDF) e anexe pelo seu e-mail.');
+  }
+  try {
+    GmailApp.sendEmail(para, assunto, corpo, {
+      attachments: [pdf],
+      name: 'Jonas Araújo · Sites para Psicólogos'
+    });
+  } catch (e) {
+    throw new Error('O Gmail recusou o envio: ' + String(e && e.message || e));
+  }
+  return { ok: true, enviadoEm: new Date().toISOString(), para: para };
 }
 
 // ————————————————— IA opcional (só textos) —————————————————

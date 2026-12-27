@@ -75,6 +75,13 @@ export function estadoParaPublicar(estado) {
           tamanho: doc.arquivo.tamanho, local: true
         };
       }
+      // Histórico de envios (v30): a DATA de cada envio é metadado
+      // do trabalho e pode espelhar; o DESTINATÁRIO e o ASSUNTO,
+      // não — e-mail da cliente não vai ao repositório público,
+      // como o e-mail da ficha nunca foi (a privacidade é a mesma).
+      if (doc && Array.isArray(doc.historicoEnvios)) {
+        doc.historicoEnvios = doc.historicoEnvios.map(env => ({ em: env && env.em }));
+      }
     }
   }
   return copia;
@@ -282,6 +289,27 @@ export async function buscarOpcoesCliente() {
 }
 export async function gravarOpcoesCliente(documento) {
   return post('gravar-opcoes-cliente', { documento });
+}
+
+// ————————————————— Gestão: envio de documento por e-mail (v30) —————————————————
+// O envio DE VERDADE de um documento a uma cliente: o Studio manda
+// o HTML do documento (o mesmo que "Ver documento" abre) e o
+// intermediário (versão 7) gera o PDF dele (Apps Script: HTML →
+// blob PDF) e envia da conta Google do Jonas via GmailApp, com o
+// PDF anexado. Devolve { ok, enviadoEm } — quem grava o envio no
+// registro do documento é o Studio, com a data que volta daqui.
+// Recurso novo: implantação anterior à v7 não conhece o tipo — a
+// interface só oferece o botão quando o ping traz o recurso
+// 'enviar-documento' (ver podeEnviarDocumento no app.js); sem ele,
+// o botão aparece desabilitado, com o motivo ao lado.
+export async function enviarDocumentoEmail(envio) {
+  return post('enviar-documento', {
+    destinatario: envio.para,
+    assunto: envio.assunto,
+    corpo: envio.corpo,
+    htmlDocumento: envio.htmlDocumento,
+    nomeAnexo: envio.nomeAnexo
+  });
 }
 
 export function repoDoSite(estado) {

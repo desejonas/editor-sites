@@ -364,6 +364,19 @@ html{overflow-x:clip}
 .doc-datas .campo{margin-bottom:0}
 .doc-acoes{display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.6rem}
 .doc-acoes .btn-neutro,.doc-acoes .btn-laranja{min-height:44px}
+/* Gestão (v30) — andamento calculado, histórico de envios e o
+   botão de enviar desabilitado com o motivo ao lado. */
+.gestao-passos{list-style:none; margin:.25rem 0 0; padding:0}
+.gestao-passo{display:flex; gap:.55rem; align-items:baseline; padding:.3rem 0; color:var(--suave)}
+.gestao-passo.feito{color:var(--texto)}
+.gestao-marca{flex:none; width:1.1rem; text-align:center; font-weight:700}
+.gestao-passo.feito .gestao-marca{color:var(--destaque)}
+.gestao-proximo{background:var(--superficie2); border:1px solid var(--linha); border-radius:10px; padding:.6rem .75rem; margin-bottom:.6rem; text-wrap:balance}
+.gestao-envio{margin:0 0 .45rem}
+.doc-envio-off{display:inline-flex; flex-direction:column; gap:.3rem; max-width:100%}
+.doc-envio-off .dica{max-width:26rem}
+.doc-acoes button:disabled{opacity:.45; cursor:not-allowed}
+.envio-erro{background:var(--superficie2); border:1px solid var(--perigo); border-radius:10px; padding:.6rem .75rem; margin-top:.6rem}
 /* Editor de modelos de documentos (Bloco 2) */
 #doced{position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:65; display:flex; align-items:center; justify-content:center; padding:1rem}
 #doced[hidden]{display:none}

@@ -236,8 +236,8 @@ console.log('H. Cores da campanha — variáveis do :root como dados:');
 // ——— I. Fiação ———
 console.log('I. Fiação no app e no service worker:');
 {
-  ok(app.includes('Studio v29'), 'o programa diz v29');
-  ok(/editor-sites-v29/.test(sw) && ["'./js/texto-rico.js'", "'./js/secoes-inicio.js'", "'./js/conversao-v28.js'", "'./js/cores-campanha.js'", "'./js/sementes-v28.js'"].every(m => sw.includes(m)), 'o SW está na v29 com os cinco módulos da v28 na casca');
+  ok(app.includes('Studio v30'), 'o programa diz v30');
+  ok(/editor-sites-v30/.test(sw) && ["'./js/texto-rico.js'", "'./js/secoes-inicio.js'", "'./js/conversao-v28.js'", "'./js/cores-campanha.js'", "'./js/sementes-v28.js'"].every(m => sw.includes(m)), 'o SW está na v30 com os cinco módulos da v28 na casca');
   ok(app.includes('function editorTextoRico') && app.includes('data-rico-op') && app.includes('data-rico-add'), 'o editor de texto rico está no painel, com operações e acréscimos');
   ok(app.includes('function selecaoItemJonas') && app.includes('function specItemJonas') && app.includes('function selecaoSecaoJonas'), 'a seleção com gestos das páginas dele existe');
   ok(app.includes('tratarCliqueItemJonas') && app.includes('selecaoDaPreviaJonas(d.campo, d.migalhas)'), 'o clique da prévia navega ao item e a ed-selecao usa a seleção rica');

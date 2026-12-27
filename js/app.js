@@ -6,7 +6,8 @@ import { converterLivreParaModelo, converterCongeladoParaModelo, desvincularDoMo
 import { estadoNovo, estadoDemoBeatriz, nomeExibicao, checklistPublicacao, DOCUMENTOS_SERVICO, documentosDoEstado, midiaBancoDoEstado, estadoLivreNovo, estadoLivreJonas, blocoLivreNovo, TIPOS_BLOCO_LIVRE, PARADAS_TAMANHO_LIVRE, moverNaLista } from './estado.js';
 import { gerarSiteHTML } from './gerador.js';
 import { gerarPaginaLivreHTML } from './gerador-livre.js';
-import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarEstadoPublicadoCandidatos, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario, buscarPedidos, gravarPedidos, buscarOpcoesCliente, gravarOpcoesCliente, publicarPaginaJonas } from './intermediario.js';
+import { publicarSite, repoDoSite, lerSessao, buscarEstadoPublicado, buscarEstadoPublicadoCandidatos, buscarRascunhos, gravarRascunhos, buscarAjustesModelos, gravarAjustesModelos, buscarGlobais, gravarGlobais, buscarModelosDocumentos, gravarModelosDocumentos, apagarRepoSite, pingIntermediario, buscarPedidos, gravarPedidos, buscarOpcoesCliente, gravarOpcoesCliente, publicarPaginaJonas, enviarDocumentoEmail } from './intermediario.js';
+import { estagioDoSite, historicoDeEnvios, registroAposEnvio, assuntoPadraoEnvio, corpoPadraoEnvio, nomeAnexoEnvio } from './gestao.js';
 import { analisarEnderecoLivre, caminhoListaLivre, caminhoBlocoLivre, caminhoListaDestinoLivre, destinoValidoLivre, moverEntreListas, analisarFileiras, arvoreDaPagina, COMPORTAMENTOS_BLOCO } from './estrutura.js';
 import { destinoPublicacao, montarPublicacaoPagina, verificarProtegidosCampanha } from './publicar-jonas.js';
 import { normalizarOpcoesCliente, cardapioDoModelo, estadoDoPedido, resumoEscolhas, MODOS_PUBLICOS, ROTULOS_FORMA_FOTO, ROTULOS_CANTOS, idModeloDoFormulario } from './pedidos.js';
@@ -788,6 +789,19 @@ function abrirExcluirLocal(id) {
 // motivo enquanto a implantação do intermediário no ar não tiver o
 // tipo 'apagar-repo' (o ping de versão é quem confirma).
 const podeApagarRepo = () => !!(infoIntermediario && infoIntermediario.recursos.includes('apagar-repo'));
+
+// Enviar documento por e-mail (v30): o envio de verdade mora no
+// intermediário (tipo 'enviar-documento', versão 7 dele). Enquanto
+// a implantação no ar não tiver o recurso, o botão nasce
+// DESABILITADO com o motivo ao lado — o mesmo desenho do
+// 'apagar-repo'. O motivo distingue os dois casos: implantação
+// antiga (chega com a próxima atualização) × ping ainda não
+// confirmado neste aparelho (conexão/sessão).
+const podeEnviarDocumento = () => !!(infoIntermediario && infoIntermediario.recursos.includes('enviar-documento'));
+function motivoSemEnvio() {
+  if (!infoIntermediario) return 'O envio por e-mail libera quando o intermediário for confirmado neste aparelho (conexão e sessão).';
+  return 'O envio por e-mail chega com a próxima atualização do intermediário. Por enquanto, “Ver documento” gera o PDF para enviar pelo seu e-mail.';
+}
 
 function abrirApagarPublicado(id) {
   const reg = carregarRegistro(id); if (!reg) return;
@@ -1938,7 +1952,7 @@ function renderPainel() {
 let infoIntermediario = null;   // null = ainda não verificado
 let pingEmAndamento = false;
 function textoIntermediario() {
-  let texto = 'Studio v29 · ' + (lerSessao()
+  let texto = 'Studio v30 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1957,7 +1971,7 @@ function pintarRodapePainel() {
       : infoIntermediario.estado === 'atualizado' ? 'atualizado'
       : infoIntermediario.estado === 'desatualizado' ? 'desatualizado' : 'não confirmado';
     ponto.className = 'ponto-intermediario ' + (estado === 'atualizado' ? 'ok' : estado === 'desatualizado' ? 'alerta' : 'neutro');
-    ponto.title = 'Studio v29 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
+    ponto.title = 'Studio v30 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
     ponto.setAttribute('aria-label', 'Estado do intermediário: ' + estado);
   }
   const cfg = document.getElementById('cfg-intermediario');
@@ -1972,7 +1986,9 @@ function verificarIntermediario() {
     pintarRodapePainel();
     // Se o ping liberou o "Apagar site publicado", os cartões de
     // arquivados precisam ser repintados com o botão habilitado.
-    if (info.recursos.includes('apagar-repo')) renderPainel();
+    // O mesmo vale para o "Enviar por e-mail" dos documentos (v30):
+    // sem o recurso no ping, ele nasce desabilitado com o motivo.
+    if (info.recursos.includes('apagar-repo') || info.recursos.includes('enviar-documento')) renderPainel();
   }).catch(() => { pingEmAndamento = false; });
 }
 
@@ -2850,6 +2866,44 @@ const ROTULOS_SITUACAO_DOC = {
   'assinado': 'Assinado', 'nao-se-aplica': 'Não se aplica'
 };
 
+// ————————————————— Gestão (v30): andamento, envio e histórico —————————————————
+// O retrato calculado do trabalho com esta cliente (módulo puro
+// js/gestao.js): os passos, o que falta e o próximo passo em
+// destaque. Nada aqui é campo: muda quando o trabalho anda.
+function htmlAndamento() {
+  const est = estagioDoSite(estado(), atual.reg);
+  const linhas = est.passos.map(p => `<li class="gestao-passo${p.feito ? ' feito' : ''}"><span class="gestao-marca" aria-hidden="true">${p.feito ? '✓' : '○'}</span><span>${escHTML(p.rotulo)}${p.detalhe ? ` <span class="meta">— ${escHTML(p.detalhe)}</span>` : ''}</span></li>`).join('');
+  return grupo('Andamento do trabalho', `
+    <p class="meta" style="margin-bottom:.6rem">${est.feitos} de ${est.total} passos feitos — calculado do pedido, dos documentos, da publicação e do domínio.</p>
+    ${est.proximoPasso
+      ? `<p class="gestao-proximo">Próximo passo: <strong>${escHTML(est.proximoPasso)}</strong></p>
+         ${est.faltam.length > 1 ? `<p class="meta" style="margin-bottom:.6rem">Depois disso: ${est.faltam.slice(1).map(escHTML).join(' · ')}</p>` : ''}`
+      : `<p class="gestao-proximo">Tudo feito — o trabalho com esta cliente está completo.</p>`}
+    <ul class="gestao-passos">${linhas}</ul>`);
+}
+
+// A linha do tempo dos e-mails que o SISTEMA enviou a esta cliente
+// (só os envios pelo botão "Enviar por e-mail" — a fonte é o que o
+// próprio sistema gravou no ato; marcação manual não vira histórico).
+function htmlHistoricoEnvios() {
+  const lista = historicoDeEnvios(estado());
+  const corpo = lista.length
+    ? lista.map(env => `<p class="gestao-envio"><strong>${escHTML(env.documentoNome)}</strong> — ${new Date(env.em).toLocaleString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}${env.para ? ` · para ${escHTML(env.para)}` : ''}</p>`).join('')
+    : `<p class="meta">Nenhum e-mail enviado pelo Studio ainda. Quando um documento sair pelo botão “Enviar por e-mail”, o envio aparece aqui, com a data e o destinatário — gravado pelo próprio sistema, na hora.</p>`;
+  return grupo('E-mails enviados', corpo);
+}
+
+// O botão de enviar DE VERDADE no cartão de cada documento. Some
+// quando o ciclo do documento já fechou (assinado / não se aplica);
+// sem o recurso no intermediário, nasce desabilitado com o motivo.
+function botaoEnviarDoc(d, reg) {
+  if (reg.situacao === 'assinado' || reg.situacao === 'nao-se-aplica') return '';
+  if (podeEnviarDocumento()) {
+    return `<button type="button" class="btn-laranja" data-doc-enviar="${d.id}">${reg.situacao === 'enviado' ? 'Reenviar por e-mail' : 'Enviar por e-mail'}</button>`;
+  }
+  return `<span class="doc-envio-off"><button type="button" class="btn-laranja" disabled>Enviar por e-mail</button><small class="dica">${motivoSemEnvio()}</small></span>`;
+}
+
 function htmlDocumentos() {
   const e = estado();
   const docs = documentosDoEstado(e);
@@ -2868,7 +2922,8 @@ function htmlDocumentos() {
       ${arq ? `<p class="meta" style="margin:.25rem 0 .5rem">Versão assinada anexada: <strong>${escHTML(arq.nome || 'arquivo')}</strong>${arq.tamanho ? ' (' + Math.max(1, Math.round(arq.tamanho / 1024)) + ' KB)' : ''}${arq.local ? ' — guardada num aparelho; neste, o arquivo não está.' : ''}</p>` : ''}
       <div class="doc-acoes">
         <button type="button" class="btn-neutro" data-doc-ver="${d.id}">Ver documento</button>
-        ${d.id === 'contrato' ? `<button type="button" class="btn-laranja" data-doc-gerar="${d.id}">Gerar preenchido</button>` : ''}
+        ${d.id === 'contrato' ? `<button type="button" class="btn-neutro" data-doc-gerar="${d.id}">Gerar preenchido</button>` : ''}
+        ${botaoEnviarDoc(d, reg)}
         ${reg.situacao === 'para-enviar' ? `<button type="button" class="btn-neutro" data-doc-enviado="${d.id}">Marcar como enviado</button>` : ''}
         ${arq && !arq.local ? `<button type="button" class="btn-neutro" data-doc-baixar="${d.id}">Baixar versão assinada</button>` : ''}
         <button type="button" class="btn-neutro" data-doc-anexar="${d.id}">${arq ? 'Trocar versão assinada' : 'Anexar versão assinada'}</button>
@@ -2877,16 +2932,17 @@ function htmlDocumentos() {
       <input type="file" id="doc-arquivo-${d.id}" accept="application/pdf,image/*" hidden>
     </div>`;
   }).join('');
-  return grupo('Documentos do serviço',
-    `<small class="dica" style="display:block;margin-bottom:.75rem">Os quatro documentos desta cliente. “Ver documento” e “Gerar preenchido” montam o documento a partir do modelo-mestre (Configurações → Modelos de documentos) com os dados da ficha — o que faltar, o Studio pede na hora ou mostra marcado no documento. A versão assinada anexada fica guardada <strong>somente neste aparelho</strong> (ela não vai para o repositório público do site).</small>` + cartoes);
+  return htmlAndamento() + grupo('Documentos do serviço',
+    `<small class="dica" style="display:block;margin-bottom:.75rem">Os quatro documentos desta cliente. “Ver documento” e “Gerar preenchido” montam o documento a partir do modelo-mestre (Configurações → Modelos de documentos) com os dados da ficha — o que faltar, o Studio pede na hora ou mostra marcado no documento. “Enviar por e-mail” manda o documento de verdade, em PDF, da sua conta Google — e o envio se grava sozinho, sem marcar nada à mão. A versão assinada anexada fica guardada <strong>somente neste aparelho</strong> (ela não vai para o repositório público do site).</small>` + cartoes) + htmlHistoricoEnvios();
 }
 
-// Abre o documento (modelo preenchido com os dados desta cliente)
-// numa janela pronta para imprimir/salvar em PDF. Se faltarem campos
-// — os que a ficha não tem (CPF, valores do projeto) ou campos da
-// ficha ainda vazios — um formulário curto pede só o que falta, na
-// hora; o que for digitado vale só para esta geração.
-async function abrirDocumentoDaCliente(docId) {
+// Prepara o documento desta cliente (modelo-mestre preenchido com
+// os dados da ficha e do registro): resolve os campos que faltam
+// pelo modal curto de sempre e entrega o HTML pronto a quem chamou
+// — "Ver documento" abre a janela de impressão; "Enviar por e-mail"
+// (v30) usa o MESMO HTML como anexo. O que for digitado no modal
+// vale só para esta geração, como sempre foi.
+async function prepararDocumentoCliente(docId, rotuloContinuar, aoPronto) {
   const DOCS = await carregarModuloDocumentos();
   if (!DOCS) return;
   const e = estado();
@@ -2907,11 +2963,10 @@ async function abrirDocumentoDaCliente(docId) {
   }
   const valores = DOCS.valoresDoEstado(e, extrasDoc);
   const faltam = DOCS.camposFaltantes(mestre.blocos, valores);
+  const nomeDoc = (DOCUMENTOS_SERVICO.find(d => d.id === docId) || {}).nome || 'Documento';
   const gerar = (manuais) => {
-    const html = DOCS.gerarDocumentoHTML({ nome: DOCUMENTOS_SERVICO.find(d => d.id === docId).nome, blocos: mestre.blocos }, valores, manuais);
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-    window.open(url, '_blank');
-    toast('Documento aberto numa nova janela — imprimir ou salvar em PDF é pelo navegador (Ctrl+P).');
+    const html = DOCS.gerarDocumentoHTML({ nome: nomeDoc, blocos: mestre.blocos }, valores, manuais);
+    aoPronto({ html, valores, nomeDoc });
   };
   if (!faltam.length) { gerar({}); return; }
   abrirModal('Antes de gerar — falta pouco', `
@@ -2920,18 +2975,99 @@ async function abrirDocumentoDaCliente(docId) {
       ? `<label class="campo"><span>${escHTML(f.rotulo)} (o documento pede na hora)</span><input type="text" data-falta-manual="${escHTML(f.rotulo)}"></label>`
       : `<label class="campo"><span>${escHTML(f.rotulo)} — vem de: ${escHTML(f.origem)}</span><input type="text" data-falta-campo="${f.chave}" placeholder="Vazio na ficha — digite para esta geração"></label>`).join('')}`,
     [{ rotulo: 'Cancelar' }, {
-      rotulo: 'Gerar documento', primario: true, acao: () => {
+      // manterAberto + fecharModal() explícito ANTES de gerar: quem
+      // recebe o documento pode abrir OUTRO modal (o envio, v30) —
+      // se o fechar automático do botão rodasse depois da ação, ele
+      // fecharia o modal novo que a ação acabou de abrir (defeito
+      // achado pelo cenário v30: a conferência de envio nascia e
+      // morria no mesmo clique, quando o documento tinha faltantes).
+      rotulo: rotuloContinuar, primario: true, manterAberto: true, acao: () => {
         const manuais = {};
         document.querySelectorAll('[data-falta-manual]').forEach(inp => { if (inp.value.trim()) manuais[inp.dataset.faltaManual] = inp.value.trim(); });
         document.querySelectorAll('[data-falta-campo]').forEach(inp => { if (inp.value.trim()) valores[inp.dataset.faltaCampo] = inp.value.trim(); });
+        fecharModal();
         gerar(manuais);
       }
     }]);
 }
 
+// Abre o documento numa janela pronta para imprimir/salvar em PDF.
+async function abrirDocumentoDaCliente(docId) {
+  prepararDocumentoCliente(docId, 'Gerar documento', ({ html }) => {
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    window.open(url, '_blank');
+    toast('Documento aberto numa nova janela — imprimir ou salvar em PDF é pelo navegador (Ctrl+P).');
+  });
+}
+
+// ————————————————— Envio de verdade (v30) —————————————————
+// O clique em "Enviar por e-mail" monta o documento (pelo mesmo
+// caminho do "Ver documento", com o modal de campos faltantes se
+// precisar) e abre a conferência: destinatário, assunto, mensagem
+// e o anexo nomeado — tudo editável, tudo visível ANTES do clique
+// que envia. O envio é dele, dentro do programa dele; a falha
+// aparece no próprio modal, com a causa — nunca sucesso fingido.
+async function abrirEnvioDocumento(docId) {
+  prepararDocumentoCliente(docId, 'Continuar para o envio', ({ html, valores, nomeDoc }) => {
+    const e = estado();
+    const anexo = nomeAnexoEnvio(docId, e);
+    abrirModal('Enviar ' + nomeDoc + ' por e-mail', `
+      <p>O e-mail sai da sua conta Google, com o documento anexado em PDF. Confira antes de enviar:</p>
+      <label class="campo"><span>Para (e-mail da cliente)</span><input type="email" id="envio-para" value="${escHTML(String(valores.email || '').trim())}" autocomplete="off"></label>
+      <label class="campo"><span>Assunto</span><input type="text" id="envio-assunto" value="${escHTML(assuntoPadraoEnvio(docId))}"></label>
+      <label class="campo"><span>Mensagem</span><textarea id="envio-corpo" rows="7">${escHTML(corpoPadraoEnvio(docId, e))}</textarea></label>
+      <p class="meta" style="margin:.25rem 0 .5rem">Anexo: <strong>${escHTML(anexo)}</strong> — gerado agora, do modelo atual com os dados desta ficha. <button type="button" class="btn-neutro mini" id="envio-ver">Ver o documento</button></p>
+      <p class="envio-erro" id="envio-erro" role="alert" hidden></p>`,
+    [{ rotulo: 'Cancelar' }, {
+      rotulo: 'Enviar agora', primario: true, manterAberto: true, id: 'envio-confirmar',
+      acao: () => { confirmarEnvioDocumento(docId, html); }
+    }]);
+    const ver = document.getElementById('envio-ver');
+    if (ver) ver.onclick = () => {
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      window.open(url, '_blank');
+    };
+  });
+}
+
+async function confirmarEnvioDocumento(docId, html) {
+  const para = ((document.getElementById('envio-para') || {}).value || '').trim();
+  const assunto = ((document.getElementById('envio-assunto') || {}).value || '').trim();
+  const corpo = (document.getElementById('envio-corpo') || {}).value || '';
+  const erroEl = document.getElementById('envio-erro');
+  const mostrarErro = (msg) => { if (erroEl) { erroEl.textContent = msg; erroEl.hidden = false; } };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(para)) { mostrarErro('O e-mail da cliente está vazio ou não parece um e-mail válido — confira o endereço antes de enviar.'); return; }
+  if (!assunto) { mostrarErro('Falta o assunto do e-mail.'); return; }
+  const btn = document.getElementById('envio-confirmar');
+  const botoes = document.querySelectorAll('#modal-rodape button');
+  botoes.forEach(b => { b.disabled = true; });
+  if (btn) btn.textContent = 'Enviando…';
+  if (erroEl) erroEl.hidden = true;
+  try {
+    const r = await enviarDocumentoEmail({
+      para, assunto, corpo, htmlDocumento: html,
+      nomeAnexo: nomeAnexoEnvio(docId, estado())
+    });
+    // Enviou: o sistema grava sozinho — situação, data (a que o
+    // intermediário devolveu) e a entrada no histórico de envios.
+    const em = (r && r.enviadoEm) || new Date().toISOString();
+    const novo = registroAposEnvio(documentosDoEstado(estado())[docId], { em, para, assunto });
+    gravarCaminho(estado(), `documentos.${docId}`, novo);
+    commit();
+    fecharModal();
+    renderPainelLateral();
+    toast('Enviado para ' + para + ' — registrado no documento e em “E-mails enviados”.');
+  } catch (err) {
+    botoes.forEach(b => { b.disabled = false; });
+    if (btn) btn.textContent = 'Enviar agora';
+    mostrarErro(explicarErro(err));
+  }
+}
+
 function ligarEventosDocumentos(corpo) {
   corpo.querySelectorAll('[data-doc-ver]').forEach(b => b.onclick = () => abrirDocumentoDaCliente(b.dataset.docVer));
   corpo.querySelectorAll('[data-doc-gerar]').forEach(b => b.onclick = () => abrirDocumentoDaCliente(b.dataset.docGerar));
+  corpo.querySelectorAll('[data-doc-enviar]').forEach(b => b.onclick = () => abrirEnvioDocumento(b.dataset.docEnviar));
   corpo.querySelectorAll('[data-doc-enviado]').forEach(b => b.onclick = () => {
     const id = b.dataset.docEnviado;
     gravarCaminho(estado(), `documentos.${id}.situacao`, 'enviado');

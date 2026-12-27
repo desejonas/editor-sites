@@ -99,7 +99,7 @@ ok(app.includes('buscarEstadoPublicado'), 'a reconciliação confirma a publica�
 ok(app.includes('agendarSyncRascunho') && app.includes('enviarRascunhos'), 'rascunhos de cliente sincronizam pelo intermediário');
 ok(inter.includes('VERSAO_INTERMEDIARIO_ESPERADA = 6'), 'o Studio espera o intermediário v6 (v20)');
 ok(inter.includes("post('ler-rascunhos'") && inter.includes("post('gravar-rascunhos'"), 'o cliente fala os tipos de rascunho');
-ok(gs.includes('var VERSAO_INTERMEDIARIO = 6'), 'o .gs está na versão 6 (v20)');
+ok(gs.includes('var VERSAO_INTERMEDIARIO = 7'), 'o .gs está na versão 7 (fonte da v30; a implantação é o passo seguinte)');
 ok(gs.includes("'ler-rascunhos'") && gs.includes("'gravar-rascunhos'") && gs.includes('ARQ_RASCUNHOS'), 'o .gs traz os tipos de rascunho');
 ok(gs.includes("'rascunhos'"), 'o recurso rascunhos é anunciado no ping');
 ok(app.includes('Abrir no navegador'), 'cartões têm "Abrir no navegador"');

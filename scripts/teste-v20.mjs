@@ -43,12 +43,12 @@ const html = ler('../index.html');
 const sw = ler('../sw.js');
 
 console.log('— Versão —');
-ok(/editor-sites-v29/.test(sw), 'cache do service worker na v29 (pino atualizado na v29)');
-ok(app.includes('Studio v29'), 'o programa diz a versão corrente (Configurações)');
+ok(/editor-sites-v30/.test(sw), 'cache do service worker na v30 (pino atualizado na v30)');
+ok(app.includes('Studio v30'), 'o programa diz a versão corrente (Configurações)');
 ok(sw.includes("'./js/pedidos.js'"), 'a casca do SW inclui o módulo de pedidos');
 
 console.log('— Peça 3a: o intermediário v6 (fonte) —');
-ok(gs.includes('var VERSAO_INTERMEDIARIO = 6'), 'o .gs está na versão 6');
+ok(gs.includes('var VERSAO_INTERMEDIARIO = 7'), 'o .gs está na versão 7 (fonte da v30; a implantação é o passo seguinte)');
 ok(gs.includes("'pedidos'") && gs.includes("'opcoes-cliente'"), 'os recursos pedidos e opcoes-cliente estão na lista');
 ok(gs.includes("d.tipo === 'receber-pedido'"), 'o tipo receber-pedido existe (pré-autenticação, chamado pelo briefing)');
 ok(gs.includes("d.tipo === 'ler-pedidos'") && gs.includes("d.tipo === 'gravar-pedidos'"), 'os tipos ler/gravar-pedidos existem');
