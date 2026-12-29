@@ -84,8 +84,11 @@ console.log('\n— Item A2: a correção de abertura sobre registros —');
   // ATUALIZADO NA V24: a cadeia ganhou a segunda correção.
   // ATUALIZADO NA V28: a cadeia ganhou as cinco conversões de
   // editabilidade das páginas do Jonas, depois das da Raiza.
-  ok(CORRECOES_ABERTURA.length === 7 && CORRECOES_ABERTURA[0].id === 'raiza-cardoso-editorial-v23' && CORRECOES_ABERTURA[1].id === 'raiza-cardoso-identico-v24' &&
-    CORRECOES_ABERTURA.slice(2).map(cc => cc.id).join(',') === 'jonas-inicio-editavel-v28,jonas-musica-editavel-v28,jonas-artes-cenicas-editavel-v28,jonas-artes-visuais-editavel-v28,jonas-escrita-editavel-v28',
+  // ATUALIZADO NA V31: a cadeia ganhou a conversão do rodapé da
+  // campanha (jonas-psicoterapia-rodape-v31), por último.
+  ok(CORRECOES_ABERTURA.length === 8 && CORRECOES_ABERTURA[0].id === 'raiza-cardoso-editorial-v23' && CORRECOES_ABERTURA[1].id === 'raiza-cardoso-identico-v24' &&
+    CORRECOES_ABERTURA.slice(2, 7).map(cc => cc.id).join(',') === 'jonas-inicio-editavel-v28,jonas-musica-editavel-v28,jonas-artes-cenicas-editavel-v28,jonas-artes-visuais-editavel-v28,jonas-escrita-editavel-v28' &&
+    CORRECOES_ABERTURA[7].id === 'jonas-psicoterapia-rodape-v31',
     'as correções estão registradas com ids versionados, em ordem');
 
   ok(raizaDisco.modelo === 1, 'a semente em disco já nasce no modelo 1');
@@ -142,7 +145,7 @@ console.log('\n— Item B2: marcadores da prévia e invariantes do publicado —
 console.log('\n— Casca do programa —');
 {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  ok(/editor-sites-v30/.test(sw), 'cache do service worker na v30 (pino atualizado na v30)');
+  ok(/editor-sites-v31/.test(sw), 'cache do service worker na v31 (pino atualizado na v31)');
   ok(['./js/conversor.js', './js/correcoes.js', './js/semente-raiza-v17.js', './js/semente-raiza-v23.js'].every(m => sw.includes(`'${m}'`)), 'os módulos novos (conversor, correções, sementes) estão na casca — sem eles o app instalado quebra offline');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   ok(app.includes("from './correcoes.js'") && app.includes('aplicarCorrecoesDeAbertura(carregarRegistro, salvarRegistro)'), 'o app roda as correções de abertura no boot');

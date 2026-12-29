@@ -174,8 +174,8 @@ ok(app.includes('otimizarEstadoParaPublicacao(e)') && app.includes('otimizarEsta
 ok(app.includes('extrasDoc') && app.includes('DOCS.valoresDoEstado(e, extrasDoc)'), 'os documentos recebem os extras do registro');
 // ATUALIZADO NA V28: a versão corrente é a v28 (a v27 foi a
 // rodada em que estes módulos nasceram).
-ok(app.includes('Studio v30'), 'o programa diz a versão corrente (v30)');
-ok(/editor-sites-v30/.test(sw) && sw.includes("'./js/checklist.js'") && sw.includes("'./js/validacao.js'") && sw.includes("'./js/limites.js'") && sw.includes("'./js/otimizar.js'"), 'o SW está na versão corrente com os módulos da v27 na casca');
+ok(app.includes('Studio v31'), 'o programa diz a versão corrente (v31)');
+ok(/editor-sites-v31/.test(sw) && sw.includes("'./js/checklist.js'") && sw.includes("'./js/validacao.js'") && sw.includes("'./js/limites.js'") && sw.includes("'./js/otimizar.js'"), 'o SW está na versão corrente com os módulos da v27 na casca');
 ok(ler('../js/gerador.js').includes('padding:.5rem .15rem'), 'o alvo do link do crédito está no gerador (item 11)');
 ok(ler('../js/documentos-semente.js').includes('"texto": "{{valor-total}}"'), 'a semente do Anexo I usa os campos automáticos');
 

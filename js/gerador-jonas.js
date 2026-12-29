@@ -13,6 +13,7 @@ import { dividirEmFileiras, fileirasDaJusta } from './estrutura.js';
 import { ordemCampanha, ordemInicio } from './estado-jonas.js';
 import { htmlDe, textoRicoHTML } from './texto-rico.js';
 import { estudioHTMLDe, cabecalhoIndiceHTMLDe, citacaoContatoHTMLDe, scriptConfigCampo } from './secoes-inicio.js';
+import { linhaRodapeHTML } from './rodape-campanha.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -545,9 +546,15 @@ function linkWhatsCampanha(c) {
   return 'https://api.whatsapp.com/send/?phone=' + String(p.whatsapp || '').replace(/\D/g, '') +
     '&text=' + encodeURIComponent(p.mensagemWhats || '');
 }
-function cartaoCampanha(item, i) {
+function cartaoCampanha(item, i, edKey, edCaminho, editor) {
   const atraso = i % 3 === 1 ? ' a1' : i % 3 === 2 ? ' a2' : '';
-  return `<article class="cartao revelar${atraso}">
+  // Itens endereçáveis (v31): no modo editor, o cartão ganha o
+  // marcador do item (camp:<seção>:<i>, o clique que seleciona) e
+  // o do arrasto (data-ed-itemcamp com o caminho da lista) — a
+  // paridade com os itens das páginas de modelo. Fora do editor,
+  // nenhum dos dois existe e o publicado não muda um byte.
+  const edItem = edKey && editor ? ` data-ed="camp:${edKey}:${i}" data-ed-itemcamp="${edCaminho}:${i}"` : '';
+  return `<article class="cartao revelar${atraso}"${edItem}>
         ${item.frase ? `<p class="frase">${esc(item.frase)}</p>` : ''}
         <h3>${item.num ? `<span class="pilar-num">${esc(item.num)}</span> ` : ''}${esc(item.titulo)}</h3>
         <p>${esc(item.texto)}</p>
@@ -563,6 +570,11 @@ function corpoCampanha(e, editor) {
   // régua das galerias dele: sem enquadramento definido, o estilo
   // é '' e o publicado não muda um byte.
   const edFoto = nome => editor ? ` data-ed="foto:${nome}"` : '';
+  // Paridade de gestos (v31): as seções do meio ganham a marca da
+  // ordem (a alça de arrastar da prévia mora nela) e os itens das
+  // listas, o marcador de item — como nas páginas de modelo.
+  const edOrdem = s => editor ? ` data-ed-ordem="${s}"` : '';
+  const edItem = (chave, caminho, i) => editor ? ` data-ed="camp:${chave}:${i}" data-ed-itemcamp="${caminho}:${i}"` : '';
   const atraso = i => i % 3 === 1 ? ' a1' : i % 3 === 2 ? ' a2' : '';
   const hero = `<div class="hero"${ed('hero')}>
     <div class="hero-grade">
@@ -586,45 +598,45 @@ function corpoCampanha(e, editor) {
   // como ela nasceu, byte a byte.
   const secoes = {
     'paraQuem': () => `
-  <section class="para-quem"${ed('paraQuem')}>
+  <section class="para-quem"${ed('paraQuem')}${edOrdem('paraQuem')}>
     <h2 class="revelar">${esc(c.paraQuem.titulo)}</h2>
     <p class="intro revelar a1">${esc(c.paraQuem.intro)}</p>
     <div class="grade">
-      ${c.paraQuem.cartoes.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
+      ${c.paraQuem.cartoes.map((it, i) => cartaoCampanha(it, i, 'paraQuem', 'conteudo.paraQuem.cartoes', editor)).join('\n      ')}
     </div>
     ${c.paraQuem.notaFinal ? `<p class="intro revelar" style="margin-top:1.25rem">${esc(c.paraQuem.notaFinal)}</p>` : ''}
   </section>`,
     'citacao': () => `
-  <section${ed('citacao')}>
+  <section${ed('citacao')}${edOrdem('citacao')}>
     <blockquote class="citacao revelar">
-      <p>${c.citacao.linhas.map(l => `<span class="cit-linha">${esc(l)}</span>`).join(' ')}</p>
+      <p>${c.citacao.linhas.map((l, i) => `<span class="cit-linha"${edItem('citacao', 'conteudo.citacao.linhas', i)}>${esc(l)}</span>`).join(' ')}</p>
       <cite>${esc(c.citacao.autoria)}</cite>
     </blockquote>
   </section>`,
     'comoFunciona': () => `
-  <section${ed('comoFunciona')}>
+  <section${ed('comoFunciona')}${edOrdem('comoFunciona')}>
     <h2 class="revelar">${esc(c.comoFunciona.titulo)}</h2>
     <div class="grade">
-      ${c.comoFunciona.passos.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
+      ${c.comoFunciona.passos.map((it, i) => cartaoCampanha(it, i, 'comoFunciona', 'conteudo.comoFunciona.passos', editor)).join('\n      ')}
     </div>
     <p class="revelar" style="margin-top:1.6rem"><a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.comoFunciona.botaoMeio)}</a></p>
   </section>`,
     'psicanalise': () => `
-  <section${ed('psicanalise')}>
+  <section${ed('psicanalise')}${edOrdem('psicanalise')}>
     <h2 class="revelar">${esc(c.psicanalise.titulo)}</h2>
     <div class="texto texto-cartao revelar a1">
       <p>${esc(c.psicanalise.texto)}</p>
     </div>
   </section>`,
     'pilares': () => `
-  <section${ed('pilares')}>
+  <section${ed('pilares')}${edOrdem('pilares')}>
     <h2 class="revelar">${esc(c.pilares.titulo)}</h2>
     <div class="grade">
-      ${c.pilares.itens.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
+      ${c.pilares.itens.map((it, i) => cartaoCampanha(it, i, 'pilares', 'conteudo.pilares.itens', editor)).join('\n      ')}
     </div>
   </section>`,
     'espaco': () => `
-  <section${ed('espaco')}>
+  <section${ed('espaco')}${edOrdem('espaco')}>
     <h2 class="revelar">${esc(c.espaco.titulo)}</h2>
     <p class="revelar a1">${esc(c.espaco.texto)}</p>
     <div class="espaco-fotos">
@@ -633,40 +645,40 @@ function corpoCampanha(e, editor) {
     ${c.espaco.endereco ? `<p class="revelar endereco" style="margin-top:1.2rem; color:var(--suave)">${esc(c.espaco.endereco)}</p>` : ''}
   </section>`,
     'sobre': () => `
-  <section${ed('sobre')}>
+  <section${ed('sobre')}${edOrdem('sobre')}>
     <h2 class="revelar">${esc(c.sobre.titulo)}</h2>
     <div class="colunas inv estica">
       <img class="foto-lado revelar-foto" src="${esc(c.sobre.foto.src)}" alt="${esc(c.sobre.foto.alt)}"${estiloFoco(c.sobre.foto, 50)}${edFoto('sobre')}>
       <div class="miolo texto revelar a1">
-        ${c.sobre.paragrafos.map(t => `<p>${esc(t)}</p>`).join('\n        ')}
+        ${c.sobre.paragrafos.map((t, i) => `<p${edItem('sobre', 'conteudo.sobre.paragrafos', i)}>${esc(t)}</p>`).join('\n        ')}
         <p><a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.sobre.botao)}</a></p>
       </div>
     </div>
   </section>`,
     'ajuda': () => `
-  <section${ed('ajuda')}>
+  <section${ed('ajuda')}${edOrdem('ajuda')}>
     <h2 class="revelar">${esc(c.ajuda.titulo)}</h2>
     <div class="grade">
-      ${c.ajuda.cartoes.map((it, i) => cartaoCampanha(it, i)).join('\n      ')}
+      ${c.ajuda.cartoes.map((it, i) => cartaoCampanha(it, i, 'ajuda', 'conteudo.ajuda.cartoes', editor)).join('\n      ')}
     </div>
   </section>`,
     'faq': () => `
-  <section${ed('faq')}>
+  <section${ed('faq')}${edOrdem('faq')}>
     <h2 class="revelar">${esc(c.faq.titulo)}</h2>
     ${c.faq.itens.map((it, i) => {
       const r = i === 0 && p ? p.valorFaq : it.r;
       const r2 = i === 0 && p ? p.valorFaqComplemento : it.r2;
-      return `<div class="faq-item revelar${atraso(i)}"><button class="faq-q" aria-expanded="false">${esc(it.p)}<span class="faq-icone" aria-hidden="true">+</span></button><div class="faq-a"><div class="faq-a-in"><p><span class="f-maior">${esc(r)}</span>${r2 ? `<span class="f-menor">${esc(r2)}</span>` : ''}</p></div></div></div>`;
+      return `<div class="faq-item revelar${atraso(i)}"${edItem('faq', 'conteudo.faq.itens', i)}><button class="faq-q" aria-expanded="false">${esc(it.p)}<span class="faq-icone" aria-hidden="true">+</span></button><div class="faq-a"><div class="faq-a-in"><p><span class="f-maior">${esc(r)}</span>${r2 ? `<span class="f-menor">${esc(r2)}</span>` : ''}</p></div></div></div>`;
     }).join('\n    ')}
   </section>`,
     'valor': () => `
-  <section${ed('valor')}>
+  <section${ed('valor')}${edOrdem('valor')}>
     <p class="valor-nota revelar">${esc(c.valor.nota)}</p>
     <h2 class="revelar">${esc(c.valor.titulo)}</h2>
     <p class="valor-numero revelar">${esc(c.valor.numero)}</p>
     <p class="intro revelar a1">${esc(c.valor.intro)}</p>
     <ul class="pacotes revelar a2">
-      ${c.valor.pacotes.map(pc => `<li><strong>${esc(pc.qtd)}</strong><span class="p-total">${esc(pc.total)}</span><span class="p-un">${esc(pc.porSessao)}</span></li>`).join('\n      ')}
+      ${c.valor.pacotes.map((pc, i) => `<li${edItem('pacotes', 'conteudo.valor.pacotes', i)}><strong>${esc(pc.qtd)}</strong><span class="p-total">${esc(pc.total)}</span><span class="p-un">${esc(pc.porSessao)}</span></li>`).join('\n      ')}
     </ul>
     <p class="pacotes-nota revelar a2">${esc(c.valor.notaFinal)}</p>
   </section>`
@@ -703,7 +715,9 @@ ${c.headExtraHTML || ''}
 <link rel="icon" sizes="192x192" href="./favicon-wix-192.jpg" type="image/jpeg">
 <link rel="shortcut icon" sizes="32x32" href="./favicon-wix-32.jpg" type="image/jpeg">
 <link rel="apple-touch-icon" sizes="180x180" href="./favicon-wix-180.jpg" type="image/jpeg">
-<style>${e.conteudo.cssInline || ''}</style>
+<style>${e.conteudo.cssInline || ''}</style>${e.conteudo.animacaoEntrada === false ? `
+<style>/* Animação de entrada desligada no Studio (v31): a folha de anulação que o próprio CSS da página usa para quem pede menos movimento no aparelho. */
+.revelar,.revelar-foto{opacity:1 !important;transform:none !important;transition:none !important}</style>` : ''}
 ${(e.conteudo.adsHTML || '').replace(/\{\{ADS_ID\}\}/g, esc(e.conteudo.protegido.adsId)).replace(/\{\{ROTULO_CONVERSAO\}\}/g, esc(e.conteudo.protegido.adsRotulo))}
 </head>`;
 }
@@ -780,7 +794,7 @@ ${headCampanhaHTML(estado, editor)}
 <a class="btn fixo" href="${esc(linkWhatsCampanha(c))}" target="_blank" rel="noopener">${esc(c.botaoFixo)}</a>
 <footer>
   <div class="wrap">
-    ${c.rodapeLinhasHTML.join('\n    ')}
+    ${c.rodapeLinhasHTML.map(linhaRodapeHTML).join('\n    ')}
   </div>
 </footer>
 ${scripts}${editor ? ponteEditor(opcoes.rotulosPrevia) : ''}
@@ -905,6 +919,7 @@ document.addEventListener('mouseover', function(e){
 });
 document.addEventListener('scroll', edEsconderTag, true);
 document.addEventListener('click',function(e){
+  if(window.__edCampSuprimir){window.__edCampSuprimir=false;e.preventDefault();e.stopPropagation();return;}
   var alvo=e.target.closest('[data-ed]');
   document.querySelectorAll('.ed-sel').forEach(function(el){el.classList.remove('ed-sel')});
   if(alvo){alvo.classList.add('ed-sel');edMostrarTag(alvo);parent.postMessage({tipo:'ed-clique',campo:alvo.getAttribute('data-ed')},'*');parent.postMessage({tipo:'ed-selecao',campo:alvo.getAttribute('data-ed'),migalhas:[edRotuloDe(alvo).split(' · ')[0]]},'*');}
@@ -915,5 +930,116 @@ document.addEventListener('dblclick',function(e){
   var alvo=e.target.closest('[data-ed^="foto:"]');
   if(alvo){parent.postMessage({tipo:'ed-duplo-foto',campo:alvo.getAttribute('data-ed'),vazio:false},'*');e.preventDefault();}
 },true);
+/* Arrastar na campanha (v31 — paridade com as páginas de modelo):
+   as seções do meio ganham a alça com o nome (⠿ Nome) e os itens
+   das listas, a alça ⠿. Arrastar mostra o fantasma e a linha de
+   inserção; soltar posta ed-reordenar (alvo campanha-secao ou
+   campanha-item) e o app move no estado — a prévia se redesenha
+   do estado, como no regime de modelo. Página sem esses
+   marcadores não ganha gesto nenhum: o motor fica inerte. */
+var edCampSecoes = document.querySelectorAll('[data-ed-ordem]');
+var edCampItens = document.querySelectorAll('[data-ed-itemcamp]');
+if (edCampSecoes.length || edCampItens.length) {
+  var edCampEstilo = document.createElement('style');
+  edCampEstilo.textContent = '[data-ed-ordem],[data-ed-itemcamp]{position:relative}'
+    + '.ed-rotulo-arrastar{position:absolute;top:6px;left:6px;z-index:60;display:flex;align-items:center;gap:5px;background:#1c1a17;color:#f5efe6;font:600 11.5px/1 system-ui,-apple-system,sans-serif;padding:5px 9px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0;pointer-events:none;transition:opacity .15s}'
+    + '.ed-item-alca{position:absolute;top:4px;right:4px;z-index:60;width:22px;height:22px;display:flex;align-items:center;justify-content:center;background:#1c1a17;color:#f5efe6;font-size:13px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0;pointer-events:none;transition:opacity .15s}'
+    + '[data-ed-ordem]:hover>.ed-rotulo-arrastar,[data-ed-itemcamp]:hover>.ed-item-alca{opacity:1;pointer-events:auto}'
+    + '.edc-fantasma{position:fixed;z-index:9998;pointer-events:none;opacity:.92;max-height:130px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);outline:2px dashed #b4552d;outline-offset:-2px;margin:0}'
+    + '.edc-linha{position:fixed;z-index:9998;height:4px;border-radius:2px;background:#b4552d;pointer-events:none;display:none}'
+    + '.edc-origem{opacity:.35}';
+  document.head.appendChild(edCampEstilo);
+  var edCampGesto = null;
+  function edCampPares(alvo, item){
+    if (!item) return Array.prototype.slice.call(document.querySelectorAll('[data-ed-ordem]'));
+    var caminho = alvo.getAttribute('data-ed-itemcamp').split(':').slice(0, -1).join(':');
+    return Array.prototype.slice.call(document.querySelectorAll('[data-ed-itemcamp]')).filter(function(el){
+      return el.getAttribute('data-ed-itemcamp').split(':').slice(0, -1).join(':') === caminho;
+    });
+  }
+  function edCampComecar(e, alvo, item){
+    var pares = edCampPares(alvo, item);
+    var indice = pares.indexOf(alvo);
+    if (indice < 0 || pares.length < 2) return;
+    e.preventDefault(); e.stopPropagation();
+    var caixa = alvo.getBoundingClientRect();
+    var fantasma = alvo.cloneNode(true);
+    fantasma.classList.add('edc-fantasma');
+    fantasma.querySelectorAll('.ed-rotulo-arrastar,.ed-item-alca').forEach(function(h){ h.remove(); });
+    fantasma.style.width = caixa.width + 'px';
+    document.body.appendChild(fantasma);
+    var linha = document.createElement('div'); linha.className = 'edc-linha'; document.body.appendChild(linha);
+    alvo.classList.add('edc-origem');
+    edCampGesto = { alvo: alvo, item: item, pares: pares, de: indice, para: indice, fantasma: fantasma, linha: linha, y0: e.clientY, caixa: caixa };
+    document.addEventListener('pointermove', edCampMover, true);
+    document.addEventListener('pointerup', edCampSoltar, true);
+    document.addEventListener('pointercancel', edCampCancelar, true);
+    document.addEventListener('keydown', edCampTecla, true);
+    edCampMover(e);
+  }
+  function edCampMover(e){
+    var g = edCampGesto; if (!g) return;
+    var dy = e.clientY - g.y0;
+    g.fantasma.style.left = g.caixa.left + 'px';
+    g.fantasma.style.top = (g.caixa.top + dy) + 'px';
+    var alvoY = g.caixa.top + dy + g.caixa.height / 2;
+    var para = g.de;
+    g.pares.forEach(function(el, i){
+      if (el === g.alvo) return;
+      var r = el.getBoundingClientRect();
+      if (alvoY > r.top + r.height / 2) para = i;
+    });
+    g.para = para;
+    var mostra = para !== g.de;
+    g.linha.style.display = mostra ? 'block' : 'none';
+    if (mostra) {
+      var rr = g.pares[para].getBoundingClientRect();
+      g.linha.style.left = rr.left + 'px';
+      g.linha.style.width = rr.width + 'px';
+      g.linha.style.top = ((para > g.de ? rr.bottom : rr.top) - 2) + 'px';
+    }
+  }
+  function edCampLimpar(){
+    var g = edCampGesto; if (!g) return;
+    g.fantasma.remove(); g.linha.remove(); g.alvo.classList.remove('edc-origem');
+    document.removeEventListener('pointermove', edCampMover, true);
+    document.removeEventListener('pointerup', edCampSoltar, true);
+    document.removeEventListener('pointercancel', edCampCancelar, true);
+    document.removeEventListener('keydown', edCampTecla, true);
+    edCampGesto = null;
+  }
+  function edCampSoltar(){
+    var g = edCampGesto; if (!g) return;
+    var de = g.de, para = g.para, item = g.item, alvo = g.alvo;
+    edCampLimpar();
+    window.__edCampSuprimir = true;
+    setTimeout(function(){ window.__edCampSuprimir = false; }, 350);
+    if (para === de) return;
+    if (item) {
+      var caminho = alvo.getAttribute('data-ed-itemcamp').split(':').slice(0, -1).join(':');
+      parent.postMessage({ tipo: 'ed-reordenar', alvo: 'campanha-item', caminho: caminho, de: de, para: para }, '*');
+    } else {
+      parent.postMessage({ tipo: 'ed-reordenar', alvo: 'campanha-secao', de: de, para: para }, '*');
+    }
+  }
+  function edCampCancelar(){ edCampLimpar(); }
+  function edCampTecla(e){ if (e.key === 'Escape') edCampLimpar(); }
+  edCampSecoes.forEach(function(sec){
+    var rotulo = (ED_ROTULOS['secao:' + sec.getAttribute('data-ed-ordem')] || sec.getAttribute('data-ed-ordem')).split(' · ')[0];
+    var alca = document.createElement('div');
+    alca.className = 'ed-rotulo-arrastar'; alca.setAttribute('aria-hidden', 'true');
+    var pontos = document.createElement('span'); pontos.style.fontSize = '13px'; pontos.style.lineHeight = '1'; pontos.textContent = '⠿';
+    var nome = document.createElement('span'); nome.textContent = rotulo;
+    alca.appendChild(pontos); alca.appendChild(nome);
+    alca.addEventListener('pointerdown', function(e){ edCampComecar(e, sec, false); });
+    sec.appendChild(alca);
+  });
+  edCampItens.forEach(function(it){
+    var alca = document.createElement('div');
+    alca.className = 'ed-item-alca'; alca.setAttribute('aria-hidden', 'true'); alca.textContent = '⠿';
+    alca.addEventListener('pointerdown', function(e){ edCampComecar(e, it, true); });
+    it.appendChild(alca);
+  });
+}
 </script><style>[data-ed]{cursor:pointer}[data-ed]:hover{outline:2px dashed #b4552d;outline-offset:2px}.ed-sel{outline:2px solid #b4552d !important;outline-offset:2px}.ed-tag{position:fixed;z-index:9999;display:none;background:#1c1a17;color:#f5efe6;font:600 12px/1.35 system-ui,-apple-system,sans-serif;padding:5px 9px;border-radius:6px;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:82vw}</style>`;
 }

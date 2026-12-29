@@ -30,6 +30,8 @@ import {
   SEMENTE_JONAS_ESCRITA_V27
 } from './sementes-v28.js';
 import { converterInicioV28, converterTextosV28 } from './conversao-v28.js';
+import { SEMENTE_PSICOTERAPIA_V30 } from './semente-psicoterapia-v30.js';
+import { converterRodapeCampanha } from './rodape-campanha.js';
 
 // Correção v23 nº 1 — Raiza Cardoso: o site dela nasceu do modelo
 // Editorial (1), mas a semeadura da v17 o arquivou como modelo 3
@@ -144,6 +146,22 @@ export const CORRECOES_ABERTURA = [
     sementeAntiga: SEMENTE_JONAS_ESCRITA_V27,
     ignorarCarimbo: true,
     converter: converterTextosV28
+  },
+  // Correção v31 nº 8 — PARIDADE DE EDIÇÃO DA CAMPANHA: as
+  // linhas do rodapé próprio da Psicoterapia (HTML cru, uma
+  // textarea por linha) viram dados — { classe, segmentos } com
+  // texto, negrito, quebra e link editáveis por trecho, como a
+  // citação do Contato na v28. A renderização não muda um byte
+  // (ida-e-volta provada sobre as 6 linhas reais em
+  // scripts/teste-v31.mjs); linha fora do esqueleto conhecido
+  // fica string e segue rendendo pelo leitor tolerante de
+  // js/rodape-campanha.js. ignorarCarimbo como na v24/v28.
+  {
+    id: 'jonas-psicoterapia-rodape-v31',
+    siteId: 'jonas-psicoterapia',
+    sementeAntiga: SEMENTE_PSICOTERAPIA_V30,
+    ignorarCarimbo: true,
+    converter: converterRodapeCampanha
   }
 ];
 

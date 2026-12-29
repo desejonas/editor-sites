@@ -1952,7 +1952,7 @@ function renderPainel() {
 let infoIntermediario = null;   // null = ainda não verificado
 let pingEmAndamento = false;
 function textoIntermediario() {
-  let texto = 'Studio v30 · ' + (lerSessao()
+  let texto = 'Studio v31 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1971,7 +1971,7 @@ function pintarRodapePainel() {
       : infoIntermediario.estado === 'atualizado' ? 'atualizado'
       : infoIntermediario.estado === 'desatualizado' ? 'desatualizado' : 'não confirmado';
     ponto.className = 'ponto-intermediario ' + (estado === 'atualizado' ? 'ok' : estado === 'desatualizado' ? 'alerta' : 'neutro');
-    ponto.title = 'Studio v30 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
+    ponto.title = 'Studio v31 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
     ponto.setAttribute('aria-label', 'Estado do intermediário: ' + estado);
   }
   const cfg = document.getElementById('cfg-intermediario');
@@ -2347,6 +2347,17 @@ function rotulosPreviaJonas(e) {
     ((e.conteudo && e.conteudo.espaco && e.conteudo.espaco.fotos) || []).forEach((f, i) => {
       mapa['foto:espaco:' + i] = 'Foto ' + (i + 1) + ' do espaço · Conteúdo → O espaço';
     });
+    // Itens endereçáveis (v31): o clique no item da prévia
+    // seleciona e navega ao cartão dele no painel — a etiqueta
+    // diz o item e a seção onde ele se edita.
+    mapa['camp:paraQuem:'] = 'Cartão {n} · Conteúdo → Para quem é';
+    mapa['camp:comoFunciona:'] = 'Passo {n} · Conteúdo → Como funciona';
+    mapa['camp:pilares:'] = 'Pilar {n} · Conteúdo → Pilares';
+    mapa['camp:ajuda:'] = 'Cartão {n} · Conteúdo → Ajuda';
+    mapa['camp:faq:'] = 'Pergunta {n} · Conteúdo → Perguntas frequentes';
+    mapa['camp:pacotes:'] = 'Pacote {n} · Conteúdo → Pacotes e valor';
+    mapa['camp:citacao:'] = 'Linha {n} da citação · Conteúdo → Citação';
+    mapa['camp:sobre:'] = 'Parágrafo {n} · Conteúdo → Sobre';
   }
   return mapa;
 }
@@ -4692,6 +4703,8 @@ function selecaoSecaoJonas(idSecao) {
 // endereçável → a seleção do item; seção ordenável → a da
 // seção; o resto → a seleção nomeada de antes (sem ações).
 function selecaoDaPreviaJonas(campoMsg, migalhas) {
+  const specCamp = specItemCampanha(campoMsg);
+  if (specCamp) return selecaoItemJonas(specCamp);
   const spec = specItemJonas(campoMsg);
   if (spec) return selecaoItemJonas(spec);
   if (String(campoMsg || '').startsWith('secao:')) {
@@ -4714,6 +4727,62 @@ function tratarCliqueItemJonas(campoMsg) {
   if (innerWidth <= 900) $('#painel').classList.add('aberto');
   $('#painel-trilha').textContent = 'Selecionado na prévia: ' + spec.nomeItem + ' ' + (spec.i + 1);
   return true;
+}
+// ————————————————— v31: itens e gestos da campanha —————————————————
+// Paridade de edição da Psicoterapia com as páginas de modelo:
+// os itens das listas dela são endereçáveis na prévia (o marcador
+// é 'camp:<lista>:<i>'), a barra flutuante ganha as mesmas ações
+// (subir, descer, duplicar, remover — pela seleção comum,
+// selecaoItemJonas) e o arrasto na prévia reordena seções e
+// itens, confirmado aqui, pelo caminho de sempre.
+const ITENS_CAMPANHA = {
+  paraQuem: { caminho: 'conteudo.paraQuem.cartoes', idSecao: 'paraQuem', nomeItem: 'Cartão' },
+  comoFunciona: { caminho: 'conteudo.comoFunciona.passos', idSecao: 'comoFunciona', nomeItem: 'Passo' },
+  pilares: { caminho: 'conteudo.pilares.itens', idSecao: 'pilares', nomeItem: 'Pilar' },
+  ajuda: { caminho: 'conteudo.ajuda.cartoes', idSecao: 'ajuda', nomeItem: 'Cartão' },
+  faq: { caminho: 'conteudo.faq.itens', idSecao: 'faq', nomeItem: 'Pergunta' },
+  pacotes: { caminho: 'conteudo.valor.pacotes', idSecao: 'valor', nomeItem: 'Pacote' },
+  citacao: { caminho: 'conteudo.citacao.linhas', idSecao: 'citacao', nomeItem: 'Linha' },
+  sobre: { caminho: 'conteudo.sobre.paragrafos', idSecao: 'sobre', nomeItem: 'Parágrafo' }
+};
+function specItemCampanha(campoMsg) {
+  const m = /^camp:([a-zA-Z]+):(\d+)$/.exec(String(campoMsg || ''));
+  if (!m || !ITENS_CAMPANHA[m[1]]) return null;
+  const base = ITENS_CAMPANHA[m[1]];
+  const nomeSecao = (secoesDaPagina(estado()).find(s => s.id === base.idSecao) || {}).nome || base.idSecao;
+  return { ...base, i: Number(m[2]), nomeSecao, trio: true, ancora: 'camp-' + m[1] + ':' + Number(m[2]) };
+}
+function tratarCliqueItemCampanha(campoMsg) {
+  const spec = specItemCampanha(campoMsg);
+  if (!spec) return false;
+  secaoAtual = spec.idSecao; abaAtual = 'conteudo';
+  document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+  renderTrilho(); renderPainelLateral();
+  rolarPainelAte(document.querySelector(`[data-painel-item="${spec.ancora}"]`));
+  definirSelecaoPrevia(selecaoItemJonas(spec));
+  if (innerWidth <= 900) $('#painel').classList.add('aberto');
+  $('#painel-trilha').textContent = 'Selecionado na prévia: ' + spec.nomeItem + ' ' + (spec.i + 1);
+  return true;
+}
+function tratarGestosCampanha(d) {
+  const e = estado();
+  if (d.alvo === 'campanha-secao') {
+    const ordem = moverNaLista(ordemCampanha(e), d.de, d.para);
+    if (JSON.stringify(ordem) !== JSON.stringify(ordemCampanha(e))) {
+      mudou('conteudo.ordem', ordem);
+      renderTrilho(); renderPainelLateral();
+      definirSelecaoPrevia(selecaoSecaoJonas(ordem[d.para]));
+      toast('Seção movida para a posição ' + (d.para + 1) + ' da página.');
+    }
+  } else if (d.alvo === 'campanha-item') {
+    const atual = lerCaminho(e, d.caminho) || [];
+    if (!atual.length) return;
+    mudou(d.caminho, moverNaLista([...atual], d.de, d.para));
+    renderPainelLateral();
+    const chave = Object.keys(ITENS_CAMPANHA).find(k => ITENS_CAMPANHA[k].caminho === d.caminho);
+    if (chave) definirSelecaoPrevia(selecaoItemJonas(specItemCampanha('camp:' + chave + ':' + d.para)));
+    toast('Item movido para a posição ' + (d.para + 1) + '.');
+  }
 }
 // Fiação da barra flutuante (uma vez, na abertura do programa).
 (function ligarBarraSelecao() {
@@ -4856,6 +4925,11 @@ window.addEventListener('message', ev => {
   }
   // Páginas do zero (v19): cliques e gestos têm tratamento próprio.
   if (ehLivre(estado())) { tratarMensagensLivre(d); return; }
+  // Gestos da prévia da campanha (v31): o arrasto dela posta
+  // ed-reordenar com alvo próprio (campanha-secao/campanha-item)
+  // — intercepta ANTES do ramo genérico de cliente, que não
+  // conhece esses alvos.
+  if (ehJonas(estado()) && estado().pagina.formato === 'campanha' && d.tipo === 'ed-reordenar' && (d.alvo === 'campanha-secao' || d.alvo === 'campanha-item')) { tratarGestosCampanha(d); return; }
   // Gestos da prévia de cliente (v19): reordenar, respiros, tamanhos.
   if (d.tipo === 'ed-reordenar' || d.tipo === 'ed-respiro' || d.tipo === 'ed-altura-foto' || d.tipo === 'ed-botao-fator' || d.tipo === 'ed-citacao-tamanho') { tratarGestosCliente(d); return; }
   // Páginas do Jonas (Fase 2): a ponte da prévia fala 'secao:<id>' —
@@ -4888,8 +4962,10 @@ window.addEventListener('message', ev => {
       }
       return;
     }
-    // Itens endereçáveis (v28): o clique navega ao item no painel
-    // e a barra flutuante ganha as ações dele (selecaoItemJonas).
+    // Itens endereçáveis (v28; na campanha, v31): o clique navega
+    // ao item no painel e a barra flutuante ganha as ações dele
+    // (selecaoItemJonas).
+    if (ev.data.tipo === 'ed-clique' && tratarCliqueItemCampanha(String(ev.data.campo || ''))) return;
     if (ev.data.tipo === 'ed-clique' && tratarCliqueItemJonas(String(ev.data.campo || ''))) return;
     if (ev.data.tipo === 'ed-clique' && String(ev.data.campo || '').startsWith('secao:')) {
       const idSecao = String(ev.data.campo).slice(6);
@@ -5329,7 +5405,10 @@ const J_NOVOS = {
   'menu-frente': () => ({ rotulo: '', caminho: '' }),
   'rede': () => ({ rotulo: '', href: '' }),
   'categoria-foto': () => ({ rotulo: '', slug: '' }),
-  'paragrafo': () => ''
+  'paragrafo': () => '',
+  // v31: a linha nova do rodapé da campanha nasce decomposta,
+  // como as convertidas pela correção de abertura nº 8.
+  'linha-rodape': () => ({ classe: '', segmentos: [{ tipo: 'texto', texto: '' }] })
 };
 function opEmLista(caminho, op, i, alvo) {
   const obj = alvo || estado();
@@ -5356,14 +5435,17 @@ function editorLista(caminho, itens, camposHTML, opcoes = {}) {
 // que js/texto-rico.js analisa e emite. Trecho 'cru' (marcação
 // que o analisador não decompõe) segue editável como HTML, como
 // era antes: nada perde a superfície que tinha.
-const ROTULOS_SEGMENTO = { texto: 'Texto', link: 'Link', quebra: 'Quebra de linha', destaque: 'Destaque', ancora: 'Palavra com nota', italico: 'Itálico', cru: 'Trecho preservado' };
+const ROTULOS_SEGMENTO = { texto: 'Texto', link: 'Link', quebra: 'Quebra de linha', destaque: 'Destaque', ancora: 'Palavra com nota', italico: 'Itálico', forte: 'Negrito', cru: 'Trecho preservado' };
 const FABRICA_SEGMENTO = {
   texto: () => ({ tipo: 'texto', texto: '' }),
   link: () => ({ tipo: 'link', rotulo: '', href: '', externo: false }),
   quebra: () => ({ tipo: 'quebra' }),
   destaque: () => ({ tipo: 'destaque', texto: '' }),
   ancora: () => ({ tipo: 'ancora', n: 0, texto: '' }),
-  italico: () => ({ tipo: 'italico', texto: '' })
+  italico: () => ({ tipo: 'italico', texto: '' }),
+  // v31: o <strong> do rodapé da campanha — vocabulário do
+  // módulo js/rodape-campanha.js, não do texto rico.
+  forte: () => ({ tipo: 'forte', texto: '' })
 };
 function editorTextoRico(caminho, segmentos, opcoes = {}) {
   const tipos = opcoes.tipos || ['texto', 'link', 'quebra'];
@@ -5377,6 +5459,7 @@ function editorTextoRico(caminho, segmentos, opcoes = {}) {
     else if (s.tipo === 'quebra') camposSeg = `<small class="dica" style="display:block">A frase quebra para a linha de baixo aqui — este trecho não tem texto.</small>`;
     else if (s.tipo === 'destaque') camposSeg = `<label class="campo"><span>Texto em destaque</span><input type="text" data-rico-campo="texto" data-rico-base="${caminho}" data-rico-i="${i}" value="${escHTML(s.texto)}"></label>`;
     else if (s.tipo === 'italico') camposSeg = `<label class="campo"><span>Texto em itálico</span><input type="text" data-rico-campo="texto" data-rico-base="${caminho}" data-rico-i="${i}" value="${escHTML(s.texto)}"></label>`;
+    else if (s.tipo === 'forte') camposSeg = `<label class="campo"><span>Texto em negrito</span><input type="text" data-rico-campo="texto" data-rico-base="${caminho}" data-rico-i="${i}" value="${escHTML(s.texto)}"></label>`;
     else if (s.tipo === 'ancora') camposSeg =
       `<label class="campo"><span>Palavra âncora</span><input type="text" data-rico-campo="texto" data-rico-base="${caminho}" data-rico-i="${i}" value="${escHTML(s.texto)}"></label>` +
       `<label class="campo"><span>Número da nota (a nota N da margem se liga a esta palavra)</span><input type="number" data-rico-campo="n" data-rico-base="${caminho}" data-rico-i="${i}" value="${s.n ?? 0}"></label>`;
@@ -5493,6 +5576,16 @@ function posicaoInicioHTML(id) {
 // na página e os botões de subir/descer — o caminho sem arrasto da
 // reordenação (o arrasto mora no trilho). Escreve em
 // conteudo.ordem; o gerador e a lista de seções leem dela.
+// O seletor de estilo de uma linha do rodapé da campanha (v31):
+// a classe do <p> como dado da linha — as duas classes que a
+// folha da página conhece, e a classe atual sempre presente como
+// opção (uma classe fora da lista não some por abrir o painel).
+function opcoesClasseRodape(classe) {
+  const conhecidas = [['', 'Texto normal'], ['f-nome', 'Nome em destaque']];
+  const extras = conhecidas.some(([v]) => v === (classe || '')) ? '' :
+    `<option value="${escHTML(classe)}" selected>${escHTML(classe)} (classe atual da página)</option>`;
+  return conhecidas.map(([v, r]) => `<option value="${v}" ${v === (classe || '') ? 'selected' : ''}>${r}</option>`).join('') + extras;
+}
 function posicaoCampanhaHTML(id) {
   const ordem = ordemCampanha(estado());
   const i = ordem.indexOf(id);
@@ -5722,7 +5815,7 @@ function htmlConteudoJonas() {
           campo(`${cam}.p`, 'Pergunta') + (i === 0
             ? `<label class="campo"><span>Resposta (linha maior)</span><input type="text" value="${escHTML(c.protegido.valorFaq)}" disabled></label><label class="campo"><span>Complemento (linha menor)</span><input type="text" value="${escHTML(c.protegido.valorFaqComplemento)}" disabled></label>`
             : campo(`${cam}.r`, 'Resposta (linha maior)') + campo(`${cam}.r2`, 'Complemento (linha menor)')),
-          { fabrica: 'faq-item', rotulo: (it, i) => 'Pergunta ' + (i + 1) }));
+          { fabrica: 'faq-item', ancora: 'camp-faq', rotulo: (it, i) => 'Pergunta ' + (i + 1) }));
     case 'valor':
       return grupo('Pacotes e valor',
         posicaoCampanhaHTML('valor') +
@@ -5732,7 +5825,7 @@ function htmlConteudoJonas() {
         campo('conteudo.valor.intro', 'Texto de introdução', 'textarea') +
         editorLista('conteudo.valor.pacotes', c.valor.pacotes, (p, i, cam) =>
           campo(`${cam}.qtd`, 'Quantidade (ex.: 5 sessões)') + campo(`${cam}.total`, 'Total do pacote') + campo(`${cam}.porSessao`, 'Valor por sessão'),
-          { fabrica: 'pacote', rotulo: (p, i) => 'Pacote ' + (i + 1) }) +
+          { fabrica: 'pacote', ancora: 'camp-pacotes', rotulo: (p, i) => 'Pacote ' + (i + 1) }) +
         campo('conteudo.valor.notaFinal', 'Nota final (sob os pacotes)', 'textarea'));
     // Campanha por seção (v23): até a v22, o meio inteiro da
     // página morava num caso só ('secoes') — a prévia não tinha
@@ -5745,7 +5838,7 @@ function htmlConteudoJonas() {
         campo('conteudo.paraQuem.titulo', 'Título da seção') + campo('conteudo.paraQuem.intro', 'Introdução', 'textarea') +
         editorLista('conteudo.paraQuem.cartoes', c.paraQuem.cartoes, (it, i, cam) =>
           campo(`${cam}.frase`, 'Frase de abertura') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-          { fabrica: 'cartao', rotulo: (it, i) => 'Cartão ' + (i + 1) }) +
+          { fabrica: 'cartao', ancora: 'camp-paraQuem', rotulo: (it, i) => 'Cartão ' + (i + 1) }) +
         campo('conteudo.paraQuem.notaFinal', 'Nota final da seção', 'textarea'));
     case 'citacao':
       return grupo('Citação',
@@ -5753,7 +5846,7 @@ function htmlConteudoJonas() {
         `<span style="display:block;font-size:.8rem;color:var(--suave);margin-bottom:.35rem">Frase (uma linha por campo — as linhas saem lado a lado na página)</span>` +
         editorLista('conteudo.citacao.linhas', c.citacao.linhas, (l, i, cam) =>
           campo(cam, 'Linha ' + (i + 1)),
-          { fabrica: 'paragrafo', rotulo: (l, i) => 'Linha ' + (i + 1) }) +
+          { fabrica: 'paragrafo', ancora: 'camp-citacao', rotulo: (l, i) => 'Linha ' + (i + 1) }) +
         campo('conteudo.citacao.autoria', 'Autoria'));
     case 'comoFunciona':
       return grupo('Como funciona',
@@ -5761,7 +5854,7 @@ function htmlConteudoJonas() {
         campo('conteudo.comoFunciona.titulo', 'Título da seção') +
         editorLista('conteudo.comoFunciona.passos', c.comoFunciona.passos, (p, i, cam) =>
           campo(`${cam}.num`, 'Número') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-          { fabrica: 'passo', rotulo: (p, i) => 'Passo ' + (i + 1) }));
+          { fabrica: 'passo', ancora: 'camp-comoFunciona', rotulo: (p, i) => 'Passo ' + (i + 1) }));
     case 'psicanalise':
       return grupo('Psicanálise',
         posicaoCampanhaHTML('psicanalise') +
@@ -5772,7 +5865,7 @@ function htmlConteudoJonas() {
         campo('conteudo.pilares.titulo', 'Título da seção') +
         editorLista('conteudo.pilares.itens', c.pilares.itens, (it, i, cam) =>
           campo(`${cam}.num`, 'Numeral') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-          { fabrica: 'pilar', rotulo: (it, i) => 'Pilar ' + (i + 1) }));
+          { fabrica: 'pilar', ancora: 'camp-pilares', rotulo: (it, i) => 'Pilar ' + (i + 1) }));
     case 'espaco':
       return grupo('O espaço',
         posicaoCampanhaHTML('espaco') +
@@ -5794,8 +5887,9 @@ function htmlConteudoJonas() {
       return grupo('Sobre',
         posicaoCampanhaHTML('sobre') +
         campo('conteudo.sobre.titulo', 'Título da seção') +
-        (c.sobre.paragrafos || []).map((p, i) => campo(`conteudo.sobre.paragrafos.${i}`, 'Parágrafo ' + (i + 1), 'textarea')).join('') +
-        `<button class="btn-neutro" data-jadd="paragrafo" data-caminho="conteudo.sobre.paragrafos">+ Adicionar parágrafo</button>` +
+        editorLista('conteudo.sobre.paragrafos', c.sobre.paragrafos, (p, i, cam) =>
+          campo(cam, 'Parágrafo ' + (i + 1), 'textarea'),
+          { fabrica: 'paragrafo', ancora: 'camp-sobre', rotulo: (p, i) => 'Parágrafo ' + (i + 1) }) +
         campo('conteudo.sobre.botao', 'Texto do botão') +
         fotoCampanhaHTML('conteudo.sobre.foto', 'Foto'));
     case 'ajuda':
@@ -5804,15 +5898,18 @@ function htmlConteudoJonas() {
         campo('conteudo.ajuda.titulo', 'Título da seção') +
         editorLista('conteudo.ajuda.cartoes', c.ajuda.cartoes, (it, i, cam) =>
           campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
-          { fabrica: 'cartao-simples', rotulo: (it, i) => 'Cartão ' + (i + 1) }));
+          { fabrica: 'cartao-simples', ancora: 'camp-ajuda', rotulo: (it, i) => 'Cartão ' + (i + 1) }));
     case 'convite':
       return grupo('Convite e rodapé próprio',
           campo('conteudo.convite.titulo', 'Título do convite') +
           campo('conteudo.convite.botao', 'Texto do botão do convite') +
-          `<span style="display:block;font-size:.8rem;color:var(--suave);margin:.5rem 0 .35rem">Rodapé da campanha (uma linha por campo, em HTML — esta página tem rodapé próprio, não usa o global)</span>` +
+          `<span style="display:block;font-size:.8rem;color:var(--suave);margin:.5rem 0 .35rem">Rodapé da campanha (esta página tem rodapé próprio, não usa o global). Desde a v31, cada linha é editada por trechos — texto, negrito, link e quebra — com o estilo da linha no seletor do cartão; a linha que o Studio não decompõe segue em HTML, como era.</span>` +
           editorLista('conteudo.rodapeLinhasHTML', c.rodapeLinhasHTML, (l, i, cam) =>
-            campo(cam, 'Linha ' + (i + 1) + ' (HTML)', 'textarea'),
-            { fabrica: 'paragrafo', rotulo: (l, i) => 'Linha ' + (i + 1) }) +
+            (l && typeof l === 'object' && Array.isArray(l.segmentos))
+              ? `<label class="campo"><span>Estilo da linha</span><select data-rodape-classe="${i}">${opcoesClasseRodape(l.classe)}</select></label>` +
+                editorTextoRico(`${cam}.segmentos`, l.segmentos, { tipos: ['texto', 'forte', 'link', 'quebra'] })
+              : campo(cam, 'Linha ' + (i + 1) + ' (HTML)', 'textarea'),
+            { fabrica: 'linha-rodape', rotulo: (l, i) => 'Linha ' + (i + 1) }) +
           campo('conteudo.botaoFixo', 'Texto do botão fixo de WhatsApp')) +
         grupo('Bastidores da página',
           campo('conteudo.cssInline', 'CSS embutido da página', 'textarea', { dica: 'A Psicoterapia é autossuficiente: o CSS mora na própria página. Mexer aqui muda o visual inteiro dela.' }) +
@@ -5965,8 +6062,21 @@ function htmlDesignJonas() {
     `<p>O visual das páginas do jonasaraujo.com mora no CSS do próprio site (pacotes em assets/), não nos modelos de cliente. O que é global e editável aqui são os <strong>elementos globais</strong> e as <strong>transições entre frentes</strong>.</p>
      <p style="margin-top:.75rem"><button class="btn-laranja" data-abrir-globais>Editar elementos globais</button></p>
      <small class="dica" style="display:block;margin-top:.5rem">Transições: ${globais.transicoes.ativa ? 'ligadas' : 'desligadas'} · ${globais.transicoes.duracaoMs} ms. O parâmetro fica guardado e emitido nas páginas geradas; o efeito de entrada atual mora no CSS de cada página (divergência conhecida da migração, registrada no Inventário).</small>`)
-    + (estado().pagina.formato === 'campanha' ? grupoCoresCampanha() : '')
+    + (estado().pagina.formato === 'campanha' ? grupoEstruturaCampanha() + grupoCoresCampanha() : '')
     + grupoAnimacoesJonas();
+}
+// Grupo Estrutura da campanha (v31): a ordem das seções do meio
+// na aba Design, como nas páginas de modelo — a mesma ordem que
+// o arrasto da prévia e a linha de posição de cada seção mexem
+// (um estado só: conteudo.ordem; os botões são os data-pos-campanha
+// de sempre, fiados em ligarEventosJonas).
+function grupoEstruturaCampanha() {
+  const e = estado();
+  const ordem = ordemCampanha(e);
+  const nomes = Object.fromEntries(secoesDaPagina(e).map(s => [s.id, s.nome]));
+  const linhas = ordem.map((id, i) => `<div class="posicao-secao"><span><strong>${i + 1}.</strong> ${escHTML(nomes[id] || id)}</span><span class="posicao-botoes"><button type="button" class="btn-neutro mini" data-pos-campanha="${id}:subir" ${i === 0 ? 'disabled' : ''}>↑ Subir</button> <button type="button" class="btn-neutro mini" data-pos-campanha="${id}:descer" ${i === ordem.length - 1 ? 'disabled' : ''}>↓ Descer</button></span></div>`).join('');
+  return grupo('Estrutura — ordem das seções', linhas +
+    `<small class="dica" style="display:block;margin-top:.5rem">A Abertura e o Convite são as pontas fixas da página. A ordem também muda arrastando as seções direto na prévia, ou pela linha de posição no topo de cada seção em Conteúdo.</small>`);
 }
 // Grupo Animações (v18 — caso nomeado do Jonas: "não consigo saber
 // onde mexo nas animações"). Regra da casa: SÓ entra aqui o que é
@@ -5984,8 +6094,10 @@ function grupoAnimacoesJonas() {
       <p class="dica" style="margin-top:.5rem">Efeito do sistema do visitante: quem abre a página com “reduzir movimento” ligado no aparelho vê a página já formada, sem a abertura animada. É o sistema de quem visita que decide — não é parâmetro da página.</p>`);
   }
   if (formato === 'campanha') {
+    const ligada = estado().conteudo.animacaoEntrada !== false;
     return grupo('Animações', `
-      <p>A entrada escalonada dos blocos desta página (as classes <strong>revelar</strong>) é CSS do próprio site, com os tempos cravados na folha de estilo — <strong>não há parâmetro de animação no estado desta página</strong>, e este painel não finge um. O que se edita da campanha é o conteúdo (Conteúdo) e, com cuidado, o CSS bruto em Bastidores.</p>`);
+      <label class="campo" style="display:flex;gap:.5rem;align-items:flex-start"><input type="checkbox" data-campanha-animacao ${ligada ? 'checked' : ''} style="margin-top:.2rem"><span><strong>Animação de entrada ligada</strong><br><small class="dica">Os blocos surgem escalonados ao rolar (as classes revelar). Desligar emite na página a folha de anulação que o próprio CSS dela usa para quem pede “reduzir movimento” no aparelho: a página nasce formada, sem transição. Os tempos da animação ligada seguem cravados no CSS da página (Bastidores) — parâmetro de tempo não existe no estado e este painel não finge um.</small></span></label>
+      <p class="dica" style="margin-top:.5rem">Efeito do sistema do visitante: quem abre a página com “reduzir movimento” ligado vê a página formada de qualquer jeito — é o sistema de quem visita que decide.</p>`);
   }
   if (formato === 'preservada' || formato === 'redirecionamento' || formato === 'servico') {
     return grupo('Animações', `
@@ -6014,6 +6126,19 @@ function ligarEventosJonas() {
       atualizarContador(el);
     });
   });
+  // Rodapé da campanha (v31): o estilo da linha é o seletor do
+  // cartão dela — uma escrita no array inteiro, pelo caminho de
+  // sempre. E o liga/desliga da animação de entrada (aba Design).
+  corpo.querySelectorAll('[data-rodape-classe]').forEach(sel => sel.addEventListener('change', () => {
+    const linhas = [...(estado().conteudo.rodapeLinhasHTML || [])];
+    const i = Number(sel.dataset.rodapeClasse);
+    if (linhas[i] && typeof linhas[i] === 'object') {
+      linhas[i] = { ...linhas[i], classe: sel.value };
+      mudou('conteudo.rodapeLinhasHTML', linhas);
+    }
+  }));
+  corpo.querySelectorAll('[data-campanha-animacao]').forEach(el => el.addEventListener('change', () =>
+    mudou('conteudo.animacaoEntrada', el.checked)));
   // Texto rico (v28): os campos de um segmento escrevem no
   // segmento dele, dentro da lista do caminho-base — uma escrita
   // só por edição, pelo caminho de sempre (mudou → Desfazer +
