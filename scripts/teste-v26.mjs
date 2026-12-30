@@ -83,18 +83,23 @@ console.log('B. Fiação (app.js, index.html, css, sw):');
   ok(app.includes('function abrirFluxos(') && app.includes('function pintarFluxos('), 'a vista de Fluxos existe');
   ok(app.includes("id=\"btn-globais\"") && app.includes('globais-item'), 'Elementos globais é item fixo pintado dentro de Minhas páginas');
   ok(app.includes('function textoIntermediario(') && app.includes("cfg-intermediario"), 'o detalhe do intermediário mora nas Configurações');
-  ok(app.includes('Studio v34'), 'o programa diz a versão corrente');
+  ok(app.includes('Studio v35'), 'o programa diz a versão corrente');
   ok(html.includes('class="barra-painel"') && html.includes('id="ponto-intermediario"'), 'a barra fina com o ponto de estado está no HTML');
   ok(html.includes('id="btn-novo-site"') && html.includes('class="btn-laranja btn-novo-site"'), 'o "+ Novo site" é linha própria de destaque');
   ok(!html.includes('id="btn-globais"') && !html.includes('id="modo-intermediario"') && !html.includes('faixa-texto'), 'saíram do HTML: o botão de globais do cabeçalho, o rodapé técnico e a faixa corrida');
   ok(html.includes('id="precisa-lista"') && html.includes('id="view-fluxos"') && html.includes('id="btn-fluxos"'), 'a lista Precisa de você, a vista de Fluxos e o atalho estão no HTML');
-  ok(html.includes('data-bloco="lixeira"') && html.includes('id="btn-esvaziar-lixeira"') && html.includes('Esvaziar lixeira'), 'a seção Lixeira com o botão de esvaziar está no HTML');
-  ok(html.includes('data-secao-menu="clientes"') && html.includes('data-secao-titulo="modelos"'), 'os menus de seção e os títulos vindos dos dados estão no HTML');
+  // v35: a Lixeira é ABA dentro das pastas (contêineres por
+  // universo, cada um com o seu botão de esvaziar) e o ⋯ da seção
+  // mora no cabeçalho da vista da pasta, recebendo o universo por
+  // data-secao-menu na pintura — os títulos das pastas seguem
+  // vindo dos dados (gruposDoc.secoes).
+  ok(html.includes('id="lista-lixeira-clientes"') && html.includes('id="lista-lixeira-paginas"') && html.includes('id="btn-esvaziar-lixeira"') && html.includes('id="btn-esvaziar-lixeira-paginas"') && html.includes('Esvaziar lixeira'), 'as lixeiras por universo, com os botões de esvaziar, estão no HTML (v35)');
+  ok(html.includes('id="pasta-menu-btn"') && app.includes("setAttribute('data-secao-menu', pastaAbertaPainel)") && app.includes('gruposDoc.secoes.clientes') && app.includes('gruposDoc.secoes.modelos'), 'o menu da seção mora na vista da pasta e os títulos vêm dos dados (v35)');
   ok(css.includes('.painel-grade{') && css.includes('grid-template-areas:"secoes precisa"'), 'a grade de duas colunas do desktop está no CSS');
   ok(css.includes('.faixa-precisa[hidden]{display:none}'), 'a faixa Precisa de você some de verdade quando vazia (o [hidden] vence o display)');
   ok(css.includes('.menu-flutuante{') && css.includes('.btn-icone-acao{') && css.includes('.estado-linha{'), 'menu ⋯, botões de ícone e a linha única de estado estão no CSS');
   ok(css.includes('.barra-painel{') && !css.includes('.topo-painel'), 'a barra fina substituiu o cabeçalho de duas zonas');
-  ok(/editor-sites-v34/.test(sw) && sw.includes("'./js/grupos.js'") && sw.includes("'./js/fluxos.js'"), 'cache do service worker na v31, ainda com os módulos da v26 na casca (pino atualizado na v31)');
+  ok(/editor-sites-v35/.test(sw) && sw.includes("'./js/grupos.js'") && sw.includes("'./js/fluxos.js'"), 'cache do service worker na v31, ainda com os módulos da v26 na casca (pino atualizado na v31)');
 }
 
 // ——— C. Os fluxos ———

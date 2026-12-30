@@ -777,3 +777,65 @@ button.mig-item:hover{background:var(--fundo-2,rgba(127,127,127,.14))}
 .fluxo-copia{border:1px solid var(--linha); border-radius:10px; padding:.75rem .9rem; margin-top:.6rem}
 .fluxo-copia-rotulo{margin:0 0 .3rem; font-weight:700; font-size:.9rem}
 .fluxo-copia-texto{margin:0 0 .6rem; color:var(--suave); font-size:.9rem; line-height:1.6}
+
+/* ————— v35: o Painel em pastas —————
+   A página inicial é uma grade de pastas (mesma métrica da grade
+   de cartões: minmax(300px,1fr), gap 1rem — as barras e os
+   cartões de dentro das pastas acompanham esta grade, sem
+   degrau). Dentro da pasta: volta + título + abas; a faixa
+   "Precisa de você" e os Atalhos moram só na página inicial. */
+/* Criações no cabeçalho: os dois botões dividem a linha no
+   celular; no desktop o primário tem a largura de antes e o
+   "Novo grupo" vai pelo conteúdo — os dois com a mesma altura. */
+.barra-criacao{display:flex; gap:.5rem; margin-top:.75rem}
+.barra-criacao .btn-novo-site{flex:1; margin-top:0; width:auto}
+.barra-criacao .btn-novo-grupo{min-height:52px; padding:.5rem 1.1rem; font-size:1rem; white-space:nowrap}
+@media (min-width:1100px){ .barra-criacao .btn-novo-site{flex:0 1 auto; min-width:320px} }
+.pastas-grade{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:1rem; margin-top:.5rem}
+.pasta-cartao{display:flex; flex-direction:column; gap:.3rem; text-align:left; background:var(--superficie); border:1px solid var(--linha); border-radius:16px; padding:1rem; min-height:104px; color:var(--texto); cursor:pointer}
+.pasta-cartao:hover{border-color:var(--destaque)}
+.pasta-topo-linha{display:flex; align-items:center; justify-content:space-between; gap:.75rem}
+.pasta-nome{font-size:1.05rem; font-weight:700}
+.pasta-seta{color:var(--suave); font-size:1.35rem; flex:none; line-height:1}
+.pasta-conta{color:var(--texto); font-size:.92rem; font-weight:600}
+.pasta-estado{color:var(--suave); font-size:.85rem; line-height:1.45}
+/* Dentro da pasta, a grade é de uma coluna só: some a coluna de
+   atalhos e a faixa de pendências (moram na página inicial). */
+#view-painel[data-vista="pasta"] .painel-grade{grid-template-areas:"secoes"; grid-template-columns:minmax(0,1fr)}
+#view-painel[data-vista="pasta"] .faixa-precisa,
+#view-painel[data-vista="pasta"] .atalhos-painel{display:none}
+.pasta-topo{display:flex; align-items:center; gap:.75rem; margin-top:.5rem}
+.pasta-titulo{flex:1; min-width:0; font-size:1.15rem; margin:0}
+#pasta-menu-btn{flex:none}
+/* Abas da pasta: pílulas de 44px com a contagem; a ativa é a
+   terracota, como os demais controles ativos do programa. */
+.abas-painel{display:flex; gap:.5rem; flex-wrap:wrap; margin:.9rem 0 1rem}
+.aba-painel{display:inline-flex; align-items:center; gap:.45rem; min-height:44px; padding:.5rem .9rem; border-radius:999px; background:var(--superficie2); border:1px solid var(--linha); color:var(--texto); font-size:.95rem; cursor:pointer}
+.aba-painel.ativa{background:var(--destaque-forte); border-color:var(--destaque-forte); color:var(--destaque-texto); font-weight:700}
+.aba-conta{font-size:.8rem; font-weight:700; background:var(--superficie); border:1px solid var(--linha); color:var(--suave); border-radius:999px; padding:.05rem .5rem}
+/* Na aba ativa o selo mantém o chip claro (superfície + texto
+   suave): a versão translúcida sobre a terracota reprovou no
+   contraste do axe na varredura da v35 — chip sólido passa e
+   segue legível sobre a pílula ativa. */
+/* O seletor de destino do "Do zero" usa a mesma grade dos modos. */
+.novo-destino{display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:.75rem}
+.novo-destino[hidden]{display:none}
+@media (max-width:480px){ .novo-destino{grid-template-columns:1fr} }
+/* Varredura de alinhamento (v35, defeitos das 13:09): a primária
+   do cartão ("Abrir no editor") transbordava a pílula — o respiro
+   lateral de 1.25rem do .btn-laranja genérico não cabe na fileira
+   de ações do cartão (primária flexível + dois ícones de 44px).
+   A fileira ganha métrica própria: respiro menor, fonte um degrau
+   abaixo e nowrap — o rótulo cabe inteiro, sem quebrar nem vazar. */
+.acoes-icones .btn-laranja{padding:.5rem .6rem; font-size:.95rem; white-space:nowrap}
+/* E as barras de grupo terminavam ANTES da borda da grade de
+   cartões: o ⋯ do grupo era irmão da barra na mesma linha flex e
+   comia ~52px do fim dela (medido na varredura da v35: a borda
+   direita da barra ficava 52px aquém da borda da grade). Agora o
+   ⋯ flutua sobre a ponta direita da barra — a barra ocupa a
+   largura inteira da seção, alinhada com a grade — e o respiro
+   direito da barra guarda o lugar dele, para o texto da barra
+   (título + contagem) nunca passar por baixo do botão. */
+.grupo-cab-linha{position:relative}
+.grupo-cab-linha .grupo-cab{padding-right:3.4rem}
+.grupo-cab-linha .grupo-menu-btn{position:absolute; right:.3rem; top:50%; transform:translateY(-50%); margin:0}

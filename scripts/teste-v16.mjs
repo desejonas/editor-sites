@@ -30,8 +30,14 @@ ok(app.includes("abrirModal('Histórico do modelo — '"), 'o modal Histórico d
 // (decisão dele de 2026-12-25) — o confirmar nasce desabilitado e
 // acende com a cópia de segurança guardada (ver teste-v21).
 ok(app.includes("id: 'pubjonas-confirmar', desabilitado: true"), 'v21: o confirmar da publicação dele nasce desabilitado e acende com a cópia de segurança');
-for (const acao of ['Confirmar publicação', 'Criar rascunho', 'Excluir deste aparelho', 'Apagar site publicado', 'Usar foto', 'Cancelar'])
+for (const acao of ['Confirmar publicação', 'Excluir deste aparelho', 'Apagar site publicado', 'Usar foto', 'Cancelar'])
   ok(app.includes(`rotulo: '${acao}'`), `ação real preservada nos modais: ${acao}`);
+// v35: o "Criar rascunho" era o primário do modal "Nova página do
+// zero" que morava em Minhas páginas — a criação mudou para o
+// cabeçalho ("+ Novo site"), onde o primário ganha o rótulo por
+// modo na pintura do seletor ('Criar rascunho' no modo Com um
+// modelo). A ação é a mesma; a via é a do cabeçalho.
+ok(app.includes("id: 'novo-criar'") && app.includes(": 'Criar rascunho';"), 'ação real preservada nos modais: Criar rascunho (v35: rótulo do primário do "+ Novo site")');
 // v30: o modal de campos faltantes passou a ser compartilhado com o
 // envio por e-mail — o rótulo do botão primário virou parâmetro de
 // prepararDocumentoCliente, e o fluxo de ver/gerar segue passando

@@ -39,18 +39,26 @@ const estJ = ler('../js/estado-jonas.js');
 const globais = JSON.parse(ler('../estados/jonas/globais.json'));
 const inicio = JSON.parse(ler('../estados/jonas/inicio.json'));
 
-// ——— Bloco 1: Painel em abas que começam fechadas ———
-console.log('Bloco 1 — Painel-acordeão (Frente 1):');
-for (const chave of ['clientes', 'paginas', 'modelos', 'arquivados']) {
-  ok(html.includes(`data-bloco-cab="${chave}"`), `bloco "${chave}" tem cabeçalho de acordeão`);
-  ok(html.includes(`aria-controls="bloco-corpo-${chave}"`), `bloco "${chave}" liga o cabeçalho ao corpo (ARIA)`);
-}
-ok((html.match(/class="bloco-corpo"[^>]*hidden/g) || []).length === 6, 'os seis corpos nascem hidden (tudo fechado; o sexto é a Lixeira da v26)');
-ok(app.includes('let blocoAbertoPainel = null'), 'o estado do acordeão vive numa variável da sessão');
-ok(!app.includes("localStorage.setItem('editor-sites:blocos"), 'o estado do acordeão NÃO persiste entre aberturas');
-ok(app.includes('function pintarBlocosPainel()'), 'a pintura dos blocos é função própria');
-ok(app.includes('contasBlocosPainel'), 'os cabeçalhos mostram a contagem de cada bloco');
-ok(css.includes('.bloco-cab{') && css.includes('min-height:56px'), 'o cabeçalho do bloco tem alvo ≥44px (56px)');
+// ——— Bloco 1: a navegação do Painel ———
+// v35 SUPEROU o desenho deste bloco: o acordeão da v18 (blocos
+// que nascem fechados) virou PASTAS com abas (diretriz dele de
+// 2026-12-30) — o Painel abre na grade de pastas, uma vista por
+// vez, com volta; o estado segue só na memória da sessão, como
+// ele pediu na v17. Os asserts abaixo são os da navegação nova,
+// com o mesmo rigor; a cobertura comportamental mora no
+// cenario-v35 e no teste-v35.
+console.log('Bloco 1 — Painel em pastas (Frente 1; desenho novo na v35):');
+ok(html.includes('id="pastas-grade"') && html.includes('id="painel-casa"'), 'a página inicial do Painel é a grade de pastas');
+ok(html.includes('id="pasta-vista" hidden') && html.includes('id="btn-pasta-voltar"'), 'a vista da pasta nasce escondida e tem volta');
+ok(html.includes('id="pasta-abas"') && html.includes('role="tablist"'), 'dentro da pasta, as divisões são abas');
+for (const id of ['lista-sites', 'lista-pedidos', 'lista-jonas', 'lista-modelos', 'lista-arquivados-clientes', 'lista-lixeira-clientes', 'lista-arquivados-paginas', 'lista-lixeira-paginas'])
+  ok(html.includes(`id="${id}"`), `o contêiner ${id} existe (um por pasta×aba)`);
+ok(app.includes('let pastaAbertaPainel = null'), 'o estado da navegação vive numa variável da sessão');
+ok(!app.includes("localStorage.setItem('editor-sites:pastas"), 'o estado da navegação NÃO persiste entre aberturas');
+ok(app.includes('function pintarNavegacaoPainel('), 'a pintura da navegação é função própria');
+ok(app.includes('function entrarNaPasta(') && app.includes('function voltarDasPastas('), 'entrar e voltar são funções próprias');
+ok(css.includes('.pasta-cartao{') && css.includes('min-height:104px'), 'o cartão da pasta tem alvo generoso (104px)');
+ok(css.includes('.aba-painel{') && css.includes('min-height:44px'), 'as abas têm alvo ≥44px');
 ok(/editor-sites-v\d+/.test(sw), 'cache do service worker versionado');
 ok(/Studio v\d+/.test(app), 'o rodapé do Painel traz a versão do Studio');
 

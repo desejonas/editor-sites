@@ -96,9 +96,9 @@ console.log('\n— C. O CSS da rodada —');
 
 console.log('\n— D. Casca e versão —');
 {
-  ok(/editor-sites-v34/.test(sw), 'cache do service worker na v31 (pino atualizado na v31)');
+  ok(/editor-sites-v35/.test(sw), 'cache do service worker na v31 (pino atualizado na v31)');
   ok(sw.includes("'./js/redefinir.js'"), 'o módulo da redefinição está na casca (offline)');
-  ok(app.includes('Studio v34'), 'o programa diz a versão corrente (Configurações)');
+  ok(app.includes('Studio v35'), 'o programa diz a versão corrente (Configurações)');
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S) na v25.` : '\nSuíte v25 verde.');

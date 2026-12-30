@@ -106,7 +106,7 @@ ok(app.includes('Abrir no navegador'), 'cartões têm "Abrir no navegador"');
 // (v26: a explicação Arquivar × Apagar SAIU do corpo dos cartões
 // por decisão dele — vive nas confirmações e na introdução da
 // seção Arquivados; a exclusão definitiva só existe na Lixeira.)
-ok(html.includes('arquivar não apaga nada'), 'a diferença Arquivar × Excluir está escrita na seção Arquivados');
+ok(app.includes('arquivar não apaga nada'), 'a diferença Arquivar × Excluir está escrita na aba Arquivados (v35: o texto mora na pintura da aba, em app.js)');
 ok(app.includes('function abrirExcluirPermanente(') && app.includes('Excluir permanentemente…'), 'o caminho de excluir de vez parte do cartão da Lixeira');
 
 // Raiza registrada (uso interno do Painel — nunca vitrine)

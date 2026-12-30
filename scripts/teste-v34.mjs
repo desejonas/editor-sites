@@ -80,8 +80,8 @@ console.log('\n— D. A casca: versão e o módulo novo —');
 {
   const app = lerTxt('../js/app.js');
   const sw = lerTxt('../sw.js');
-  ok(app.includes('Studio v34'), 'o programa diz a versão corrente (v34)');
-  ok(/editor-sites-v34/.test(sw) && sw.includes("'./js/geometria.js'"), 'o SW está na v34 com o módulo de geometria na casca');
+  ok(app.includes('Studio v35'), 'o programa diz a versão corrente (v34)');
+  ok(/editor-sites-v35/.test(sw) && sw.includes("'./js/geometria.js'"), 'o SW está na v34 com o módulo de geometria na casca');
 }
 
 console.log(falhas ? `\n✗ teste-v34: ${falhas} falha(s)` : '\n✓ teste-v34 verde');

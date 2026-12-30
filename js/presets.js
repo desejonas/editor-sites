@@ -125,8 +125,42 @@ export function modelosPersonalizados() {
   return MODELOS_PERSONALIZADOS;
 }
 
+// ——— Renomear modelos de fábrica (v35) ———
+// O nome de EXIBIÇÃO de um modelo de fábrica pode ser trocado pelo
+// Jonas (pedido dele): o que muda é um registro de nomes por id,
+// gravado no documento de ajustes de modelos (que já sincroniza
+// entre aparelhos). O preset canônico (MODELOS) NUNCA é tocado —
+// sem registro, modeloPorId/todosOsModelos devolvem o objeto base
+// idêntico. A amarração que importa: o briefing referencia os
+// modelos pelo NÚMERO ("3 — Claro e acolhedor" → idModeloDoFormulario
+// lê o número), e o nome viaja só como texto — renomear a exibição
+// não dessincroniza o configurador nem os sites existentes, que
+// guardam o id numérico. Com registro, o modelo devolvido carrega
+// `nome` = nome novo e `nomeCanonico` = o de fábrica.
+let NOMES_MODELOS = {};
+
+export function registrarNomesModelos(nomes) {
+  NOMES_MODELOS = {};
+  if (nomes && typeof nomes === 'object') {
+    for (const [k, v] of Object.entries(nomes)) {
+      if (typeof v === 'string' && v.trim()) NOMES_MODELOS[k] = v.trim();
+    }
+  }
+}
+
+export function nomesModelosRegistrados() {
+  return { ...NOMES_MODELOS };
+}
+
+function comNomeDeExibicao(base) {
+  if (!base || base.personalizado) return base;
+  const novo = NOMES_MODELOS[String(base.id)];
+  if (!novo || novo === base.nome) return base;
+  return { ...base, nome: novo, nomeCanonico: base.nome };
+}
+
 export function todosOsModelos() {
-  return [...MODELOS, ...MODELOS_PERSONALIZADOS];
+  return [...MODELOS.map(comNomeDeExibicao), ...MODELOS_PERSONALIZADOS];
 }
 
 export function modeloPorId(id) {
@@ -134,9 +168,9 @@ export function modeloPorId(id) {
     const p = MODELOS_PERSONALIZADOS.find(m => String(m.id) === id);
     if (p) return p;
   }
-  return MODELOS.find(m => m.id === Number(id))
+  return comNomeDeExibicao(MODELOS.find(m => m.id === Number(id))
     || MODELOS_PERSONALIZADOS.find(m => String(m.id) === String(id))
-    || MODELOS[0];
+    || MODELOS[0]);
 }
 
 // Formas da foto do hero → border-radius (a forma é do modelo; Seus ajustes pode trocar)

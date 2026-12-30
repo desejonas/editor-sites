@@ -135,8 +135,8 @@ console.log('\n— C. O editor: palco, modos, painel e campos (1, 3, 4, 5) —')
   const camposTitulo = (app.match(/'textarea', \{ curto: true \}/g) || []).length;
   ok(camposTitulo === 17, `peça 5: os 17 campos de título viraram área multilinha compacta (achados: ${camposTitulo})`);
   ok(app.includes("campo('abertura.titulo', 'Título (a promessa)', 'textarea'"), 'peça 5: a frase de abertura segue multilinha (o gerador já honrava o Enter nela)');
-  ok(app.includes('Studio v34'), 'o programa diz a versão corrente (v33)');
-  ok(/editor-sites-v34/.test(sw), 'o SW está na v33');
+  ok(app.includes('Studio v35'), 'o programa diz a versão corrente (v33)');
+  ok(/editor-sites-v35/.test(sw), 'o SW está na v33');
 }
 
 console.log(falhas ? `\n✗ teste-v33: ${falhas} falha(s)` : '\n✓ teste-v33 verde');

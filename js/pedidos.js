@@ -181,6 +181,26 @@ export function idModeloDoFormulario(texto) {
   return Number.isInteger(n) && n >= 1 && n <= 8 ? n : null;
 }
 
+// ——— Mescla do documento de pedidos, com lápides (v35) ———
+// A mescla é por UNIÃO (o local manda nos ids que conhece) — sem
+// lápide, um pedido apagado num aparelho RESSUSCITARIA na próxima
+// sincronização, trazido pela cópia desatualizada de outro. O
+// documento carrega `apagados: [ids]` (a lápide viaja no próprio
+// documento gravado no intermediário): id com lápide não volta de
+// nenhum dos lados, e as lápides dos dois lados se unem. Id de
+// pedido é único (nasce do instante do briefing) e nunca é
+// reusado — a lápide pode viver para sempre, sem custo prático.
+export function mesclarPedidosDoc(local, remoto) {
+  const lapides = new Set([
+    ...((local && local.apagados) || []),
+    ...((remoto && remoto.apagados) || [])
+  ]);
+  const porId = new Map();
+  for (const p of (remoto && remoto.pedidos) || []) if (!lapides.has(p.id)) porId.set(p.id, p);
+  for (const p of (local && local.pedidos) || []) if (!lapides.has(p.id)) porId.set(p.id, p); // o local manda nos ids que conhece
+  return { versao: 1, atualizadoEm: new Date().toISOString(), pedidos: [...porId.values()], apagados: [...lapides] };
+}
+
 export function whatsappDoFormulario(texto, avisos) {
   const digitos = String(texto || '').replace(/\D/g, '');
   if (!digitos) { avisos.push('WhatsApp vazio no briefing — a ficha nasce sem ele.'); return ''; }

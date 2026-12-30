@@ -67,6 +67,11 @@ async function post(tipo, corpo) {
 // + a marca de que o arquivo existe localmente).
 export function estadoParaPublicar(estado) {
   const copia = JSON.parse(JSON.stringify(estado));
+  // Rótulo do Studio (v35): o nome de exibição que o Jonas troca
+  // no Painel é metadado DESTE programa — não é conteúdo do site
+  // e não vai ao repositório. (A data de criação original, ao
+  // contrário, é fato da página e viaja com o estado.)
+  delete copia.rotuloStudio;
   if (copia.documentos) {
     for (const doc of Object.values(copia.documentos)) {
       if (doc && doc.arquivo) {

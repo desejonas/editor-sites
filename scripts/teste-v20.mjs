@@ -37,14 +37,15 @@ const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if 
 const ler = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 const app = ler('../js/app.js');
+const lerPedidosJs = ler('../js/pedidos.js');
 const inter = ler('../js/intermediario.js');
 const gs = ler('../intermediario/apps-script-editor.gs');
 const html = ler('../index.html');
 const sw = ler('../sw.js');
 
 console.log('— Versão —');
-ok(/editor-sites-v34/.test(sw), 'cache do service worker na v31 (pino atualizado na v31)');
-ok(app.includes('Studio v34'), 'o programa diz a versão corrente (Configurações)');
+ok(/editor-sites-v35/.test(sw), 'cache do service worker na v31 (pino atualizado na v31)');
+ok(app.includes('Studio v35'), 'o programa diz a versão corrente (Configurações)');
 ok(sw.includes("'./js/pedidos.js'"), 'a casca do SW inclui o módulo de pedidos');
 
 console.log('— Peça 3a: o intermediário v6 (fonte) —');
@@ -83,10 +84,12 @@ ok(app.includes('gravarOpcoesCliente(opcoesCliente)'), 'o cardápio sincroniza p
 ok(app.includes('opcoesCliente.modelos[base.id] = card'), 'gravar o cardápio não toca nos ajustes do modelo (documentos separados)');
 
 console.log('— Peça 3b: Pedidos no Painel (fonte) —');
-ok(html.includes('data-bloco="pedidos"') && html.includes('id="lista-pedidos"'), 'o bloco Pedidos existe no Painel');
-ok((html.match(/class="bloco-corpo"[^>]*hidden/g) || []).length === 6, 'os seis corpos dos blocos nascem fechados (padrão v18; o sexto é a Lixeira da v26)');
+// v35: Pedidos é uma PASTA (a lista mora na vista da pasta, com
+// as abas Ativos · Arquivados · Lixeira) — o bloco-acordeão da
+// v18/v20 foi aposentado pela diretriz das pastas.
+ok(html.includes('id="lista-pedidos"') && app.includes("'pedidos', titulo: gruposDoc.secoes.pedidos"), 'a pasta Pedidos existe no Painel (v35)');
 ok(app.includes('function pintarPedidos()') && app.includes('function abrirPedido('), 'a lista e o detalhe do pedido existem');
-ok(app.includes('function mesclarPedidos(') && app.includes('o local manda nos ids que conhece'), 'a gravação de pedidos é por releitura + mescla (pedido novo nunca se perde)');
+ok(app.includes('function mesclarPedidos(') && app.includes('mesclarPedidosDoc') && lerPedidosJs.includes('o local manda nos ids que conhece'), 'a gravação de pedidos é por releitura + mescla (pedido novo nunca se perde; a mescla pura mora em pedidos.js)');
 ok(app.includes('Criar o site deste pedido'), 'a aprovação existe e é um gesto explícito do Jonas');
 ok(app.includes('A conversão NUNCA publica'), 'a regra "a conversão nunca publica" está escrita no código');
 ok(app.includes('pedidosNovos()') && app.includes('novo pedido pelo briefing'), 'pedido novo entra na faixa "Precisa de você"');
