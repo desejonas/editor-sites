@@ -15,6 +15,7 @@ import { htmlDe, textoRicoHTML } from './texto-rico.js';
 import { estudioHTMLDe, cabecalhoIndiceHTMLDe, citacaoContatoHTMLDe, scriptConfigCampo } from './secoes-inicio.js';
 import { linhaRodapeHTML } from './rodape-campanha.js';
 import { cssFormasCampanha } from './forma-campanha.js';
+import { PROPORCAO_SLOT_ABERTURA, COLUNAS_HERO, BARRA_WA_FONTE, BARRA_WA_LINHA, respiroBarraWA } from './geometria.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -732,11 +733,15 @@ ${c.headExtraHTML || ''}
 <link rel="shortcut icon" sizes="32x32" href="./favicon-wix-32.jpg" type="image/jpeg">
 <link rel="apple-touch-icon" sizes="180x180" href="./favicon-wix-180.jpg" type="image/jpeg">
 <style>${e.conteudo.cssInline || ''}</style>
-<style>/* Diretrizes do Jonas (v33), por cima da folha da página: o eyebrow fica sempre à esquerda, sem espalhar as palavras (a regra mobile da folha usava space-between); o slot da foto de abertura assume no mobile a largura do slot dos modelos (a página deles tem 1,25rem de respiro de cada lado), com a proporção 4/4 que os dois já compartilham; e a barra de WhatsApp ganha respiro simétrico — a distância de cima igual à de baixo, com a área segura do aparelho contada dos dois lados. */
+<style>/* Diretrizes do Jonas (v34), por cima da folha da página: a geometria que esta página compartilha com as páginas de modelo vem dos tokens de js/geometria.js. As colunas da grade de abertura são as dos modelos — com minmax(0, …), para o conteúdo que não quebra não roubar largura da coluna da foto — e a foto ocupa a coluna inteira, sem o teto de 350/367px que a folha cravou: o slot mede o mesmo que o dos modelos em qualquer largura. O eyebrow é LINHA ÚNICA sempre: à esquerda, sem espalhar as palavras (a regra mobile da folha usava space-between), com tamanho e espaçamento ajustados por faixa para a linha caber inteira sem imprensar — a 768px, .78rem/.14em mede 383px na coluna de 390px; a 390px, 3.05vw mede ~334px nos 350px da página. E a barra de WhatsApp usa o respiro e as métricas dos tokens: a distância de cima igual à de baixo, com a área segura do aparelho contada dos dois lados. */
+.hero-grade{grid-template-columns:${COLUNAS_HERO}}
+.hero-grade>img{width:100%;max-width:none;aspect-ratio:${PROPORCAO_SLOT_ABERTURA}}
+@media (max-width:1024px){
+.rotulo{font-size:.78rem;letter-spacing:.14em}
+}
 @media (max-width:760px){
-.rotulo{justify-content:flex-start;gap:.55em;text-align:left}
-.hero-grade>img{width:calc(100vw - 2.5rem);margin-left:auto;margin-right:auto}
-.fixo{padding:max(1rem, env(safe-area-inset-bottom)) 1rem}
+.rotulo{justify-content:flex-start;gap:.5em;text-align:left;font-size:3.05vw;letter-spacing:.06em}
+.fixo{padding:${respiroBarraWA()} 1rem;font-size:${BARRA_WA_FONTE};line-height:${BARRA_WA_LINHA}}
 }</style>${formas ? `
 <style>/* Forma das fotos escolhida no Studio (v32): sobrepõe o raio cravado na folha da página. Sem escolha, este bloco não é emitido e a página sai byte a byte como sempre saiu. */
 ${formas}</style>` : ''}${e.conteudo.animacaoEntrada === false ? `

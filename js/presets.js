@@ -3,6 +3,7 @@
 // Cada modelo é um preset de 7 parâmetros sobre a mesma espinha:
 // papel, tinta, suave, linha, destaque (+ cartão), par tipográfico, forma.
 // Mudar estrutura NÃO é parâmetro de modelo (ver Inventário §2 e §5).
+import { PROPORCAO_SLOT_ABERTURA } from './geometria.js';
 
 export const MODELOS = [
   {
@@ -155,7 +156,11 @@ export const CLIMAS = {
   amplo:      { respiros: 3, escalaFonte: 2 },
   sereno:     { respiros: 2, escalaFonte: 1 }
 };
-export const ALTURAS_FOTO = { baixa: '4/4.6', padrao: '4/4', alta: '4/3.4' };
+// O degrau "padrao" é o token compartilhado com a campanha
+// (js/geometria.js, v34): a proporção do slot de abertura é uma
+// só nas duas páginas — os degraus baixa/alta seguem opções
+// deste gerador.
+export const ALTURAS_FOTO = { baixa: '4/4.6', padrao: PROPORCAO_SLOT_ABERTURA, alta: '4/3.4' };
 export const PUBLICOS = ['crianças', 'adolescentes', 'jovens', 'adultos', 'casais', 'público LGBT'];
 
 // Paradas nomeadas do tamanho do botão (fator sobre o padding e a fonte

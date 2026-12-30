@@ -171,11 +171,13 @@ console.log('E. Prova byte a byte — as 17 páginas contra o "antes" do sync 35
       depois = depois.replace(/\n  <script>window\.__campoConfig = [^\n]*<\/script>/, '');
     }
     if (e.pagina.caminho === 'psicoterapia.html') {
-      // v33 (mudança intencional registrada): a campanha ganhou o
-      // bloco de diretrizes do Jonas no <head> (eyebrow à esquerda,
-      // slot da foto, respiro do WhatsApp). Fora o bloco, a página
-      // segue byte a byte a de antes — é o que se compara aqui.
-      depois = depois.replace(/\n<style>\/\* Diretrizes do Jonas \(v33\)[^<]*<\/style>/, '');
+      // v33/v34 (mudança intencional registrada): a campanha ganhou
+      // o bloco de diretrizes do Jonas no <head> (eyebrow de linha
+      // única, geometria compartilhada do slot da foto e da barra
+      // de WhatsApp, dos tokens de js/geometria.js). Fora o bloco,
+      // a página segue byte a byte a de antes — é o que se
+      // compara aqui.
+      depois = depois.replace(/\n<style>\/\* Diretrizes do Jonas \(v34\)[^<]*<\/style>/, '');
     }
     ok(depois === renderAntes(e.pagina.caminho), `${e.pagina.caminho}: byte-idêntica à de antes`);
     const previa = gerarPaginaJonasHTML(e, globais, { editor: true, rotulosPrevia: {} });
@@ -243,8 +245,8 @@ console.log('H. Cores da campanha — variáveis do :root como dados:');
 // ——— I. Fiação ———
 console.log('I. Fiação no app e no service worker:');
 {
-  ok(app.includes('Studio v33'), 'o programa diz v31');
-  ok(/editor-sites-v33/.test(sw) && ["'./js/texto-rico.js'", "'./js/secoes-inicio.js'", "'./js/conversao-v28.js'", "'./js/cores-campanha.js'", "'./js/sementes-v28.js'"].every(m => sw.includes(m)), 'o SW está na v31 com os cinco módulos da v28 na casca');
+  ok(app.includes('Studio v34'), 'o programa diz v31');
+  ok(/editor-sites-v34/.test(sw) && ["'./js/texto-rico.js'", "'./js/secoes-inicio.js'", "'./js/conversao-v28.js'", "'./js/cores-campanha.js'", "'./js/sementes-v28.js'"].every(m => sw.includes(m)), 'o SW está na v31 com os cinco módulos da v28 na casca');
   ok(app.includes('function editorTextoRico') && app.includes('data-rico-op') && app.includes('data-rico-add'), 'o editor de texto rico está no painel, com operações e acréscimos');
   ok(app.includes('function selecaoItemJonas') && app.includes('function specItemJonas') && app.includes('function selecaoSecaoJonas'), 'a seleção com gestos das páginas dele existe');
   ok(app.includes('tratarCliqueItemJonas') && app.includes('selecaoDaPreviaJonas(d.campo, d.migalhas)'), 'o clique da prévia navega ao item e a ed-selecao usa a seleção rica');

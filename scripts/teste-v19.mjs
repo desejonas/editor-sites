@@ -51,8 +51,8 @@ const html = ler('../index.html');
 const sw = ler('../sw.js');
 
 console.log('— Versão e cabeçalho —');
-ok(/editor-sites-v32/.test(sw), 'cache do service worker na v31 (pino atualizado na v31)');
-ok(app.includes('Studio v32'), 'o programa diz a versão corrente (Configurações)');
+ok(/editor-sites-v34/.test(sw), 'cache do service worker na v31 (pino atualizado na v31)');
+ok(app.includes('Studio v34'), 'o programa diz a versão corrente (Configurações)');
 ok(!html.includes('Seus sites de cliente, num programa só'), 'a tagline saiu do index.html (nem em comentário)');
 ok(!html.includes('Editor — Sites para Psicólogos'), 'a linha "Editor — Sites…" saiu do index.html');
 ok(html.includes('id="migalhas"'), 'o index.html tem a faixa de migalhas');

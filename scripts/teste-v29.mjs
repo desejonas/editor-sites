@@ -212,7 +212,7 @@ ok(app.includes('Transformar em modelo…') && app.includes('Desvincular do mode
 ok(index.includes('id="btn-natureza"'), 'o botão da natureza mora na faixa do editor');
 ok(app.includes('htmlCongelado') && app.includes('temHtmlCongelado'), 'o congelado é tratado no publicar, na visualização e nos painéis');
 ok(app.includes('registrarModelosPersonalizados') && app.includes('todosOsModelos()'), 'a biblioteca viva (fábrica + personalizados) alimenta as escolhas');
-ok(app.includes('Studio v32') && /editor-sites-v32/.test(sw), 'versão v31 no rodapé e no cache (pino atualizado na v31)');
+ok(app.includes('Studio v34') && /editor-sites-v34/.test(sw), 'versão v31 no rodapé e no cache (pino atualizado na v31)');
 
 console.log(falhas ? `\n✗ ${falhas} falha(s)` : '\n✓ teste-v29 verde');
 process.exit(falhas ? 1 : 0);

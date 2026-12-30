@@ -96,8 +96,8 @@ console.log('\n— C. Fiação do painel e da casca —');
   ok(app.includes("seletorFormaFotoCampanha('conteudo.hero.foto', 'Foto da abertura')") && app.includes("seletorFormaFotoCampanha('conteudo.sobre.foto', 'Foto da seção Sobre')"), 'os Seus ajustes trazem os seletores da abertura e do Sobre');
   ok(app.includes('[data-forma-foto]') && app.includes("sel.dataset.formaFoto + '.forma'"), 'o handler escreve foto.forma pelo caminho da foto (vazio = null)');
   ok(!app.includes('o equivalente é o CSS do próprio site — fora do alcance desta fase. Nada aqui muda a página aberta.</p>`);\n}\n// Seus ajustes da campanha') || app.includes("if (estado().pagina.formato === 'campanha') return htmlAjustesCampanha();"), 'o beco sem saída ficou para trás da campanha (os outros formatos mantêm o texto)');
-  ok(app.includes('Studio v32'), 'o programa diz a versão corrente (v32)');
-  ok(/editor-sites-v32/.test(sw) && sw.includes("'./js/forma-campanha.js'"), 'o SW está na v32 com o módulo novo na casca');
+  ok(app.includes('Studio v34'), 'o programa diz a versão corrente (v33)');
+  ok(/editor-sites-v34/.test(sw) && sw.includes("'./js/forma-campanha.js'"), 'o SW está na v32 com o módulo novo na casca');
 }
 
 console.log(falhas ? `\n✗ teste-v32: ${falhas} falha(s)` : '\n✓ teste-v32 verde');

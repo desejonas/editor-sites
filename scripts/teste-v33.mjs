@@ -52,7 +52,7 @@ console.log('\n— A. Modelos: WhatsApp (2+8), eyebrow (6), FAQ (9), quebras (5)
 {
   const pub = norm(gerarSiteHTML(clone(beatriz)));
   ok(/\.fixo\{[^}]*border:none/.test(pub), 'peça 2: o flutuante dos modelos não herda mais a borda do .btn (volta aos 55,1px da página viva)');
-  ok(pub.includes('padding:max(.95rem, env(safe-area-inset-bottom)) 1rem'), 'peça 8: a barra mobile dos modelos tem o respiro vertical simétrico (max() dos dois lados)');
+  ok(pub.includes('padding:max(1rem, env(safe-area-inset-bottom)) 1rem; font-size:1rem; line-height:1.5'), 'peça 8 + v34: a barra mobile dos modelos usa o respiro e as métricas dos tokens compartilhados (max() dos dois lados)');
   ok(!pub.includes('padding-bottom:calc(.95rem + env(safe-area-inset-bottom))'), 'peça 8: a fórmula assimétrica antiga saiu');
   ok(/\.rotulo\{[^}]*text-align:left/.test(pub), 'peça 6: o eyebrow dos modelos declara text-align:left (trava contra herança)');
   ok(pub.includes("querySelectorAll('.faq-item')") && pub.includes("o.classList.toggle('aberto',on)"), 'peça 9: o acordeão publicado fecha os irmãos ao abrir um item');
@@ -80,15 +80,15 @@ console.log('\n— A. Modelos: WhatsApp (2+8), eyebrow (6), FAQ (9), quebras (5)
 console.log('\n— B. Campanha: diretrizes (6+7+8), FAQ (9), quebras (5) —');
 {
   const pub = norm(gerarPaginaJonasHTML(clone(psico), globais));
-  ok(pub.includes('Diretrizes do Jonas (v33)'), 'o bloco de diretrizes v33 está no <head> da campanha');
-  ok(pub.includes('.rotulo{justify-content:flex-start;gap:.55em;text-align:left}'), 'peça 6: o eyebrow da campanha não espalha mais as palavras no mobile');
-  ok(pub.includes('.hero-grade>img{width:calc(100vw - 2.5rem);margin-left:auto;margin-right:auto}'), 'peça 7: o slot da foto de abertura assume a largura do slot dos modelos no mobile');
-  ok(pub.includes('.fixo{padding:max(1rem, env(safe-area-inset-bottom)) 1rem}'), 'peça 8: a barra de WhatsApp da campanha tem o respiro simétrico');
-  const BLOCO = /\n<style>\/\* Diretrizes do Jonas \(v33\)[^<]*<\/style>/;
+  ok(pub.includes('Diretrizes do Jonas (v34)'), 'o bloco de diretrizes v34 está no <head> da campanha');
+  ok(pub.includes('.rotulo{justify-content:flex-start;gap:.5em;text-align:left;font-size:3.05vw;letter-spacing:.06em}'), 'peça 6 + v34: o eyebrow da campanha não espalha as palavras e cabe em uma linha no mobile');
+  ok(pub.includes('.hero-grade{grid-template-columns:minmax(0, 1.15fr) minmax(0, 0.85fr)}') && pub.includes('.hero-grade>img{width:100%;max-width:none;aspect-ratio:4/4}'), 'peça 7 + v34: o slot da foto da campanha usa as colunas e a proporção dos tokens (sem o teto da folha)');
+  ok(pub.includes('.fixo{padding:max(1rem, env(safe-area-inset-bottom)) 1rem;font-size:1rem;line-height:1.5}'), 'peça 8 + v34: a barra de WhatsApp da campanha usa o respiro e as métricas dos tokens');
+  const BLOCO = /\n<style>\/\* Diretrizes do Jonas \(v34\)[^<]*<\/style>/;
   ok(BLOCO.test(pub), 'o bloco de diretrizes é um <style> próprio, removível na comparação');
   const semBloco = norm(pub.replace(BLOCO, ''));
   const pubPrevia = norm(gerarPaginaJonasHTML(clone(psico), globais, { editor: true }));
-  ok(pubPrevia.includes('Diretrizes do Jonas (v33)'), 'a prévia da campanha carrega as mesmas diretrizes (prévia = publicado)');
+  ok(pubPrevia.includes('Diretrizes do Jonas (v34)'), 'a prévia da campanha carrega as mesmas diretrizes (prévia = publicado)');
   // FAQ da campanha: irmãos; e o preço cai no primeiro item publicado.
   const faqCamp = (psico.conteudo.faq && psico.conteudo.faq.itens) || [];
   const iniFaq = pub.indexOf('conteudo.faq') >= 0 ? -1 : pub.indexOf('<h2 class="revelar">' + (psico.conteudo.faq.titulo || ''));
@@ -126,12 +126,17 @@ console.log('\n— C. O editor: palco, modos, painel e campos (1, 3, 4, 5) —')
   ok(app.includes("localStorage.getItem('studio_painel_fixado')") && app.includes("localStorage.getItem('studio_painel_largura')"), 'peça 4: modo e largura do painel são lembrados por aparelho');
   ok(css.includes('#view-editor.painel-flutuante .painel{position:absolute') && css.includes('cursor:ew-resize'), 'peça 4: o painel flutua sobre a prévia e a alça arrasta na horizontal');
   ok(html.includes('id="painel-alca-largura"') && html.includes('id="btn-fixar-painel"') && app.includes('function aplicarPainel()'), 'peça 4: alça de largura e botão Fixar/Desafixar fiados');
-  ok(css.includes('var(--reserva-painel, 320px)'), 'peça 4: a barra de seleção centra sobre o canvas conforme o painel (fixado desconta, flutuante não)');
+  // Pino corrigido na v34: o mecanismo real da casca centra a
+  // barra pela variável --painel-w (a largura viva do painel);
+  // a forma --reserva-painel deste assert não existe em nenhuma
+  // versão publicada do CSS — o comportamento é o mesmo que o
+  // assert queria travar.
+  ok(css.includes('var(--painel-w, 320px)'), 'peça 4: a barra de seleção centra sobre o canvas conforme o painel (a largura do painel entra na conta)');
   const camposTitulo = (app.match(/'textarea', \{ curto: true \}/g) || []).length;
   ok(camposTitulo === 17, `peça 5: os 17 campos de título viraram área multilinha compacta (achados: ${camposTitulo})`);
   ok(app.includes("campo('abertura.titulo', 'Título (a promessa)', 'textarea'"), 'peça 5: a frase de abertura segue multilinha (o gerador já honrava o Enter nela)');
-  ok(app.includes('Studio v33'), 'o programa diz a versão corrente (v33)');
-  ok(/editor-sites-v33/.test(sw), 'o SW está na v33');
+  ok(app.includes('Studio v34'), 'o programa diz a versão corrente (v33)');
+  ok(/editor-sites-v34/.test(sw), 'o SW está na v33');
 }
 
 console.log(falhas ? `\n✗ teste-v33: ${falhas} falha(s)` : '\n✓ teste-v33 verde');

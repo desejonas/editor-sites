@@ -6,6 +6,7 @@
 // Abertura → seções na ordem do estado → Convite final → Rodapé + WhatsApp fixo.
 
 import { modeloPorId, FORMAS_FOTO, ESCALA_FONTE, RESPIROS, ALTURAS_FOTO, PARADAS_BOTAO } from './presets.js';
+import { COLUNAS_HERO, BARRA_WA_FONTE, BARRA_WA_LINHA, respiroBarraWA } from './geometria.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -277,7 +278,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
   h1,h2,h3{font-family:${par.fonteTitulo}; line-height:1.1}
   .wrap{max-width:1320px; margin:0 auto; padding:0 2rem}
   .hero{padding:calc(3.6rem * var(--resp)) 0 calc(3rem * var(--resp))}
-  .hero-grade{display:grid; grid-template-columns:1.15fr .85fr; column-gap:2.2rem; align-items:start}
+  .hero-grade{display:grid; grid-template-columns:${COLUNAS_HERO}; column-gap:2.2rem; align-items:start}
   .hero-grade>.foto-hero{grid-column:2; grid-row:1 / span 7}
   .rotulo{font-size:.8rem; letter-spacing:.18em; text-transform:uppercase; color:var(--destaque); font-weight:700; margin-bottom:.9rem; text-align:left}
   .hero h1{font-size:calc(clamp(2.2rem,5.4vw,3.6rem) * var(--fonte)); font-weight:800}
@@ -344,7 +345,16 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
   /* Alvo do link do crédito (v27): padding vertical com margem negativa de compensação — área de toque maior sem mover o desenho. */
   .credito a{color:inherit; text-underline-offset:3px; display:inline-block; line-height:1.6; padding:.5rem .15rem; margin:-.5rem -.15rem}
   img{-webkit-user-drag:none; -webkit-touch-callout:none; user-select:none}
-  @media (max-width:1024px){ .hero-grade{column-gap:1.6rem} .colunas{gap:1.6rem} }
+  /* Eyebrow de linha única (v34): a linha sobre o título NUNCA quebra.
+     No desktop ela cabe na métrica cheia (.8rem/.18em); onde a coluna
+     aperta — o tablet (a coluna do texto tem ~390px) e o mobile
+     (~350px) — tamanho e espaçamento descem o bastante para a linha
+     padrão caber inteira sem imprensar: a 390px de coluna, .76rem/.15em
+     mede 379px; no mobile, .72rem/.12em mede 344px nos 350px — e o
+     clamp em vw continua encolhendo a fonte nas telas mais estreitas
+     (360/375px), para a linha seguir única onde a coluna é menor
+     (DM Sans 700, o texto real da página de referência). */
+  @media (max-width:1024px){ .hero-grade{column-gap:1.6rem} .colunas{gap:1.6rem} .rotulo{font-size:.76rem; letter-spacing:.15em} }
   @media (max-width:760px){
     .wrap{padding:0 1.25rem}
     .hero{padding:2.2rem 0}
@@ -355,7 +365,8 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
     .colunas .foto-lado{aspect-ratio:4/3.4}
     .espaco-fotos{grid-template-columns:1fr}
     section{padding:calc(2.6rem * var(--resp)) 0}
-    .fixo{left:0; right:0; bottom:0; border-radius:18px 18px 0 0; display:flex; align-items:center; justify-content:center; padding:max(.95rem, env(safe-area-inset-bottom)) 1rem}
+    .rotulo{font-size:clamp(.62rem, 2.95vw, .72rem); letter-spacing:.12em}
+    .fixo{left:0; right:0; bottom:0; border-radius:18px 18px 0 0; display:flex; align-items:center; justify-content:center; padding:${respiroBarraWA()} 1rem; font-size:${BARRA_WA_FONTE}; line-height:${BARRA_WA_LINHA}}
     footer{padding-bottom:5.6rem}
   }
   ${cssMobileAparelho}

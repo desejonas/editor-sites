@@ -200,10 +200,10 @@ console.log('\n— G. Intermediário v7 —');
 console.log('\n— H. Fiação —');
 {
   const sw = ler('../sw.js');
-  ok(sw.includes("editor-sites-v32"), 'o cache do service worker é o da v31 (pino atualizado na v31)');
+  ok(sw.includes("editor-sites-v34"), 'o cache do service worker é o da v31 (pino atualizado na v31)');
   ok(sw.includes("'./js/gestao.js'"), 'o módulo de gestão está na casca');
   const app = ler('../js/app.js');
-  ok(app.includes('Studio v32'), 'o rodapé diz Studio v32 (pino atualizado na v31)');
+  ok(app.includes('Studio v34'), 'o rodapé diz Studio v32 (pino atualizado na v31)');
   ok(app.includes('data-doc-enviar'), 'o botão de enviar está nos cartões de documento');
   ok(app.includes('Andamento do trabalho') && app.includes('E-mails enviados'), 'os grupos de andamento e de histórico existem na seção de documentos');
   ok(app.includes('manterAberto: true') && app.includes('envio-erro'), 'o modal de envio fica aberto na falha e mostra o erro dentro dele');
