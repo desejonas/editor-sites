@@ -354,9 +354,23 @@ function lvMoverReordenar(e){
   g.fantasma.style.top = (e.clientY - g.dy) + 'px';
   var outros = g.pares.filter(function(el){ return el !== g.fonte; });
   var p = outros.length;
+  // Em grade (itens lado a lado), a varredura por Y erra: itens
+  // da mesma linha têm o mesmo meio. Se o ponteiro está SOBRE um
+  // item, a posição é a dele (metade de cima: antes; de baixo:
+  // depois) — é onde a mão está apontando.
+  var sob = -1;
   for (var i = 0; i < outros.length; i++) {
-    var r = outros[i].getBoundingClientRect();
-    if (e.clientY < r.top + r.height / 2) { p = i; break; }
+    var rs = outros[i].getBoundingClientRect();
+    if (e.clientX >= rs.left && e.clientX <= rs.right && e.clientY >= rs.top && e.clientY <= rs.bottom) { sob = i; break; }
+  }
+  if (sob >= 0) {
+    var rsob = outros[sob].getBoundingClientRect();
+    p = e.clientY < rsob.top + rsob.height / 2 ? sob : sob + 1;
+  } else {
+    for (var i = 0; i < outros.length; i++) {
+      var r = outros[i].getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) { p = i; break; }
+    }
   }
   g.para = p;
   var yL, xL, wL;

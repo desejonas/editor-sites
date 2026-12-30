@@ -115,7 +115,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   const secoes = {
     'para-quem': () => `
   <section id="para-quem"${edOrdem('para-quem')}>
-    <h2 class="revelar"${ed('paraQuem.tituloSecao')}>${esc(estado.paraQuem.tituloSecao || 'Para quem é')}</h2>
+    <h2 class="revelar"${ed('paraQuem.tituloSecao')}>${nl2br(estado.paraQuem.tituloSecao || 'Para quem é')}</h2>
     ${estado.paraQuem.intro ? `<p class="intro revelar a1"${ed('paraQuem.intro')}>${nl2br(estado.paraQuem.intro)}</p>` : ''}
     <div class="grade ${estado.paraQuem.disposicao === 'lista' ? 'grade-lista' : ''}">
       ${estado.paraQuem.cartoes.map((c, i) => `
@@ -152,7 +152,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
         : (estado.sobre.mostrarFoto ? '' : fotoHTML('sobre', estado.fotos.sobre, 'foto-lado', ed('foto:sobre')));
       return `
   <section id="como-funciona"${edOrdem('como-funciona')}>
-    <h2 class="revelar"${ed('comoFunciona.tituloSecao')}>${esc(estado.comoFunciona.tituloSecao || 'Como funciona')}</h2>
+    <h2 class="revelar"${ed('comoFunciona.tituloSecao')}>${nl2br(estado.comoFunciona.tituloSecao || 'Como funciona')}</h2>
     <div class="${fotoLado ? 'colunas quadro' : 'quadro'}">
       ${fotoLado}
       <div class="miolo grade grade-1">
@@ -178,7 +178,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
       if (!editor && !temConteudo) return '';
       return `
   <section id="espaco"${edOrdem('espaco')}>
-    <h2 class="revelar"${ed('espaco.titulo')}>${esc(estado.espaco.titulo)}</h2>
+    <h2 class="revelar"${ed('espaco.titulo')}>${nl2br(estado.espaco.titulo)}</h2>
     <p class="revelar a1"${ed('espaco.texto')}>${nl2br(estado.espaco.texto)}</p>
     <div class="espaco-fotos">
       ${fotoHTML('espaco1', estado.fotos.espaco1, '', ed('foto:espaco1'))}
@@ -195,7 +195,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
       const mioloSobre = paras(estado.sobre.texto).map(p => `<p${ed('sobre.texto')}>${nl2br(p)}</p>`).join('') + (botaoSobre ? '\n      ' + botaoSobre : '');
       if (estado.sobre.mostrarFoto) return `
   <section id="sobre"${edOrdem('sobre')}>
-    <h2 class="revelar"${ed('sobre.titulo')}>${esc(estado.sobre.titulo)}</h2>
+    <h2 class="revelar"${ed('sobre.titulo')}>${nl2br(estado.sobre.titulo)}</h2>
     <div class="colunas">
       ${fotoHTML('sobre', estado.fotos.sobre, 'foto-lado', ed('foto:sobre'))}
       <div class="miolo texto revelar a1">
@@ -205,7 +205,7 @@ export function gerarSiteHTML(estado, opcoes = {}) {
   </section>`;
       return `
   <section id="sobre"${edOrdem('sobre')}>
-    <h2 class="revelar"${ed('sobre.titulo')}>${esc(estado.sobre.titulo)}</h2>
+    <h2 class="revelar"${ed('sobre.titulo')}>${nl2br(estado.sobre.titulo)}</h2>
     <div class="texto revelar a1">
       ${mioloSobre}
     </div>
@@ -217,11 +217,18 @@ export function gerarSiteHTML(estado, opcoes = {}) {
       // Só na publicação; na prévia do editor ela continua editável.
       const temPergunta = (estado.faq || []).some(it => String((it && it.p) || '').trim() || String((it && it.r) || '').trim());
       if (!editor && !temPergunta) return '';
+      // Publicação (v33): item totalmente vazio (sem pergunta nem
+      // resposta) não publica — era o "item vazio" no fim do FAQ.
+      // Na prévia do editor todos aparecem, editáveis. Os itens saem
+      // sempre IRMÃOS (um .faq-item por pergunta, nunca aninhados):
+      // o acordeão de um-aberto-por-vez depende dessa estrutura.
+      const itensFaq = (estado.faq || []).map((item, i) => ({ item, i }))
+        .filter(({ item }) => editor || String((item && item.p) || '').trim() || String((item && item.r) || '').trim());
       return `
   <section id="faq"${edOrdem('faq')}>
-    <h2 class="revelar"${ed('faqTitulo')}>${esc(estado.faqTitulo || 'Perguntas frequentes')}</h2>
-    ${estado.faq.map((item, i) => `
-    <div class="faq-item revelar ${i % 3 === 1 ? 'a1' : i % 3 === 2 ? 'a2' : ''}"${edItem('faq', i)}>
+    <h2 class="revelar"${ed('faqTitulo')}>${nl2br(estado.faqTitulo || 'Perguntas frequentes')}</h2>
+    ${itensFaq.map(({ item, i }, j) => `
+    <div class="faq-item revelar ${j % 3 === 1 ? 'a1' : j % 3 === 2 ? 'a2' : ''}"${edItem('faq', i)}>
       <button class="faq-q" aria-expanded="false"><span${ed('faq.' + i + '.p')}>${esc(item.p)}</span><span class="faq-icone" aria-hidden="true">+</span></button>
       <div class="faq-a"><div class="faq-a-in"><p><span class="f-maior"${ed('faq.' + i + '.r')}>${esc(item.r)}</span>${item.r2 ? `<span class="f-menor"${ed('faq.' + i + '.r2')}>${esc(item.r2)}</span>` : ''}</p></div></div>
     </div>`).join('')}
@@ -272,7 +279,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
   .hero{padding:calc(3.6rem * var(--resp)) 0 calc(3rem * var(--resp))}
   .hero-grade{display:grid; grid-template-columns:1.15fr .85fr; column-gap:2.2rem; align-items:start}
   .hero-grade>.foto-hero{grid-column:2; grid-row:1 / span 7}
-  .rotulo{font-size:.8rem; letter-spacing:.18em; text-transform:uppercase; color:var(--destaque); font-weight:700; margin-bottom:.9rem}
+  .rotulo{font-size:.8rem; letter-spacing:.18em; text-transform:uppercase; color:var(--destaque); font-weight:700; margin-bottom:.9rem; text-align:left}
   .hero h1{font-size:calc(clamp(2.2rem,5.4vw,3.6rem) * var(--fonte)); font-weight:800}
   .quem{margin-top:1.1rem; font-size:1.05rem; color:var(--suave)}
   .quem strong{color:var(--tinta)}
@@ -291,7 +298,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
   .hero-acao{margin-top:1.1rem}
   .btn{display:inline-block; padding:calc(.9rem * ${botaoFator}) calc(1.55rem * ${botaoFator}); font-size:calc(1em * ${botaoFator}); border-radius:999px; text-decoration:none; font-weight:700; background:var(--destaque); color:var(--papel); border:1.5px solid var(--destaque); cursor:pointer}
   .btn:hover{background:var(--tinta); border-color:var(--tinta)}
-  .fixo{position:fixed; right:max(2rem, calc((100vw - 1320px)/2 + 2rem)); bottom:1rem; background:var(--tinta); color:var(--papel); z-index:20; box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .fixo{position:fixed; right:max(2rem, calc((100vw - 1320px)/2 + 2rem)); bottom:1rem; background:var(--tinta); color:var(--papel); z-index:20; box-shadow:0 8px 24px rgba(0,0,0,.25); border:none}
   section{padding:calc(3.6rem * var(--resp)) 0; border-top:1px solid var(--linha)}
   section h2{font-size:calc(clamp(1.6rem,3.4vw,2.3rem) * var(--fonte)); font-weight:800; margin-bottom:1.5rem; position:relative; padding-bottom:.6rem}
   section h2::after{content:""; position:absolute; left:0; bottom:0; width:52px; height:3px; border-radius:2px; background:var(--destaque)}
@@ -348,7 +355,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
     .colunas .foto-lado{aspect-ratio:4/3.4}
     .espaco-fotos{grid-template-columns:1fr}
     section{padding:calc(2.6rem * var(--resp)) 0}
-    .fixo{left:0; right:0; bottom:0; border-radius:18px 18px 0 0; display:flex; align-items:center; justify-content:center; padding:.95rem 1rem; padding-bottom:calc(.95rem + env(safe-area-inset-bottom))}
+    .fixo{left:0; right:0; bottom:0; border-radius:18px 18px 0 0; display:flex; align-items:center; justify-content:center; padding:max(.95rem, env(safe-area-inset-bottom)) 1rem}
     footer{padding-bottom:5.6rem}
   }
   ${cssMobileAparelho}
@@ -383,7 +390,7 @@ ${estado.fotos.og.src ? `<meta property="og:image" content="${esc(estado.fotos.o
 ${meio}
   <section id="agendar"${edSecao('convite')}>
     <div class="final revelar">
-      <h2 class="revelar"${ed('convite.titulo')}>${esc(estado.convite.titulo)}</h2>
+      <h2 class="revelar"${ed('convite.titulo')}>${nl2br(estado.convite.titulo)}</h2>
       <p class="intro" style="margin-left:auto;margin-right:auto"${ed('convite.texto')}>${nl2br(estado.convite.texto)}</p>
       ${estado.convite.mostrarPreco !== false ? `<p class="preco-final">${precoLinha}</p>` : ''}
       <a class="btn" href="${linkWhats(estado)}" target="_blank" rel="noopener"${ed('convite.botaoFinal')}>${esc(estado.convite.botaoFinal)}</a>
@@ -605,9 +612,23 @@ function edMoverReordenar(e){
   g.fantasma.style.top = (e.clientY - g.dy) + 'px';
   var outros = g.pares.filter(function(el){ return el !== g.fonte; });
   var p = outros.length;
+  // Em grade (itens lado a lado), a varredura por Y erra: itens
+  // da mesma linha têm o mesmo meio. Se o ponteiro está SOBRE um
+  // item, a posição é a dele (metade de cima: antes; de baixo:
+  // depois) — é onde a mão está apontando.
+  var sob = -1;
   for (var i = 0; i < outros.length; i++) {
-    var r = outros[i].getBoundingClientRect();
-    if (e.clientY < r.top + r.height / 2) { p = i; break; }
+    var rs = outros[i].getBoundingClientRect();
+    if (e.clientX >= rs.left && e.clientX <= rs.right && e.clientY >= rs.top && e.clientY <= rs.bottom) { sob = i; break; }
+  }
+  if (sob >= 0) {
+    var rsob = outros[sob].getBoundingClientRect();
+    p = e.clientY < rsob.top + rsob.height / 2 ? sob : sob + 1;
+  } else {
+    for (var i = 0; i < outros.length; i++) {
+      var r = outros[i].getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) { p = i; break; }
+    }
   }
   g.para = p;
   var yLinha, xLinha = 8, wLinha = window.innerWidth - 16;

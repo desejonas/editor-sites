@@ -1953,7 +1953,7 @@ function renderPainel() {
 let infoIntermediario = null;   // null = ainda não verificado
 let pingEmAndamento = false;
 function textoIntermediario() {
-  let texto = 'Studio v32 · ' + (lerSessao()
+  let texto = 'Studio v33 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1972,7 +1972,7 @@ function pintarRodapePainel() {
       : infoIntermediario.estado === 'atualizado' ? 'atualizado'
       : infoIntermediario.estado === 'desatualizado' ? 'desatualizado' : 'não confirmado';
     ponto.className = 'ponto-intermediario ' + (estado === 'atualizado' ? 'ok' : estado === 'desatualizado' ? 'alerta' : 'neutro');
-    ponto.title = 'Studio v32 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
+    ponto.title = 'Studio v33 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
     ponto.setAttribute('aria-label', 'Estado do intermediário: ' + estado);
   }
   const cfg = document.getElementById('cfg-intermediario');
@@ -2439,12 +2439,153 @@ function renderPreview(imediato) {
       iframe.addEventListener('load', aoCarregar);
     }
     iframe.srcdoc = html;
-    const moldura = $('#canvas-moldura');
-    const larguras = { desktop: '100%', tablet: '768px', mobile: '390px' };
-    moldura.style.width = larguras[aparelho];
-    $('#zoom-rotulo').textContent = aparelho === 'desktop' ? '100%' : aparelho === 'tablet' ? '768 px' : '390 px';
+    ajustarPalcoPrevia();
   };
   if (imediato) montar(); else timerPreview = setTimeout(montar, 250);
+}
+
+// ————————————————— Espaço de trabalho (v33) —————————————————
+// Peça 1 — PRÉVIA FIEL. A medição da rodada (prévia × página
+// avulsa publicada, mesmo estado) achou a infidelidade: no
+// desktop, a moldura tinha a largura que SOBRAVA no canvas
+// (868px numa janela de 1440; 708px numa de 1280 — abaixo do
+// breakpoint de 760px das páginas, a prévia "desktop" renderizava
+// o regime mobile dos sites). Tablet (768) e mobile (390) já
+// batiam. Agora cada breakpoint tem a sua largura de LAYOUT fixa
+// — 1440 é o centro do platô medido (1280–1600 produzem o mesmo
+// layout nas páginas) — e o encaixe no canvas é só escala visual
+// (transform): o documento embutido nunca sabe que foi escalado,
+// então quebras, proporções e respiros são os do publicado em
+// qualquer zoom. O zoom é honesto: "Encaixar" mostra a escala
+// efetiva no rótulo; "100%" é o tamanho real, com rolagem.
+const LARGURA_LAYOUT_PREVIA = { desktop: 1440, tablet: 768, mobile: 390 };
+let zoomPrevia = 'encaixar';
+function ajustarPalcoPrevia() {
+  const wrap = $('#canvas-wrap'), palco = $('#canvas-palco'), moldura = $('#canvas-moldura');
+  if (!wrap || !palco || !moldura || !atual) return;
+  if (wrap.clientWidth < 60 || wrap.clientHeight < 60) return; // vista/canvas ocultos
+  const estilo = getComputedStyle(wrap);
+  const dispW = Math.max(200, wrap.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight));
+  const dispH = Math.max(200, wrap.clientHeight - parseFloat(estilo.paddingTop) - parseFloat(estilo.paddingBottom));
+  const layoutW = LARGURA_LAYOUT_PREVIA[aparelho] || 1440;
+  const s = zoomPrevia === 'real' ? 1 : Math.min(1, dispW / layoutW);
+  const layoutH = Math.max(320, Math.ceil(dispH / s));
+  moldura.style.width = layoutW + 'px';
+  moldura.style.height = layoutH + 'px';
+  moldura.style.transform = s !== 1 ? `scale(${s})` : '';
+  palco.style.width = Math.round(layoutW * s) + 'px';
+  palco.style.height = Math.round(layoutH * s) + 'px';
+  const rotulo = $('#zoom-rotulo');
+  if (rotulo) rotulo.textContent = layoutW + ' px · ' + Math.round(s * 100) + '%';
+}
+
+// Peça 4 — PAINEL FLUTUANTE E REDIMENSIONÁVEL. Padrão: flutuando
+// sobre a prévia (o layout dela não se move); "Fixar" encaixa ao
+// lado, como era até a v32. Largura e modo lembrados por aparelho.
+let painelFixado = false, painelLargura = 320;
+try {
+  painelFixado = localStorage.getItem('studio_painel_fixado') === '1';
+  const wSalva = parseInt(localStorage.getItem('studio_painel_largura'), 10);
+  if (wSalva >= 280 && wSalva <= 620) painelLargura = wSalva;
+} catch (e) { /* sem armazenamento: valem os padrões */ }
+function aplicarPainel() {
+  const view = $('#view-editor'); if (!view) return;
+  view.style.setProperty('--painel-w', painelLargura + 'px');
+  view.classList.toggle('painel-flutuante', !painelFixado);
+  view.classList.toggle('painel-fixado', painelFixado);
+  const btn = $('#btn-fixar-painel');
+  if (btn) {
+    btn.textContent = painelFixado ? 'Desafixar' : 'Fixar';
+    btn.title = painelFixado
+      ? 'Desafixar: o painel volta a flutuar sobre a prévia'
+      : 'Fixar o painel ao lado da prévia (a prévia encolhe)';
+  }
+  ajustarPalcoPrevia();
+}
+
+// Peça 3 — DOIS MODOS. Seções de GESTÃO (Ficha, Documentos,
+// Publicação; nas páginas dele, Página e Campos protegidos; nas
+// livres, a Página) abrem SEM a prévia, na largura inteira de
+// trabalho. As visuais abrem a prévia. O nome do site mora na
+// barra superior, sempre visível; a volta é o botão da faixa.
+const SECOES_GESTAO_CLIENTE = ['ficha', 'documentos', 'publicacao'];
+function secaoEhGestao() {
+  if (!atual) return false;
+  const e = estado();
+  if (ehLivre(e)) return secaoAtual === 'livre-pagina';
+  if (ehJonas(e)) return secaoAtual === 'pagina' || secaoAtual === 'protegido';
+  return SECOES_GESTAO_CLIENTE.includes(secaoAtual);
+}
+function primeiraSecaoVisual() {
+  const e = estado();
+  if (ehLivre(e)) return 'livre:0';
+  if (ehJonas(e)) {
+    const ids = secoesDaPagina(e).map(s => s.id).filter(id => id !== 'pagina' && id !== 'protegido');
+    return ids[0] || 'pagina';
+  }
+  return 'abertura';
+}
+function aplicarModoEditor() {
+  const view = $('#view-editor'); if (!view) return;
+  const gestao = secaoEhGestao();
+  view.classList.toggle('modo-gestao', gestao);
+  const barra = $('#gestao-barra');
+  if (barra) barra.hidden = !gestao;
+  if (gestao) {
+    const titulo = $('#gestao-titulo');
+    if (titulo) titulo.textContent = nomeSecaoExibicao(secaoAtual);
+  }
+  ajustarPalcoPrevia();
+}
+
+// Fiação do espaço de trabalho (elementos fixos do index.html).
+document.querySelectorAll('#seg-zoom button').forEach(b => b.addEventListener('click', () => {
+  zoomPrevia = b.dataset.zoom;
+  document.querySelectorAll('#seg-zoom button').forEach(x => x.classList.toggle('ativo', x === b));
+  ajustarPalcoPrevia();
+}));
+if (window.ResizeObserver) {
+  const wrapObs = $('#canvas-wrap');
+  if (wrapObs) new ResizeObserver(() => ajustarPalcoPrevia()).observe(wrapObs);
+}
+{
+  const btnFixar = $('#btn-fixar-painel');
+  if (btnFixar) btnFixar.addEventListener('click', () => {
+    painelFixado = !painelFixado;
+    try { localStorage.setItem('studio_painel_fixado', painelFixado ? '1' : '0'); } catch (e) {}
+    aplicarPainel();
+  });
+  const btnVoltar = $('#btn-voltar-pagina');
+  if (btnVoltar) btnVoltar.addEventListener('click', () => {
+    secaoAtual = primeiraSecaoVisual(); abaAtual = 'conteudo';
+    document.querySelectorAll('.painel-abas button').forEach(x => x.classList.toggle('ativo', x.dataset.aba === 'conteudo'));
+    renderTrilho(); renderPainelLateral();
+  });
+  const alca = $('#painel-alca-largura');
+  if (alca) alca.addEventListener('pointerdown', ev => {
+    if (window.innerWidth <= 900) return;
+    ev.preventDefault();
+    // Captura do ponteiro na alça: arrastar para a esquerda cruza
+    // a prévia (um iframe — eventos de ponteiro dentro dele não
+    // sobem para esta janela); com a captura, o gesto inteiro
+    // continua chegando à alça até o pointerup.
+    try { alca.setPointerCapture(ev.pointerId); } catch (e) { /* navegadores sem captura: o arrasto vale na área do painel */ }
+    const x0 = ev.clientX, w0 = painelLargura;
+    const mover = e2 => {
+      painelLargura = Math.min(620, Math.max(280, w0 + (x0 - e2.clientX)));
+      const view = $('#view-editor');
+      if (view) view.style.setProperty('--painel-w', painelLargura + 'px');
+      ajustarPalcoPrevia();
+    };
+    const fim = () => {
+      alca.removeEventListener('pointermove', mover);
+      alca.removeEventListener('pointerup', fim);
+      try { localStorage.setItem('studio_painel_largura', String(painelLargura)); } catch (e) {}
+    };
+    alca.addEventListener('pointermove', mover);
+    alca.addEventListener('pointerup', fim);
+  });
+  aplicarPainel();
 }
 
 // ——— Histórico (desfazer/refazer) + salvamento automático ———
@@ -2548,7 +2689,7 @@ function campo(caminho, rotulo, tipo = 'text', opcoes = {}) {
   const v = lerCaminho(estado(), caminho);
   const id = 'f-' + caminho.replace(/\./g, '-');
   const alerta = opcoes.dicaAlerta ? `<small class="dica alerta">${opcoes.dicaAlerta}</small>` : '';
-  if (tipo === 'textarea') return `<label class="campo"><span>${rotulo}</span><textarea data-campo="${caminho}" id="${id}">${v ?? ''}</textarea>${contadorHTML(caminho, v)}${alerta}${opcoes.dica ? `<small class="dica">${opcoes.dica}</small>` : ''}</label>`;
+  if (tipo === 'textarea') return `<label class="campo"><span>${rotulo}</span><textarea data-campo="${caminho}" id="${id}"${opcoes.curto ? ' class="curto" rows="2"' : ''}>${v ?? ''}</textarea>${contadorHTML(caminho, v)}${alerta}${opcoes.dica ? `<small class="dica">${opcoes.dica}</small>` : ''}</label>`;
   if (tipo === 'select') return `<label class="campo"><span>${rotulo}</span><select data-campo="${caminho}" id="${id}">${opcoes.valores.map(([val, rot]) => `<option value="${val}" ${String(v) === String(val) ? 'selected' : ''}>${rot}</option>`).join('')}</select></label>`;
   if (tipo === 'numero') return `<label class="campo"><span>${rotulo}</span><input type="number" data-campo="${caminho}" id="${id}" value="${v ?? ''}"></label>`;
   return `<label class="campo"><span>${rotulo}</span><input type="text" data-campo="${caminho}" id="${id}" value="${String(v ?? '').replace(/"/g, '&quot;')}">${contadorHTML(caminho, v)}${alerta}${opcoes.dica ? `<small class="dica">${opcoes.dica}</small>` : ''}</label>`;
@@ -2828,6 +2969,7 @@ function ligarEventosLivre() {
 }
 
 function renderPainelLateral() {
+  aplicarModoEditor();
   const corpo = $('#painel-corpo');
   document.querySelectorAll('.painel-abas button').forEach(x => x.setAttribute('aria-selected', x.dataset.aba === abaAtual ? 'true' : 'false'));
   const trilhoNomes = { conteudo: 'Conteúdo', design: 'Design', ajustes: 'Seus ajustes' };
@@ -3447,7 +3589,7 @@ function htmlConteudo() {
       campo('abertura.botaoHero', 'Texto do botão de WhatsApp') +
       fotoCampo('hero', 'Foto principal'));
     case 'para-quem': return grupo(e.paraQuem.tituloSecao || 'Para quem é',
-      campo('paraQuem.tituloSecao', 'Título da seção') +
+      campo('paraQuem.tituloSecao', 'Título da seção', 'textarea', { curto: true }) +
       campo('paraQuem.intro', 'Texto de introdução', 'textarea') +
       e.paraQuem.cartoes.map((c, i) => `<div class="faq-item-ed" data-item-painel="paraQuem.cartoes:${i}"><div class="topo"><strong>Cartão ${i + 1}</strong><span><button class="btn-neutro mini" data-listaop="paraQuem.cartoes" data-op="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-listaop="paraQuem.cartoes" data-op="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-listaop="paraQuem.cartoes" data-op="remover" data-i="${i}">Remover</button></span></div>${campo(`paraQuem.cartoes.${i}.frase`, 'Frase de abertura')}${campo(`paraQuem.cartoes.${i}.titulo`, 'Título')}${campo(`paraQuem.cartoes.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
       `<button class="btn-neutro" data-listaop="paraQuem.cartoes" data-op="adicionar" data-novo='{"frase":"","titulo":"","texto":""}'>+ Adicionar cartão</button>` +
@@ -3456,28 +3598,28 @@ function htmlConteudo() {
       campo('citacao.frase', 'Frase', 'textarea') + campo('citacao.autoria', 'Autoria') +
       `<label class="campo"><span>Tamanho da citação</span><input type="range" min="0.8" max="1.3" step="0.05" data-campo="design.citacaoTamanho" value="${e.design.citacaoTamanho || 1}"></label>`);
     case 'como-funciona': return grupo(e.comoFunciona.tituloSecao || 'Como funciona',
-      campo('comoFunciona.tituloSecao', 'Título da seção') +
+      campo('comoFunciona.tituloSecao', 'Título da seção', 'textarea', { curto: true }) +
       e.comoFunciona.passos.map((p, i) => `<div class="faq-item-ed" data-item-painel="comoFunciona.passos:${i}"><div class="topo"><strong>Passo ${i + 1}</strong><span><button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-listaop="comoFunciona.passos" data-op="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-listaop="comoFunciona.passos" data-op="remover" data-i="${i}">Remover</button></span></div>${campo(`comoFunciona.passos.${i}.titulo`, 'Título')}${campo(`comoFunciona.passos.${i}.texto`, 'Texto', 'textarea')}</div>`).join('') +
       `<button class="btn-neutro" data-listaop="comoFunciona.passos" data-op="adicionar" data-novo='{"titulo":"","texto":""}'>+ Adicionar passo</button>` +
       campo('comoFunciona.botaoMeio', 'Texto do botão intermediário') +
       fotoCampanhaHTML('comoFunciona.foto', 'Foto própria da seção (opcional)') +
       `<small class="dica">Com foto própria, ela aparece ao lado dos passos. Sem foto própria, aparece a foto do Sobre — a menos que o Sobre mostre a foto nele.</small>`);
     case 'espaco': return grupo(e.espaco.titulo || 'O espaço',
-      campo('espaco.titulo', 'Título da seção') + campo('espaco.texto', 'Texto', 'textarea') +
+      campo('espaco.titulo', 'Título da seção', 'textarea', { curto: true }) + campo('espaco.texto', 'Texto', 'textarea') +
       fotoCampo('espaco1', 'Foto 1 do consultório') + fotoCampo('espaco2', 'Foto 2 do consultório') +
       campo('espaco.enderecoLinha', 'Linha do endereço'));
     case 'sobre': return grupo(e.sobre.titulo || 'Sobre',
-      campo('sobre.titulo', 'Título da seção') + campo('sobre.texto', 'Texto sobre a profissional', 'textarea') +
+      campo('sobre.titulo', 'Título da seção', 'textarea', { curto: true }) + campo('sobre.texto', 'Texto sobre a profissional', 'textarea') +
       `<label class="campo"><span>Onde a foto aparece</span><select data-campo="sobre.mostrarFoto"><option value="false" ${!e.sobre.mostrarFoto ? 'selected' : ''}>No Como funciona (padrão)</option><option value="true" ${e.sobre.mostrarFoto ? 'selected' : ''}>No Sobre, ao lado do texto</option></select></label>` +
       fotoCampo('sobre', e.sobre.mostrarFoto ? 'Foto da seção (aparece no Sobre)' : 'Foto da seção (aparece no Como funciona)') +
       campo('sobre.botao', 'Texto do botão no fim do Sobre (vazio = sem botão)'));
     case 'faq': return grupo(e.faqTitulo || 'Perguntas frequentes',
-      campo('faqTitulo', 'Título da seção') +
+      campo('faqTitulo', 'Título da seção', 'textarea', { curto: true }) +
       e.faq.map((item, i) => `<div class="faq-item-ed" data-item-painel="faq:${i}"><div class="topo"><strong>Pergunta ${i + 1}</strong><span><button class="btn-neutro mini" data-faq="subir" data-i="${i}">↑</button> <button class="btn-neutro mini" data-faq="descer" data-i="${i}">↓</button> <button class="btn-neutro mini perigo" data-faq="remover" data-i="${i}">Remover</button></span></div>${campo(`faq.${i}.p`, 'Pergunta')}${campo(`faq.${i}.r`, 'Resposta (linha maior)')}${campo(`faq.${i}.r2`, 'Complemento (linha menor)')}</div>`).join('') +
       `<button class="btn-neutro" data-faq="adicionar">+ Adicionar pergunta</button>
        <small class="dica">Acordeão fixo do sistema: um aberto por vez, hover no desktop e toque no mobile.</small>`);
     case 'convite': return grupo('Convite final e rodapé',
-      campo('convite.titulo', 'Título da seção') + campo('convite.texto', 'Texto do convite', 'textarea') +
+      campo('convite.titulo', 'Título da seção', 'textarea', { curto: true }) + campo('convite.texto', 'Texto do convite', 'textarea') +
       campo('convite.botaoFinal', 'Texto do botão final') +
       `<label class="campo"><span>Preço no convite final</span><select data-campo="convite.mostrarPreco"><option value="true" ${e.convite.mostrarPreco !== false ? 'selected' : ''}>Ligado</option><option value="false" ${e.convite.mostrarPreco === false ? 'selected' : ''}>Desligado</option></select></label>` +
       `<label class="campo"><span>Crédito do rodapé</span><select data-campo="publicacao.credito"><option value="true" ${e.publicacao.credito ? 'selected' : ''}>Ligado</option><option value="false" ${!e.publicacao.credito ? 'selected' : ''}>Desligado (a pedido da cliente)</option></select></label>` +
@@ -5800,7 +5942,7 @@ function htmlConteudoJonas() {
       return grupo('Abertura da campanha',
         `<div class="prot-box">Página de campanha: o WhatsApp, o valor do FAQ e a tag do Ads moram na seção <strong>Campos protegidos</strong> — confira lá antes de qualquer mudança.</div>` +
         `<label class="campo"><span>Rótulo (as palavras do topo, separadas por espaço)</span><input type="text" data-palavras="conteudo.hero.rotuloPalavras" value="${escHTML((h.rotuloPalavras || []).join(' '))}"></label>` +
-        campo('conteudo.hero.titulo', 'Título') +
+        campo('conteudo.hero.titulo', 'Título', 'textarea', { curto: true }) +
         campo('conteudo.hero.nome', 'Nome (linha “quem”)') +
         campo('conteudo.hero.profissaoCrp', 'Profissão e CRP (linha “quem”)') +
         campo('conteudo.hero.linhaAbordagem', 'Linha da abordagem (texto corrido)') +
@@ -5824,7 +5966,7 @@ function htmlConteudoJonas() {
     case 'faq':
       return grupo('Perguntas frequentes',
         posicaoCampanhaHTML('faq') +
-        campo('conteudo.faq.titulo', 'Título da seção') +
+        campo('conteudo.faq.titulo', 'Título da seção', 'textarea', { curto: true }) +
         `<small class="dica" style="display:block;margin-bottom:.5rem">A resposta da pergunta 1 (o valor) vem dos Campos protegidos e não se edita aqui — é de propósito.</small>` +
         editorLista('conteudo.faq.itens', c.faq.itens, (it, i, cam) =>
           campo(`${cam}.p`, 'Pergunta') + (i === 0
@@ -5835,7 +5977,7 @@ function htmlConteudoJonas() {
       return grupo('Pacotes e valor',
         posicaoCampanhaHTML('valor') +
         campo('conteudo.valor.nota', 'Nota acima do título (linha pequena)') +
-        campo('conteudo.valor.titulo', 'Título da seção') +
+        campo('conteudo.valor.titulo', 'Título da seção', 'textarea', { curto: true }) +
         campo('conteudo.valor.numero', 'Número em destaque (o valor “solto”)') +
         campo('conteudo.valor.intro', 'Texto de introdução', 'textarea') +
         editorLista('conteudo.valor.pacotes', c.valor.pacotes, (p, i, cam) =>
@@ -5850,7 +5992,7 @@ function htmlConteudoJonas() {
     case 'paraQuem':
       return grupo('Para quem é',
         posicaoCampanhaHTML('paraQuem') +
-        campo('conteudo.paraQuem.titulo', 'Título da seção') + campo('conteudo.paraQuem.intro', 'Introdução', 'textarea') +
+        campo('conteudo.paraQuem.titulo', 'Título da seção', 'textarea', { curto: true }) + campo('conteudo.paraQuem.intro', 'Introdução', 'textarea') +
         editorLista('conteudo.paraQuem.cartoes', c.paraQuem.cartoes, (it, i, cam) =>
           campo(`${cam}.frase`, 'Frase de abertura') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
           { fabrica: 'cartao', ancora: 'camp-paraQuem', rotulo: (it, i) => 'Cartão ' + (i + 1) }) +
@@ -5866,25 +6008,25 @@ function htmlConteudoJonas() {
     case 'comoFunciona':
       return grupo('Como funciona',
         posicaoCampanhaHTML('comoFunciona') +
-        campo('conteudo.comoFunciona.titulo', 'Título da seção') +
+        campo('conteudo.comoFunciona.titulo', 'Título da seção', 'textarea', { curto: true }) +
         editorLista('conteudo.comoFunciona.passos', c.comoFunciona.passos, (p, i, cam) =>
           campo(`${cam}.num`, 'Número') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
           { fabrica: 'passo', ancora: 'camp-comoFunciona', rotulo: (p, i) => 'Passo ' + (i + 1) }));
     case 'psicanalise':
       return grupo('Psicanálise',
         posicaoCampanhaHTML('psicanalise') +
-        campo('conteudo.psicanalise.titulo', 'Título da seção') + campo('conteudo.psicanalise.texto', 'Texto', 'textarea'));
+        campo('conteudo.psicanalise.titulo', 'Título da seção', 'textarea', { curto: true }) + campo('conteudo.psicanalise.texto', 'Texto', 'textarea'));
     case 'pilares':
       return grupo('Pilares',
         posicaoCampanhaHTML('pilares') +
-        campo('conteudo.pilares.titulo', 'Título da seção') +
+        campo('conteudo.pilares.titulo', 'Título da seção', 'textarea', { curto: true }) +
         editorLista('conteudo.pilares.itens', c.pilares.itens, (it, i, cam) =>
           campo(`${cam}.num`, 'Numeral') + campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
           { fabrica: 'pilar', ancora: 'camp-pilares', rotulo: (it, i) => 'Pilar ' + (i + 1) }));
     case 'espaco':
       return grupo('O espaço',
         posicaoCampanhaHTML('espaco') +
-        campo('conteudo.espaco.titulo', 'Título da seção') + campo('conteudo.espaco.texto', 'Texto', 'textarea') +
+        campo('conteudo.espaco.titulo', 'Título da seção', 'textarea', { curto: true }) + campo('conteudo.espaco.texto', 'Texto', 'textarea') +
         `<p style="margin:.75rem 0 .25rem"><strong>Fotos do espaço</strong> — subir/descer muda a ordem na página; Trocar, Banco e Enquadrar valem por foto.</p>` +
         editorLista('conteudo.espaco.fotos', c.espaco.fotos, (f, i, cam) =>
           `<div data-foto-campanha-row="${cam}"><div class="foto-campo">
@@ -5902,7 +6044,7 @@ function htmlConteudoJonas() {
     case 'sobre':
       return grupo('Sobre',
         posicaoCampanhaHTML('sobre') +
-        campo('conteudo.sobre.titulo', 'Título da seção') +
+        campo('conteudo.sobre.titulo', 'Título da seção', 'textarea', { curto: true }) +
         editorLista('conteudo.sobre.paragrafos', c.sobre.paragrafos, (p, i, cam) =>
           campo(cam, 'Parágrafo ' + (i + 1), 'textarea'),
           { fabrica: 'paragrafo', ancora: 'camp-sobre', rotulo: (p, i) => 'Parágrafo ' + (i + 1) }) +
@@ -5911,13 +6053,13 @@ function htmlConteudoJonas() {
     case 'ajuda':
       return grupo('Ajuda',
         posicaoCampanhaHTML('ajuda') +
-        campo('conteudo.ajuda.titulo', 'Título da seção') +
+        campo('conteudo.ajuda.titulo', 'Título da seção', 'textarea', { curto: true }) +
         editorLista('conteudo.ajuda.cartoes', c.ajuda.cartoes, (it, i, cam) =>
           campo(`${cam}.titulo`, 'Título') + campo(`${cam}.texto`, 'Texto', 'textarea'),
           { fabrica: 'cartao-simples', ancora: 'camp-ajuda', rotulo: (it, i) => 'Cartão ' + (i + 1) }));
     case 'convite':
       return grupo('Convite e rodapé próprio',
-          campo('conteudo.convite.titulo', 'Título do convite') +
+          campo('conteudo.convite.titulo', 'Título do convite', 'textarea', { curto: true }) +
           campo('conteudo.convite.botao', 'Texto do botão do convite') +
           `<span style="display:block;font-size:.8rem;color:var(--suave);margin:.5rem 0 .35rem">Rodapé da campanha (esta página tem rodapé próprio, não usa o global). Desde a v31, cada linha é editada por trechos — texto, negrito, link e quebra — com o estilo da linha no seletor do cartão; a linha que o Studio não decompõe segue em HTML, como era.</span>` +
           editorLista('conteudo.rodapeLinhasHTML', c.rodapeLinhasHTML, (l, i, cam) =>

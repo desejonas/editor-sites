@@ -63,6 +63,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="
 input[type="color"]{padding:.25rem; height:2.5rem}
 input[type="checkbox"]{width:auto}
 textarea{min-height:5.2rem; resize:vertical; line-height:1.5}
+.campo textarea.curto{min-height:2.7rem}
 label.campo{display:block; margin-bottom:1rem}
 label.campo>span{display:block; font-size:.8rem; color:var(--suave); margin-bottom:.25rem}
 small.dica{display:block; color:var(--suave); font-size:.78rem; margin-top:.25rem; line-height:1.45}
@@ -163,14 +164,61 @@ p,small.dica,.meta,.gate-texto,.rodape-painel,.faixa-precisa span,.modal-corpo p
 .trilho button.ativo{background:var(--superficie2); box-shadow:inset 2px 0 0 var(--destaque)}
 .trilho .olho{margin-left:auto; opacity:.6; font-size:.85rem}
 .canvas-wrap{flex:1; overflow:auto; background:#0c0c0e; display:flex; align-items:flex-start; justify-content:center; padding:1.25rem}
-.canvas-moldura{background:#fff; box-shadow:0 10px 40px rgba(0,0,0,.5); transition:width .25s; width:100%; height:100%}
+/* Prévia fiel (v33): o palco é a caixa VISUAL (o tamanho já
+   escalado); a moldura dentro dele tem a largura de LAYOUT do
+   breakpoint (1440/768/390, posta pelo app.js) e o encaixe no
+   canvas é só transform: scale — o layout da página embutida
+   nunca sabe que foi escalada, então as quebras são as do
+   publicado em qualquer zoom. */
+.canvas-palco{flex:none; margin-left:auto; margin-right:auto; position:relative}
+.canvas-moldura{background:#fff; box-shadow:0 10px 40px rgba(0,0,0,.5); transform-origin:top left}
 .canvas-moldura iframe{width:100%; height:100%; border:0; display:block}
-.painel{width:320px; flex:none; background:var(--superficie); border-left:1px solid var(--linha); display:flex; flex-direction:column; min-height:0}
+.painel{width:var(--painel-w, 320px); flex:none; background:var(--superficie); border-left:1px solid var(--linha); display:flex; flex-direction:column; min-height:0; position:relative}
 .painel-abas{display:flex; border-bottom:1px solid var(--linha)}
 .painel-abas button{flex:1; padding:.75rem .25rem; font-size:.88rem; color:var(--suave); border-bottom:2px solid transparent; min-height:48px}
 .painel-abas button.ativo{color:var(--texto); border-bottom-color:var(--destaque)}
 .painel-trilha{padding:.5rem 1rem; font-size:.8rem; color:var(--suave); border-bottom:1px solid var(--linha); min-height:2rem}
 .painel-corpo{overflow-y:auto; padding:1rem 1rem 2rem}
+/* ——— Espaço de trabalho (v33): painel flutuante e modo gestão ———
+   --painel-w mora no #view-editor: é a largura do painel
+   (lembrada por aparelho, arrastada pela alça). A barra de
+   seleção desconta essa largura SEMPRE (fixado ou flutuante):
+   ela não pode escorregar para baixo do painel. */
+#view-editor{--painel-w:320px}
+.editor-corpo{position:relative}
+.gestao-barra{display:none; align-items:center; gap:.75rem; padding:.55rem 1rem; border-bottom:1px solid var(--linha)}
+#view-editor.modo-gestao .barra-selecao, #view-editor.modo-gestao .migalhas{display:none}
+.gestao-titulo{font-size:.88rem; color:var(--suave)}
+.painel-alca-largura{display:none}
+.painel-abas button.painel-fixar-btn{flex:0 0 auto; font-size:.8rem; padding:.75rem .6rem}
+@media (min-width:901px){
+  /* Flutuante: a folha passa POR CIMA da prévia — o canvas ocupa
+     a largura inteira e o layout da página não se move. */
+  #view-editor.painel-flutuante .painel{position:absolute; top:0; right:0; bottom:0; z-index:40; box-shadow:-18px 0 44px rgba(0,0,0,.38)}
+  /* Flutuando, o painel cobre a faixa direita do canvas: o
+     palco se centra na zona DESCOBERTA (o respiro da direita
+     cresce da largura do painel), senão os elementos da prévia
+     sob o painel ficam inalcançáveis ao clique. O layout
+     interno da prévia não muda — só a posição do palco. */
+  #view-editor.painel-flutuante .canvas-wrap{padding-right:calc(var(--painel-w) + 20px)}
+  .painel-alca-largura{display:block; position:absolute; left:-6px; top:0; bottom:0; width:12px; cursor:ew-resize; touch-action:none; z-index:6}
+  /* Gestão (Ficha, Documentos, Publicação e os equivalentes das
+     páginas dele): sem prévia — o painel vira a tela de trabalho,
+     com a leitura contida em 880px e as abas fora do caminho. */
+  #view-editor.modo-gestao .canvas-wrap{display:none}
+  #view-editor.modo-gestao .painel{position:relative; width:auto; flex:1; box-shadow:none; z-index:auto}
+  #view-editor.modo-gestao .painel-abas{display:none}
+  #view-editor.modo-gestao .gestao-barra{display:flex}
+  #view-editor.modo-gestao .painel-alca-largura{display:none}
+  #view-editor.modo-gestao .painel-corpo, #view-editor.modo-gestao .painel-trilha{width:100%; max-width:880px; margin-left:auto; margin-right:auto}
+}
+@media (max-width:900px){
+  /* No celular a folha inferior continua; na gestão, ela ocupa a
+     tela inteira (é a área de trabalho, não um painel de apoio). */
+  #view-editor.modo-gestao .painel.aberto{top:0; max-height:none; height:100dvh; border-radius:0}
+  #view-editor.modo-gestao .painel-abas{display:none}
+  #view-editor.modo-gestao .gestao-barra{display:flex}
+}
 .grupo{border:1px solid var(--linha); border-radius:var(--raio); margin-bottom:.75rem; overflow:hidden}
 /* A barra carrega a PRÓPRIA curva (v22 — defeito relatado pelo
    Jonas: "a margem fica comendo um pouquinho da curva de cada
@@ -584,7 +632,7 @@ button.mig-item:hover{background:var(--fundo-2,rgba(127,127,127,.14))}
    aberta (a regra é do app.js: pintarBarraSelecao consulta
    folhaInferiorAberta). */
 @media (min-width:901px){
-  .barra-selecao{left:calc(212px + (100vw - 532px)/2); max-width:calc(100vw - 532px - 2rem)}
+  .barra-selecao{left:calc(212px + (100vw - 212px - var(--painel-w, 320px))/2); max-width:calc(100vw - 212px - var(--painel-w, 320px) - 2rem)}
 }
 /* ——— v25: seletor de nascimento do site (Novo site) ———
    Dois cartões de modo + a lista dos modelos em linhas próprias,

@@ -89,16 +89,16 @@ console.log('\n— C. O CSS da rodada —');
   ok(css.includes(':focus-visible{outline:2px solid var(--foco); outline-offset:-2px}'), 'o anel de foco é INTERNO — nenhum contêiner o corta');
   ok(css.includes('.doced-texto:focus{outline:2px solid var(--foco); outline-offset:-2px}'), 'o foco do editor de documentos também é interno');
   ok(!/outline-offset:\s*[1-9]/.test(css) && !css.includes('outline-offset:2px}'), 'não restou nenhum outline-offset positivo no CSS do programa');
-  ok(css.includes('.barra-selecao{left:calc(212px + (100vw - 532px)/2)'), 'no desktop a barra flutuante se centra no canvas, não na janela');
+  ok(css.includes('.barra-selecao{left:calc(212px + (100vw - 212px - var(--painel-w, 320px))/2)'), 'no desktop a barra flutuante se centra no canvas visível, não na janela (v33: desconta a largura do painel sempre — fixado ou flutuante, a barra não escorrega para baixo dele)');
   ok(css.includes('.novo-modo.sel{') && css.includes('.novo-modelo-linha.sel{') && css.includes('box-shadow:inset 0 0 0 1px var(--destaque)'), 'a seleção do Novo site é borda + sombra interna + marca');
   ok(css.includes('.novo-modelo-linha{') && css.includes('min-height:3.25rem'), 'as linhas de modelo têm alvo ≥44px');
 }
 
 console.log('\n— D. Casca e versão —');
 {
-  ok(/editor-sites-v32/.test(sw), 'cache do service worker na v31 (pino atualizado na v31)');
+  ok(/editor-sites-v33/.test(sw), 'cache do service worker na v31 (pino atualizado na v31)');
   ok(sw.includes("'./js/redefinir.js'"), 'o módulo da redefinição está na casca (offline)');
-  ok(app.includes('Studio v32'), 'o programa diz a versão corrente (Configurações)');
+  ok(app.includes('Studio v33'), 'o programa diz a versão corrente (Configurações)');
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S) na v25.` : '\nSuíte v25 verde.');

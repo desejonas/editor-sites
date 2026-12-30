@@ -19,6 +19,9 @@ import { cssFormasCampanha } from './forma-campanha.js';
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+// Quebra de linha manual (v33): o Enter nos campos de título vira
+// <br> na página. Sem '\n' no texto, a saída é byte a byte a do esc.
+const nl2br = s => esc(s).replace(/\n/g, '<br>');
 
 export const MARCA_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 214" role="img" aria-label="Jonas Araújo"><text x="0" y="168" font-family="\'Bricolage Grotesque Variable\', sans-serif" font-weight="600" font-size="167" letter-spacing="-0.012em" textLength="1000" lengthAdjust="spacing" fill="currentColor">Jonas Araújo</text></svg>';
 
@@ -580,7 +583,7 @@ function corpoCampanha(e, editor) {
   const hero = `<div class="hero"${ed('hero')}>
     <div class="hero-grade">
       <p class="rotulo">${c.hero.rotuloPalavras.map(w => `<span>${esc(w)}</span>`).join(' ')}</p>
-      <h1 class="revelar">${esc(c.hero.titulo)}</h1>
+      <h1 class="revelar">${nl2br(c.hero.titulo)}</h1>
       <img class="revelar-foto" src="${esc(c.hero.foto.src)}" alt="${esc(c.hero.foto.alt)}"${estiloFoco(c.hero.foto, 50)}${edFoto('hero')}>
       <p class="quem revelar a1"><strong>${esc(c.hero.nome)}</strong> · ${esc(c.hero.profissaoCrp)}</p>
       <p class="publicos revelar a2"><span class="linha">${esc(c.hero.linhaAbordagem)}</span><span class="linha">Para: <strong>${esc(c.hero.linhaPara)}</strong>.</span></p>
@@ -600,7 +603,7 @@ function corpoCampanha(e, editor) {
   const secoes = {
     'paraQuem': () => `
   <section class="para-quem"${ed('paraQuem')}${edOrdem('paraQuem')}>
-    <h2 class="revelar">${esc(c.paraQuem.titulo)}</h2>
+    <h2 class="revelar">${nl2br(c.paraQuem.titulo)}</h2>
     <p class="intro revelar a1">${esc(c.paraQuem.intro)}</p>
     <div class="grade">
       ${c.paraQuem.cartoes.map((it, i) => cartaoCampanha(it, i, 'paraQuem', 'conteudo.paraQuem.cartoes', editor)).join('\n      ')}
@@ -616,7 +619,7 @@ function corpoCampanha(e, editor) {
   </section>`,
     'comoFunciona': () => `
   <section${ed('comoFunciona')}${edOrdem('comoFunciona')}>
-    <h2 class="revelar">${esc(c.comoFunciona.titulo)}</h2>
+    <h2 class="revelar">${nl2br(c.comoFunciona.titulo)}</h2>
     <div class="grade">
       ${c.comoFunciona.passos.map((it, i) => cartaoCampanha(it, i, 'comoFunciona', 'conteudo.comoFunciona.passos', editor)).join('\n      ')}
     </div>
@@ -624,21 +627,21 @@ function corpoCampanha(e, editor) {
   </section>`,
     'psicanalise': () => `
   <section${ed('psicanalise')}${edOrdem('psicanalise')}>
-    <h2 class="revelar">${esc(c.psicanalise.titulo)}</h2>
+    <h2 class="revelar">${nl2br(c.psicanalise.titulo)}</h2>
     <div class="texto texto-cartao revelar a1">
       <p>${esc(c.psicanalise.texto)}</p>
     </div>
   </section>`,
     'pilares': () => `
   <section${ed('pilares')}${edOrdem('pilares')}>
-    <h2 class="revelar">${esc(c.pilares.titulo)}</h2>
+    <h2 class="revelar">${nl2br(c.pilares.titulo)}</h2>
     <div class="grade">
       ${c.pilares.itens.map((it, i) => cartaoCampanha(it, i, 'pilares', 'conteudo.pilares.itens', editor)).join('\n      ')}
     </div>
   </section>`,
     'espaco': () => `
   <section${ed('espaco')}${edOrdem('espaco')}>
-    <h2 class="revelar">${esc(c.espaco.titulo)}</h2>
+    <h2 class="revelar">${nl2br(c.espaco.titulo)}</h2>
     <p class="revelar a1">${esc(c.espaco.texto)}</p>
     <div class="espaco-fotos">
       ${c.espaco.fotos.map((f, i) => `<img class="revelar-foto${i % 3 === 1 ? ' a1' : i % 3 === 2 ? ' a2' : ''}" src="${esc(f.src)}" alt="${esc(f.alt)}"${estiloFoco(f, 50)}${edFoto('espaco:' + i)}>`).join('\n      ')}
@@ -647,7 +650,7 @@ function corpoCampanha(e, editor) {
   </section>`,
     'sobre': () => `
   <section${ed('sobre')}${edOrdem('sobre')}>
-    <h2 class="revelar">${esc(c.sobre.titulo)}</h2>
+    <h2 class="revelar">${nl2br(c.sobre.titulo)}</h2>
     <div class="colunas inv estica">
       <img class="foto-lado revelar-foto" src="${esc(c.sobre.foto.src)}" alt="${esc(c.sobre.foto.alt)}"${estiloFoco(c.sobre.foto, 50)}${edFoto('sobre')}>
       <div class="miolo texto revelar a1">
@@ -658,24 +661,33 @@ function corpoCampanha(e, editor) {
   </section>`,
     'ajuda': () => `
   <section${ed('ajuda')}${edOrdem('ajuda')}>
-    <h2 class="revelar">${esc(c.ajuda.titulo)}</h2>
+    <h2 class="revelar">${nl2br(c.ajuda.titulo)}</h2>
     <div class="grade">
       ${c.ajuda.cartoes.map((it, i) => cartaoCampanha(it, i, 'ajuda', 'conteudo.ajuda.cartoes', editor)).join('\n      ')}
     </div>
   </section>`,
-    'faq': () => `
+    'faq': () => {
+      // Publicação (v33): item totalmente vazio (sem pergunta nem
+      // resposta) não publica; na prévia todos aparecem, editáveis.
+      // A resposta de preço (campos protegidos) entra no PRIMEIRO
+      // item publicado. Itens sempre irmãos, nunca aninhados — o
+      // acordeão de um-aberto-por-vez depende dessa estrutura.
+      const itensFaq = (c.faq.itens || []).map((it, i) => ({ it, i }))
+        .filter(({ it }) => editor || String((it && it.p) || '').trim() || String((it && it.r) || '').trim());
+      return `
   <section${ed('faq')}${edOrdem('faq')}>
-    <h2 class="revelar">${esc(c.faq.titulo)}</h2>
-    ${c.faq.itens.map((it, i) => {
-      const r = i === 0 && p ? p.valorFaq : it.r;
-      const r2 = i === 0 && p ? p.valorFaqComplemento : it.r2;
-      return `<div class="faq-item revelar${atraso(i)}"${edItem('faq', 'conteudo.faq.itens', i)}><button class="faq-q" aria-expanded="false">${esc(it.p)}<span class="faq-icone" aria-hidden="true">+</span></button><div class="faq-a"><div class="faq-a-in"><p><span class="f-maior">${esc(r)}</span>${r2 ? `<span class="f-menor">${esc(r2)}</span>` : ''}</p></div></div></div>`;
+    <h2 class="revelar">${nl2br(c.faq.titulo)}</h2>
+    ${itensFaq.map(({ it, i }, j) => {
+      const r = j === 0 && p ? p.valorFaq : it.r;
+      const r2 = j === 0 && p ? p.valorFaqComplemento : it.r2;
+      return `<div class="faq-item revelar${atraso(j)}"${edItem('faq', 'conteudo.faq.itens', i)}><button class="faq-q" aria-expanded="false">${esc(it.p)}<span class="faq-icone" aria-hidden="true">+</span></button><div class="faq-a"><div class="faq-a-in"><p><span class="f-maior">${esc(r)}</span>${r2 ? `<span class="f-menor">${esc(r2)}</span>` : ''}</p></div></div></div>`;
     }).join('\n    ')}
-  </section>`,
+  </section>`;
+    },
     'valor': () => `
   <section${ed('valor')}${edOrdem('valor')}>
     <p class="valor-nota revelar">${esc(c.valor.nota)}</p>
-    <h2 class="revelar">${esc(c.valor.titulo)}</h2>
+    <h2 class="revelar">${nl2br(c.valor.titulo)}</h2>
     <p class="valor-numero revelar">${esc(c.valor.numero)}</p>
     <p class="intro revelar a1">${esc(c.valor.intro)}</p>
     <ul class="pacotes revelar a2">
@@ -687,7 +699,7 @@ function corpoCampanha(e, editor) {
   const convite = `
   <section id="agendar"${ed('convite')}>
     <div class="final revelar">
-      <h2 class="revelar">${esc(c.convite.titulo)}</h2>
+      <h2 class="revelar">${nl2br(c.convite.titulo)}</h2>
       <a class="btn" href="${whats}" target="_blank" rel="noopener">${esc(c.convite.botao)}</a>
     </div>
   </section>`;
@@ -719,7 +731,13 @@ ${c.headExtraHTML || ''}
 <link rel="icon" sizes="192x192" href="./favicon-wix-192.jpg" type="image/jpeg">
 <link rel="shortcut icon" sizes="32x32" href="./favicon-wix-32.jpg" type="image/jpeg">
 <link rel="apple-touch-icon" sizes="180x180" href="./favicon-wix-180.jpg" type="image/jpeg">
-<style>${e.conteudo.cssInline || ''}</style>${formas ? `
+<style>${e.conteudo.cssInline || ''}</style>
+<style>/* Diretrizes do Jonas (v33), por cima da folha da página: o eyebrow fica sempre à esquerda, sem espalhar as palavras (a regra mobile da folha usava space-between); o slot da foto de abertura assume no mobile a largura do slot dos modelos (a página deles tem 1,25rem de respiro de cada lado), com a proporção 4/4 que os dois já compartilham; e a barra de WhatsApp ganha respiro simétrico — a distância de cima igual à de baixo, com a área segura do aparelho contada dos dois lados. */
+@media (max-width:760px){
+.rotulo{justify-content:flex-start;gap:.55em;text-align:left}
+.hero-grade>img{width:calc(100vw - 2.5rem);margin-left:auto;margin-right:auto}
+.fixo{padding:max(1rem, env(safe-area-inset-bottom)) 1rem}
+}</style>${formas ? `
 <style>/* Forma das fotos escolhida no Studio (v32): sobrepõe o raio cravado na folha da página. Sem escolha, este bloco não é emitido e a página sai byte a byte como sempre saiu. */
 ${formas}</style>` : ''}${e.conteudo.animacaoEntrada === false ? `
 <style>/* Animação de entrada desligada no Studio (v31): a folha de anulação que o próprio CSS da página usa para quem pede menos movimento no aparelho. */
@@ -990,7 +1008,18 @@ if (edCampSecoes.length || edCampItens.length) {
     g.fantasma.style.top = (g.caixa.top + dy) + 'px';
     var alvoY = g.caixa.top + dy + g.caixa.height / 2;
     var para = g.de;
+    // Em grade (itens lado a lado), a varredura por Y erra:
+    // itens da mesma linha têm o mesmo meio, e arrastar para o
+    // vizinho do lado virava "passou de todos". Se o ponteiro
+    // está SOBRE um item, o destino é a posição dele.
+    var sob = -1;
     g.pares.forEach(function(el, i){
+      if (el === g.alvo) return;
+      var r = el.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) sob = i;
+    });
+    if (sob >= 0) para = sob;
+    else g.pares.forEach(function(el, i){
       if (el === g.alvo) return;
       var r = el.getBoundingClientRect();
       if (alvoY > r.top + r.height / 2) para = i;
