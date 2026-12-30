@@ -14,6 +14,7 @@ import { ordemCampanha, ordemInicio } from './estado-jonas.js';
 import { htmlDe, textoRicoHTML } from './texto-rico.js';
 import { estudioHTMLDe, cabecalhoIndiceHTMLDe, citacaoContatoHTMLDe, scriptConfigCampo } from './secoes-inicio.js';
 import { linhaRodapeHTML } from './rodape-campanha.js';
+import { cssFormasCampanha } from './forma-campanha.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -695,6 +696,9 @@ function corpoCampanha(e, editor) {
 
 function headCampanhaHTML(e, editor) {
   const c = e.cabeca;
+  // Forma das fotos (v32): '' no padrão — o bloco de sobreposição
+  // só entra no <head> quando alguma forma foi escolhida.
+  const formas = cssFormasCampanha(e.conteudo);
   return `<head>${editor ? `\n<base href="${basePrevia(e)}">` : ''}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -715,7 +719,9 @@ ${c.headExtraHTML || ''}
 <link rel="icon" sizes="192x192" href="./favicon-wix-192.jpg" type="image/jpeg">
 <link rel="shortcut icon" sizes="32x32" href="./favicon-wix-32.jpg" type="image/jpeg">
 <link rel="apple-touch-icon" sizes="180x180" href="./favicon-wix-180.jpg" type="image/jpeg">
-<style>${e.conteudo.cssInline || ''}</style>${e.conteudo.animacaoEntrada === false ? `
+<style>${e.conteudo.cssInline || ''}</style>${formas ? `
+<style>/* Forma das fotos escolhida no Studio (v32): sobrepõe o raio cravado na folha da página. Sem escolha, este bloco não é emitido e a página sai byte a byte como sempre saiu. */
+${formas}</style>` : ''}${e.conteudo.animacaoEntrada === false ? `
 <style>/* Animação de entrada desligada no Studio (v31): a folha de anulação que o próprio CSS da página usa para quem pede menos movimento no aparelho. */
 .revelar,.revelar-foto{opacity:1 !important;transform:none !important;transition:none !important}</style>` : ''}
 ${(e.conteudo.adsHTML || '').replace(/\{\{ADS_ID\}\}/g, esc(e.conteudo.protegido.adsId)).replace(/\{\{ROTULO_CONVERSAO\}\}/g, esc(e.conteudo.protegido.adsRotulo))}

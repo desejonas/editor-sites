@@ -141,7 +141,7 @@ console.log('\n— D. Fiação do programa —');
   ok(app.includes("'linha-rodape': () => ({ classe: '', segmentos:"), 'a fábrica de linha nova do rodapé nasce decomposta');
   ok(app.includes("ancora: 'camp-sobre'") && app.includes("ancora: 'camp-faq'") && app.includes("ancora: 'camp-pacotes'"), 'os cartões da campanha têm âncora de painel (o clique na prévia rola até eles)');
   ok(sw.includes("'./js/rodape-campanha.js'") && sw.includes("'./js/semente-psicoterapia-v30.js'"), 'a casca do SW carrega os dois módulos novos');
-  ok(sw.includes('editor-sites-v31') && app.includes('Studio v31'), 'versão v31 no cache e no rodapé');
+  ok(sw.includes('editor-sites-v32') && app.includes('Studio v32'), 'versão v31 no cache e no rodapé');
 }
 
 console.log(falhas ? `\n✗ teste-v31: ${falhas} falha(s)` : '\n✓ teste-v31 verde');

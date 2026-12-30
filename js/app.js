@@ -15,6 +15,7 @@ import { tipoDeMidia, nomeDeMidia, coletarMidiasDoSite, coletarMidiasDaPaginaJon
 import { gerarPaginaJonasHTML } from './gerador-jonas.js';
 import { GLOBAIS_RESERVA, secoesDaPagina, nomePaginaJonas, rotuloFormato, checklistPaginaJonas, ordemCampanha, ordemInicio } from './estado-jonas.js';
 import { variaveisDoCSS, aplicarVariavelCSS } from './cores-campanha.js';
+import { OPCOES_FORMA_CAMPANHA } from './forma-campanha.js';
 import { explicarErro, ehErroCota, erroDeSessao } from './mensagens.js';
 import { aplicarCorrecoesDeAbertura } from './correcoes.js';
 import { temPublicado, dataPublicacao, origemDaBase, registroRedefinido } from './redefinir.js';
@@ -1952,7 +1953,7 @@ function renderPainel() {
 let infoIntermediario = null;   // null = ainda não verificado
 let pingEmAndamento = false;
 function textoIntermediario() {
-  let texto = 'Studio v31 · ' + (lerSessao()
+  let texto = 'Studio v32 · ' + (lerSessao()
     ? 'Intermediário conectado com a sua sessão: publicação e sincronização ativas.'
     : 'Intermediário conectado. Sem sessão neste aparelho — bloquear e entrar de novo com a senha reativa a publicação.');
   if (infoIntermediario) {
@@ -1971,7 +1972,7 @@ function pintarRodapePainel() {
       : infoIntermediario.estado === 'atualizado' ? 'atualizado'
       : infoIntermediario.estado === 'desatualizado' ? 'desatualizado' : 'não confirmado';
     ponto.className = 'ponto-intermediario ' + (estado === 'atualizado' ? 'ok' : estado === 'desatualizado' ? 'alerta' : 'neutro');
-    ponto.title = 'Studio v31 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
+    ponto.title = 'Studio v32 · Intermediário: ' + estado + ' — o detalhe está nas Configurações.';
     ponto.setAttribute('aria-label', 'Estado do intermediário: ' + estado);
   }
   const cfg = document.getElementById('cfg-intermediario');
@@ -5544,6 +5545,19 @@ function srcExibicaoCampanha(src) {
   }
   return src;
 }
+// Seletor de forma de uma foto da campanha (v32): o mesmo
+// vocabulário das páginas de modelo (Arco, Circular, Reta,
+// Arredondada), escrevendo foto.forma pelo caminho da foto —
+// vazio grava null, que é o padrão "da página" (o gerador não
+// emite sobreposição nenhuma e a página sai como sempre saiu).
+// O seletor mora junto da foto (aqui e nas fotos do Espaço) e na
+// aba Seus ajustes, como nas páginas de modelo a forma da foto
+// principal mora nos Seus ajustes delas.
+function seletorFormaFotoCampanha(caminho, rotulo, comDica) {
+  const foto = lerCaminho(estado(), caminho) || {};
+  const atual = foto.forma || '';
+  return `<label class="campo"><span>${rotulo}</span><select data-forma-foto="${caminho}">${OPCOES_FORMA_CAMPANHA.map(([v, r]) => `<option value="${v}" ${v === atual ? 'selected' : ''}>${r}</option>`).join('')}</select>${comDica ? '<small class="dica">As mesmas formas das páginas de modelo. “Da página” mantém o desenho atual dela — na abertura, redonda no computador e arredondada no celular.</small>' : ''}</label>`;
+}
 // Linha de foto única da campanha (abertura, sobre): miniatura,
 // endereço e texto alternativo editáveis + Trocar (endereço ou
 // aparelho), Banco de mídia e Enquadrar — os caminhos que já
@@ -5559,6 +5573,7 @@ function fotoCampanhaHTML(caminho, rotulo) {
         <button type="button" class="btn-neutro" data-enquadrar-foto="${caminho}" data-rotulo-foto="${escHTML(rotulo)}">Enquadrar</button>
       </div>
     </div>
+    ${seletorFormaFotoCampanha(caminho, 'Forma da foto', true)}
     ${campo(caminho + '.src', rotulo + ' (endereço)')}
     ${campo(caminho + '.alt', 'Texto alternativo')}
   </div>`;
@@ -5880,6 +5895,7 @@ function htmlConteudoJonas() {
               <button type="button" class="btn-neutro" data-enquadrar-foto="${cam}" data-rotulo-foto="Foto ${(i + 1)} do espaço">Enquadrar</button>
             </div>
           </div></div>` +
+          seletorFormaFotoCampanha(cam, 'Forma da foto') +
           campo(`${cam}.src`, 'Endereço da foto') + campo(`${cam}.alt`, 'Texto alternativo'),
           { fabrica: 'foto-campanha', rotulo: (f, i) => 'Foto ' + (i + 1) }) +
         campo('conteudo.espaco.endereco', 'Linha do endereço'));
@@ -6107,8 +6123,25 @@ function grupoAnimacoesJonas() {
     <p>As animações de entrada e de passar o mouse desta página moram no CSS/JS do próprio site (os pacotes em assets/) — <strong>não há parâmetro de animação no estado desta página</strong>. O que o Studio edita aqui é o conteúdo; animação nova ou ajuste de tempo é mexer no código do site, ato separado, junto da publicação da página.</p>`);
 }
 function htmlAjustesJonas() {
+  if (estado().pagina.formato === 'campanha') return htmlAjustesCampanha();
   return grupo('Seus ajustes',
     `<p>Os “Seus ajustes” (cores e forma livres por site) são dos modelos de cliente. Nas suas páginas, o equivalente é o CSS do próprio site — fora do alcance desta fase. Nada aqui muda a página aberta.</p>`);
+}
+// Seus ajustes da campanha (v32): nas páginas de modelo, esta aba
+// guarda as cores e a forma livres por site. Na campanha, as cores
+// moram em Design → Cores da página; a forma das fotos mora AQUI
+// (e junto de cada foto, em Conteúdo) — os mesmos seletores, o
+// mesmo vocabulário, o mesmo campo. O que segue fora é nomeado
+// no segundo grupo, sem prometer o que não existe.
+function htmlAjustesCampanha() {
+  const fotosEspaco = ((estado().conteudo || {}).espaco || {}).fotos || [];
+  return grupo('Forma das fotos',
+    `<p style="margin-bottom:.75rem">A forma de cada foto desta página, com as mesmas opções das páginas de modelo. “Da página” mantém o desenho atual de cada uma; escolher uma forma vale para a prévia e para a publicação.</p>` +
+    seletorFormaFotoCampanha('conteudo.hero.foto', 'Foto da abertura') +
+    seletorFormaFotoCampanha('conteudo.sobre.foto', 'Foto da seção Sobre') +
+    fotosEspaco.map((f, i) => seletorFormaFotoCampanha('conteudo.espaco.fotos.' + i, 'Foto ' + (i + 1) + ' do espaço')).join('')) +
+    grupo('Seus ajustes',
+      `<p>Nas páginas de modelo, esta aba também guarda as cores livres por site; nesta página, as cores moram em <strong>Design → Cores da página</strong>. O que segue fora do alcance: <strong>respiros e tipografia por aparelho</strong> — esta página não tem a camada de design dos modelos; o desenho dela é o CSS dela, e o que não virou campo segue em Conteúdo → Convite e rodapé → Bastidores.</p>`);
 }
 
 function ligarEventosJonas() {
@@ -6139,6 +6172,12 @@ function ligarEventosJonas() {
   }));
   corpo.querySelectorAll('[data-campanha-animacao]').forEach(el => el.addEventListener('change', () =>
     mudou('conteudo.animacaoEntrada', el.checked)));
+  // Forma das fotos da campanha (v32): o seletor escreve
+  // foto.forma pelo caminho da foto — uma escrita por troca,
+  // pelo caminho de sempre (mudou → Desfazer + salvar + prévia);
+  // a opção vazia grava null, que é o padrão "da página".
+  corpo.querySelectorAll('[data-forma-foto]').forEach(sel => sel.addEventListener('change', () =>
+    mudou(sel.dataset.formaFoto + '.forma', sel.value || null)));
   // Texto rico (v28): os campos de um segmento escrevem no
   // segmento dele, dentro da lista do caminho-base — uma escrita
   // só por edição, pelo caminho de sempre (mudou → Desfazer +
